@@ -3063,6 +3063,7 @@
       "reasonFailing": "Slått av: leveransene mislyktes i et døgn.",
       "reasonPassword": "Satt på pause fordi passordet ditt ble endret. Slå den på igjen hvis den fortsatt trengs.",
       "reasonToken": "Slått av: agenttokenet ble tilbakekalt eller mistet en tillatelse det trenger.",
+      "reasonTokenExpired": "Slått av: agenttokenet har nådd sluttdatoen eller har ikke vært brukt på lenge.",
       "reasonReset": "Satt på pause da kontoen ble tilbakestilt.",
       "reasonUser": "Slått av.",
       "lastSuccess": "Sist levert: {ago}",

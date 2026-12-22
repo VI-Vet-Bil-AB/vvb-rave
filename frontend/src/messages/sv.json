@@ -3063,6 +3063,7 @@
       "reasonFailing": "Avstängd: leveranserna misslyckades i ett dygn.",
       "reasonPassword": "Pausad eftersom ditt lösenord ändrades. Slå på den igen om den fortfarande behövs.",
       "reasonToken": "Avstängd: dess agenttoken återkallades eller förlorade en behörighet den behöver.",
+      "reasonTokenExpired": "Avstängd: dess agenttoken har nått sitt slutdatum eller inte använts på för länge.",
       "reasonReset": "Pausad när kontot återställdes.",
       "reasonUser": "Avstängd.",
       "lastSuccess": "Senast levererad: {ago}",

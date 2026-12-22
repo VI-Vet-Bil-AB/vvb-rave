@@ -3063,6 +3063,7 @@
       "reasonFailing": "Poistettu käytöstä: toimitukset epäonnistuivat vuorokauden ajan.",
       "reasonPassword": "Keskeytetty, koska salasanasi vaihdettiin. Ota uudelleen käyttöön, jos sitä vielä tarvitaan.",
       "reasonToken": "Poistettu käytöstä: sen agentin tunnus peruutettiin tai siltä puuttuu tarvittava oikeus.",
+      "reasonTokenExpired": "Poistettu käytöstä: sen agentin tunnus on saavuttanut päättymispäivänsä tai ollut liian kauan käyttämättä.",
       "reasonReset": "Keskeytetty, kun tili nollattiin.",
       "reasonUser": "Poistettu käytöstä.",
       "lastSuccess": "Viimeksi toimitettu: {ago}",

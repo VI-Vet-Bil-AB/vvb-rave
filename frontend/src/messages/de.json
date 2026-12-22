@@ -3063,6 +3063,7 @@
       "reasonFailing": "Ausgeschaltet: Die Zustellungen schlugen einen Tag lang fehl.",
       "reasonPassword": "Pausiert, weil dein Passwort geändert wurde. Schalte ihn wieder ein, wenn er noch gebraucht wird.",
       "reasonToken": "Ausgeschaltet: Sein Agenten-Token wurde widerrufen oder hat eine benötigte Berechtigung verloren.",
+      "reasonTokenExpired": "Ausgeschaltet: Sein Agenten-Token hat sein Enddatum erreicht oder wurde zu lange nicht benutzt.",
       "reasonReset": "Pausiert, als das Konto zurückgesetzt wurde.",
       "reasonUser": "Ausgeschaltet.",
       "lastSuccess": "Zuletzt zugestellt: {ago}",

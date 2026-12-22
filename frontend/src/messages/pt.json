@@ -3063,6 +3063,7 @@
       "reasonFailing": "Desativado: os envios falharam por um dia.",
       "reasonPassword": "Pausado porque sua senha foi alterada. Ative de novo se ainda for necessário.",
       "reasonToken": "Desativado: o token de agente dele foi revogado ou perdeu uma permissão necessária.",
+      "reasonTokenExpired": "Desativado: o token de agente dele chegou à data de fim ou ficou tempo demais sem uso.",
       "reasonReset": "Pausado quando a conta foi redefinida.",
       "reasonUser": "Desativado.",
       "lastSuccess": "Última entrega: {ago}",

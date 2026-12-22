@@ -3063,6 +3063,7 @@
       "reasonFailing": "Disattivato: gli invii sono falliti per un giorno.",
       "reasonPassword": "In pausa perché la password è stata cambiata. Riattivalo se serve ancora.",
       "reasonToken": "Disattivato: il suo token agente è stato revocato o ha perso un permesso necessario.",
+      "reasonTokenExpired": "Disattivato: il suo token agente ha raggiunto la data di fine o non è stato usato troppo a lungo.",
       "reasonReset": "In pausa quando l’account è stato reimpostato.",
       "reasonUser": "Disattivato.",
       "lastSuccess": "Ultima consegna: {ago}",

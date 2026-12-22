@@ -63,6 +63,7 @@
   "webhook.offTitle": "Webhook {name} kytkettiin pois",
   "webhook.gone": "Vastaanottaja ilmoitti, ettei sitä enää ole (410).",
   "webhook.tokenRevoked": "Agenttitunnus, johon se kuuluu, peruttiin.",
+  "webhook.tokenExpired": "Agenttitunnus, johon se kuuluu, on saavuttanut päättymispäivänsä tai ollut liian kauan käyttämättä.",
   "webhook.failing": "Toimitukset epäonnistuivat vuorokauden ajan.",
   "test.title": "Raven testi-ilmoitus",
   "test.body": "Lähetetty {time}"

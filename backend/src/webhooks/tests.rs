@@ -420,6 +420,65 @@ async fn revoked_token_turns_the_hook_off() {
     assert_eq!(hook(&e.svc, &id).await.disabled_reason.as_deref(), Some(reasons::TOKEN_REVOKED));
 }
 
+/// An agent token row in the server database for `USER`.
+async fn add_token(e: &Env, id: &str, created_at: i64, last_used_at: Option<i64>, expires_at: Option<i64>) {
+    let id = id.to_string();
+    db::server::with_server_db(&e.server_db, move |c| {
+        let row = db::app_tokens::NewToken {
+            id: &id,
+            user_hash: USER,
+            login: "alex@example.com",
+            name: "Agent",
+            scope: "mail.read",
+            secret_sha256: "x",
+            created_at,
+            expires_at,
+        };
+        db::app_tokens::create(c, &row, 10)?;
+        c.execute("UPDATE app_tokens SET last_used_at = ?2 WHERE id = ?1", rusqlite::params![id, last_used_at]).map_err(|e| e.to_string())
+    })
+    .await
+    .unwrap();
+}
+
+/// A token past its end date, or unused past the idle limit, stops its
+/// hooks as `verify_token` stops the token: `token_expired`, nothing sent.
+#[tokio::test]
+async fn expired_token_turns_the_hook_off() {
+    let idle = crate::auth::app_tokens::MCP_IDLE_EXPIRY_SECS;
+    let cases = [
+        ("tok_ended", now() - 10, Some(now()), Some(now() - 1)),
+        ("tok_idle", now() - idle - 100, Some(now() - idle - 50), None),
+    ];
+    for (token, created, used, ends) in cases {
+        let e = env();
+        let (url, rx) = receiver().await;
+        add_token(&e, token, created, used, ends).await;
+        let id = add_hook(&e.svc, &url, "whsec_abc", Some(token)).await;
+        e.svc.mail_received(USER, "alex@example.com", vec![mail(12)], false).await;
+        let q = heads(&e.svc).await.remove(0);
+        e.svc.deliver(USER, q).await;
+        assert!(rx.got.lock().unwrap().is_empty(), "{token}");
+        let h = hook(&e.svc, &id).await;
+        assert!(!h.enabled, "{token}");
+        assert_eq!(h.disabled_reason.as_deref(), Some(reasons::TOKEN_EXPIRED), "{token}");
+    }
+}
+
+/// A token whose end date is still ahead and that was used recently delivers.
+#[tokio::test]
+async fn live_token_delivers() {
+    let e = env();
+    let (url, rx) = receiver().await;
+    add_token(&e, "tok_live", now() - 10, Some(now()), Some(now() + 3600)).await;
+    let id = add_hook(&e.svc, &url, "whsec_abc", Some("tok_live")).await;
+    e.svc.mail_received(USER, "alex@example.com", vec![mail(13)], false).await;
+    let q = heads(&e.svc).await.remove(0);
+    e.svc.deliver(USER, q).await;
+    assert_eq!(rx.got.lock().unwrap().len(), 1);
+    assert!(hook(&e.svc, &id).await.enabled);
+}
+
 #[tokio::test]
 async fn bursts_are_not_announced() {
     let e = env();

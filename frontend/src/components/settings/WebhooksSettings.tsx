@@ -56,12 +56,13 @@ type FoldersKey = "foldersInbox" | "foldersAll" | "foldersPicked";
 const FOLDERS_KEYS: Record<MailFolders, FoldersKey> = { inbox: "foldersInbox", all: "foldersAll", picked: "foldersPicked" };
 type FilterKey = "filterNotify" | "filterDirect" | "filterAll";
 const FILTER_KEYS: Record<ChatFilter, FilterKey> = { notify: "filterNotify", direct_or_mention: "filterDirect", all: "filterAll" };
-type ReasonKey = "reasonGone" | "reasonFailing" | "reasonPassword" | "reasonToken" | "reasonReset" | "reasonUser";
+type ReasonKey = "reasonGone" | "reasonFailing" | "reasonPassword" | "reasonToken" | "reasonTokenExpired" | "reasonReset" | "reasonUser";
 const REASON_KEYS: Record<string, ReasonKey> = {
   gone: "reasonGone",
   failing: "reasonFailing",
   password_changed: "reasonPassword",
   token_revoked: "reasonToken",
+  token_expired: "reasonTokenExpired",
   account_reset: "reasonReset",
   user: "reasonUser",
 };

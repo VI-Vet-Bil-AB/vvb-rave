@@ -449,7 +449,9 @@ Do the real work after answering, or in the background.
 - Changing your password pauses all your hooks (`password_changed`): turn on again those you still
   want. An administrator resetting your account pauses them too.
 - A hook linked to an agent token is turned off when that token is revoked or loses a scope the
-  hook's events need.
+  hook's events need (`token_revoked`), and when it reaches its end date or expires for lack of use
+  (`token_expired`), at the next event, just as the token itself stops working. A hook cannot be
+  linked to, or turned back on with, a token that has expired.
 - The log keeps 30 days (at most 500 attempts per hook).
 
 ## Security

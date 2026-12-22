@@ -238,3 +238,64 @@ async fn mail_from_before_a_hook_is_made_or_turned_on_never_counts() {
     assert_eq!(status, StatusCode::OK);
     assert_eq!(baseline(&env), (7, 43));
 }
+
+/// A hook cannot be linked to an agent token that has passed its end date
+/// or gone unused too long; a working one is accepted.
+#[tokio::test]
+async fn an_expired_agent_token_cannot_take_a_hook() {
+    crate::webhooks::install_for_tests();
+    let env = Env::new().await;
+    let auth = env.session(USER);
+    let hash = crate::auth::user_data::hash_email(USER);
+    let now = chrono::Utc::now().timestamp();
+    let idle = crate::auth::app_tokens::MCP_IDLE_EXPIRY_SECS;
+    for (id, created, ends) in [("tok_live", now - 10, Some(now + 3600)), ("tok_ended", now - 10, Some(now - 1)), ("tok_idle", now - idle - 100, None)] {
+        let hash = hash.clone();
+        crate::db::server::with_server_db(&env.services.server_db, move |c| {
+            let row = crate::db::app_tokens::NewToken {
+                id,
+                user_hash: &hash,
+                login: USER,
+                name: "Agent",
+                scope: "mail.read",
+                secret_sha256: id,
+                created_at: created,
+                expires_at: ends,
+            };
+            crate::db::app_tokens::create(c, &row, 10)
+        })
+        .await
+        .unwrap();
+    }
+    let with = |t: &str| {
+        let mut b = create_body("https://hooks.example.com/a");
+        b["token_id"] = json!(t);
+        b
+    };
+    for t in ["tok_ended", "tok_idle"] {
+        let (status, body) = env.send("POST", "/api/webhooks", Some(&auth), Some(with(t))).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{t}: {body}");
+        assert!(body.to_string().contains("expired"), "{t}: {body}");
+    }
+    let (status, body) = env.send("POST", "/api/webhooks", Some(&auth), Some(with("tok_live"))).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    // Moving it onto an expired token is refused too.
+    let id = body["webhook"]["id"].as_str().unwrap().to_string();
+    let path = format!("/api/webhooks/{id}");
+    let (status, _) = env.send("PATCH", &path, Some(&auth), Some(json!({ "token_id": "tok_ended" }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Once its token has ended, a hook that is off can still be renamed, but not turned on.
+    let ended = id.clone();
+    let conn = env.db(USER);
+    conn.execute("UPDATE webhooks SET enabled = 0, disabled_reason = 'token_expired' WHERE id = ?1", [&ended]).unwrap();
+    crate::db::server::with_server_db(&env.services.server_db, |c| {
+        c.execute("UPDATE app_tokens SET expires_at = 1 WHERE id = 'tok_live'", []).map_err(|e| e.to_string())
+    })
+    .await
+    .unwrap();
+    let (status, body) = env.send("PATCH", &path, Some(&auth), Some(json!({ "name": "Renamed" }))).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, _) = env.send("PATCH", &path, Some(&auth), Some(json!({ "enabled": true }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+}

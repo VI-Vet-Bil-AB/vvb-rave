@@ -3063,6 +3063,7 @@
       "reasonFailing": "Uitgeschakeld: leveringen bleven een dag lang mislukken.",
       "reasonPassword": "Gepauzeerd omdat je wachtwoord is gewijzigd. Schakel hem weer in als je hem nog nodig hebt.",
       "reasonToken": "Uitgeschakeld: het agenttoken is ingetrokken of mist een benodigde bevoegdheid.",
+      "reasonTokenExpired": "Uitgeschakeld: het agenttoken heeft zijn einddatum bereikt of is te lang niet gebruikt.",
       "reasonReset": "Gepauzeerd toen het account werd gereset.",
       "reasonUser": "Uitgeschakeld.",
       "lastSuccess": "Laatst geleverd: {ago}",

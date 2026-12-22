@@ -63,6 +63,7 @@
   "webhook.offTitle": "Webhook {name} is uitgezet",
   "webhook.gone": "De ontvanger meldde dat hij niet meer bestaat (410).",
   "webhook.tokenRevoked": "Het agent-token waar hij bij hoort is ingetrokken.",
+  "webhook.tokenExpired": "Het agent-token waar hij bij hoort heeft zijn einddatum bereikt of is te lang niet gebruikt.",
   "webhook.failing": "De leveringen mislukten een dag lang.",
   "test.title": "Testmelding van Rave",
   "test.body": "Verzonden om {time}"

@@ -3063,6 +3063,7 @@
       "reasonFailing": "Slået fra: leverancerne mislykkedes i et døgn.",
       "reasonPassword": "Sat på pause, fordi din adgangskode blev ændret. Slå den til igen, hvis den stadig skal bruges.",
       "reasonToken": "Slået fra: dens agenttoken blev tilbagekaldt eller mistede en tilladelse, den har brug for.",
+      "reasonTokenExpired": "Slået fra: dens agenttoken har nået sin slutdato eller har ikke været brugt for længe.",
       "reasonReset": "Sat på pause, da kontoen blev nulstillet.",
       "reasonUser": "Slået fra.",
       "lastSuccess": "Senest leveret: {ago}",

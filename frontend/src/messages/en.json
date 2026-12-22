@@ -3063,6 +3063,7 @@
       "reasonFailing": "Turned off: deliveries kept failing for a day.",
       "reasonPassword": "Paused because your password was changed. Turn it on again if it is still wanted.",
       "reasonToken": "Turned off: its agent token was revoked or lost a scope it needs.",
+      "reasonTokenExpired": "Turned off: its agent token reached its end date or went unused too long.",
       "reasonReset": "Paused when the account was reset.",
       "reasonUser": "Turned off.",
       "lastSuccess": "Last delivered: {ago}",
