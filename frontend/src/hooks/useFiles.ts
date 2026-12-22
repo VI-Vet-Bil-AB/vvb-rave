@@ -25,6 +25,8 @@ import type {
   FileListResponse,
   FileSort,
   FileUploadResponse,
+  FilesSettings,
+  FilesSettingsBody,
   FilesUsage,
   FileVersionsResponse,
   MailAttachmentsResponse,
@@ -192,6 +194,23 @@ export function useFilesUsage(enabled = true) {
     queryKey: [...FILES, "usage"],
     queryFn: () => apiGet<FilesUsage>("/files/usage"),
     enabled,
+  });
+}
+
+/** Settings → Files: *Make scans searchable* (off by default). */
+export function useFilesSettings(enabled = true) {
+  return useQuery({
+    queryKey: [...FILES, "settings"],
+    queryFn: () => apiGet<FilesSettings>("/files/settings"),
+    enabled,
+  });
+}
+
+export function useUpdateFilesSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: FilesSettingsBody) => apiPut<FilesSettings>("/files/settings", body),
+    onSuccess: (data) => qc.setQueryData([...FILES, "settings"], data),
   });
 }
 

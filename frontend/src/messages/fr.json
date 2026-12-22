@@ -1220,7 +1220,8 @@
       "admin": "Administration",
       "help": "Aide",
       "chat": "Chat",
-      "notes": "Notes"
+      "notes": "Notes",
+      "files": "Fichiers"
     },
     "tabs": {
       "appearance": "Apparence",
@@ -1245,6 +1246,7 @@
       "about": "À propos de Rave",
       "chat": "Chat",
       "notes": "Notes",
+      "files": "Fichiers",
       "import": "Import et export",
       "sharing": "Partage"
     },
@@ -1858,6 +1860,11 @@
         "label": "Exporter",
         "description": "Toutes les notes en fichiers Markdown dans un zip",
         "keywords": "exporter, markdown, sauvegarde, notes, zip"
+      },
+      "searchablePdf": {
+        "label": "Rendre les numérisations consultables",
+        "description": "Enregistrer les numérisations et photos de documents en PDF consultables",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf consultable, numérisation, archive, couche de texte"
       },
       "activityLog": {
         "label": "Journal d'activité",
@@ -3477,6 +3484,14 @@
       "exportTitle": "Exporter",
       "exportDescription": "Chaque note en fichier Markdown dans un zip : les notes en dessous dans un dossier du même nom, les pièces jointes à côté.",
       "exportAll": "Exporter toutes les notes"
+    },
+    "files": {
+      "title": "Fichiers",
+      "description": "Comment Rave traite les fichiers que vous gardez dans Fichiers.",
+      "scans": "Numérisations et photos de documents",
+      "searchablePdf": "Rendre les numérisations consultables",
+      "searchablePdfHint": "Quand Rave lit le texte d’une numérisation ou d’une photo d’un document, il l’enregistre comme un PDF dans lequel vous pouvez chercher et copier du texte, en tant que nouvelle version : les pages restent identiques, avec le texte dessus. Une photo devient un PDF (recu.jpg devient recu.pdf). L’original reste la version précédente, conservée définitivement ; restaurez-la pour le récupérer. Pour les fichiers ajoutés ou modifiés après l’activation.",
+      "searchablePdfNoOcr": "Nécessite la reconnaissance de texte (OCR), désactivée sur ce serveur : rien n’est créé tant qu’un administrateur ne l’active pas."
     },
     "activity": {
       "title": "Activité",
@@ -7010,6 +7025,9 @@
       "conflict": "Conflit",
       "conflictHint": "Enregistrée à partir d’une version plus ancienne pendant qu’un autre appareil enregistrait : conservée à côté de l’actuelle, pas par-dessus.",
       "pinned": "Épinglée",
+      "madeSearchable": "Rendu consultable",
+      "madeSearchableFrom": "depuis {name}",
+      "madeSearchableHint": "Un PDF consultable créé à partir de la version précédente",
       "downloadVersion": "Télécharger la version du {date}",
       "pin": "Conserver cette version",
       "unpin": "Ne plus conserver cette version",

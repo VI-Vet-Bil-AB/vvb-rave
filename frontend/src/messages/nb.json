@@ -1220,7 +1220,8 @@
       "admin": "Administrasjon",
       "help": "Hjelp",
       "chat": "Chat",
-      "notes": "Notater"
+      "notes": "Notater",
+      "files": "Filer"
     },
     "tabs": {
       "appearance": "Utseende",
@@ -1245,6 +1246,7 @@
       "about": "Om Rave",
       "chat": "Chat",
       "notes": "Notater",
+      "files": "Filer",
       "import": "Import og eksport",
       "sharing": "Deling"
     },
@@ -1858,6 +1860,11 @@
         "label": "Eksporter",
         "description": "Alle notater som Markdown-filer i en zip",
         "keywords": "eksporter, markdown, sikkerhetskopi, notater, zip"
+      },
+      "searchablePdf": {
+        "label": "Gjør skanninger søkbare",
+        "description": "Lagre skanninger og bilder av dokumenter som søkbare PDF-er",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, søkbar pdf, skanning, arkiv, tekstlag"
       },
       "activityLog": {
         "label": "Aktivitetslogg",
@@ -3477,6 +3484,14 @@
       "exportTitle": "Eksporter",
       "exportDescription": "Hvert notat som en Markdown-fil i en zip: notatene under et notat i en mappe med samme navn, vedleggene ved siden av.",
       "exportAll": "Eksporter alle notater"
+    },
+    "files": {
+      "title": "Filer",
+      "description": "Hvordan Rave håndterer filene du har i Filer.",
+      "scans": "Skanninger og bilder av dokumenter",
+      "searchablePdf": "Gjør skanninger søkbare",
+      "searchablePdfHint": "Når Rave leser teksten i en skanning eller et bilde av et dokument, lagres den som en PDF du kan søke i og kopiere tekst fra, som en ny versjon: sidene ser like ut, med teksten på. Et bilde blir en PDF (kvittering.jpg blir kvittering.pdf). Originalen blir værende som versjonen før og beholdes for godt; gjenopprett den for å få den tilbake. Gjelder filer som legges til eller endres etter at dette er slått på.",
+      "searchablePdfNoOcr": "Krever tekstgjenkjenning (OCR), som er slått av på denne serveren: ingenting lages før en administrator slår den på."
     },
     "activity": {
       "title": "Aktivitet",
@@ -7010,6 +7025,9 @@
       "conflict": "Konflikt",
       "conflictHint": "Lagret fra en eldre versjon mens en annen enhet lagret: beholdes ved siden av den gjeldende, ikke over den.",
       "pinned": "Festet",
+      "madeSearchable": "Gjort søkbar",
+      "madeSearchableFrom": "fra {name}",
+      "madeSearchableHint": "En søkbar PDF laget av versjonen før",
       "downloadVersion": "Last ned versjonen fra {date}",
       "pin": "Behold denne versjonen",
       "unpin": "Slutt å beholde denne versjonen",

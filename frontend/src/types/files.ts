@@ -9,6 +9,8 @@ export type { FileConflictResponse } from "./generated/FileConflictResponse";
 export type { FileVersionEntry } from "./generated/FileVersionEntry";
 export type { FileVersionsResponse } from "./generated/FileVersionsResponse";
 export type { FilesUsage } from "./generated/FilesUsage";
+export type { FilesSettings } from "./generated/FilesSettings";
+export type { FilesSettingsBody } from "./generated/FilesSettingsBody";
 export type { FileSourceMessage } from "./generated/FileSourceMessage";
 export type { MailAttachmentItem } from "./generated/MailAttachmentItem";
 export type { MailAttachmentGroup } from "./generated/MailAttachmentGroup";

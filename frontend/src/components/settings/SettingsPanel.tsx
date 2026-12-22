@@ -44,6 +44,7 @@ import { AccessSettings } from "./access/AccessSettings";
 import { SharingSettings } from "./sharing/SharingSettings";
 import { ChatSettings } from "./ChatSettings";
 import { NotesSettings } from "./NotesSettings";
+import { FilesSettings } from "./FilesSettings";
 import { useSignOut } from "@/hooks/useSignOut";
 import { AccountSwitcher } from "@/components/accounts/AccountSwitcher";
 
@@ -64,6 +65,7 @@ const TAB_CONTENT: Record<SettingsTabId, () => ReactNode> = {
   contacts: () => <ContactsSettings />,
   chat: () => <ChatSettings />,
   notes: () => <NotesSettings />,
+  files: () => <FilesSettings />,
   security: () => <SecuritySettings />,
   access: () => <AccessSettings />,
   sharing: () => <SharingSettings />,

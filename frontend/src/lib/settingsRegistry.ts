@@ -30,6 +30,7 @@ export type SettingsTabId =
   | "contacts"
   | "chat"
   | "notes"
+  | "files"
   | "security"
   | "access"
   | "sharing"
@@ -73,7 +74,18 @@ export type SettingsRequirement =
   | "mail_files"
   | "takeout";
 
-export type SettingsGroupId = "myAccount" | "general" | "mail" | "calendar" | "contacts" | "chat" | "notes" | "server" | "admin" | "help";
+export type SettingsGroupId =
+  | "myAccount"
+  | "general"
+  | "mail"
+  | "calendar"
+  | "contacts"
+  | "chat"
+  | "notes"
+  | "files"
+  | "server"
+  | "admin"
+  | "help";
 
 export interface SettingsTab {
   id: SettingsTabId;
@@ -145,6 +157,11 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
     // Notes: importing from Trilium and exporting as Markdown (only where Notes are on).
     id: "notes",
     tabs: [{ id: "notes", requires: "notebook" }],
+  },
+  {
+    // Files: searchable PDFs of scans (only where Files are on).
+    id: "files",
+    tabs: [{ id: "files", requires: "files" }],
   },
   {
     // About the install, not about you; and the Activity log of what Rave
@@ -389,6 +406,8 @@ export const SETTINGS_INDEX: IndexDef[] = [
   // Chat
   { tab: "notes", id: "setting-notes-import", key: "notesImport", requires: "notebook" },
   { tab: "notes", id: "setting-notes-export", key: "notesExport", requires: "notebook" },
+  // Files
+  { tab: "files", id: "setting-searchable-pdf", key: "searchablePdf", requires: "files" },
   { tab: "chat", id: "setting-chat", key: "chat", requires: "chat" },
   { tab: "chat", id: "setting-chat-networks", key: "chatAccounts", requires: "chat" },
   { tab: "chat", id: "setting-chat-layout", key: "chatLayout", requires: "chat" },

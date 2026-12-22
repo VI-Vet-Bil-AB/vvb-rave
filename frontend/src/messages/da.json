@@ -1220,7 +1220,8 @@
       "admin": "Administration",
       "help": "Hjælp",
       "chat": "Chat",
-      "notes": "Noter"
+      "notes": "Noter",
+      "files": "Filer"
     },
     "tabs": {
       "appearance": "Udseende",
@@ -1245,6 +1246,7 @@
       "about": "Om Rave",
       "chat": "Chat",
       "notes": "Noter",
+      "files": "Filer",
       "import": "Import og eksport",
       "sharing": "Deling"
     },
@@ -1858,6 +1860,11 @@
         "label": "Eksportér",
         "description": "Alle noter som Markdown-filer i en zip",
         "keywords": "eksportér, markdown, backup, noter, zip"
+      },
+      "searchablePdf": {
+        "label": "Gør scanninger søgbare",
+        "description": "Gem scanninger og fotos af dokumenter som søgbare PDF'er",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, søgbar pdf, scanning, arkiv, tekstlag"
       },
       "activityLog": {
         "label": "Aktivitetslog",
@@ -3477,6 +3484,14 @@
       "exportTitle": "Eksportér",
       "exportDescription": "Hver note som en Markdown-fil i en zip: noterne under en note i en mappe med samme navn, vedhæftninger ved siden af.",
       "exportAll": "Eksportér alle noter"
+    },
+    "files": {
+      "title": "Filer",
+      "description": "Hvordan Rave håndterer de filer, du har i Filer.",
+      "scans": "Scanninger og fotos af dokumenter",
+      "searchablePdf": "Gør scanninger søgbare",
+      "searchablePdfHint": "Når Rave læser teksten i en scanning eller et foto af et dokument, gemmes den som en PDF, du kan søge i og kopiere tekst fra, som en ny version: siderne ser ens ud, med teksten på. Et foto bliver til en PDF (kvittering.jpg bliver kvittering.pdf). Originalen bliver som versionen før og gemmes for altid; gendan den for at få den tilbage. Gælder filer, der tilføjes eller ændres, efter at dette er slået til.",
+      "searchablePdfNoOcr": "Kræver tekstgenkendelse (OCR), som er slået fra på denne server: intet laves, før en administrator slår den til."
     },
     "activity": {
       "title": "Aktivitet",
@@ -7010,6 +7025,9 @@
       "conflict": "Konflikt",
       "conflictHint": "Gemt fra en ældre version, mens en anden enhed gemte: beholdes ved siden af den aktuelle, ikke oven i den.",
       "pinned": "Fastgjort",
+      "madeSearchable": "Gjort søgbar",
+      "madeSearchableFrom": "fra {name}",
+      "madeSearchableHint": "En søgbar PDF lavet af versionen før",
       "downloadVersion": "Download versionen fra {date}",
       "pin": "Behold denne version",
       "unpin": "Hold op med at beholde denne version",

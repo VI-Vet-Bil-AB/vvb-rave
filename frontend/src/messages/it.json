@@ -1220,7 +1220,8 @@
       "admin": "Amministrazione",
       "help": "Aiuto",
       "chat": "Chat",
-      "notes": "Note"
+      "notes": "Note",
+      "files": "File"
     },
     "tabs": {
       "appearance": "Aspetto",
@@ -1245,6 +1246,7 @@
       "about": "Informazioni su Rave",
       "chat": "Chat",
       "notes": "Note",
+      "files": "File",
       "import": "Importa ed esporta",
       "sharing": "Condivisione"
     },
@@ -1858,6 +1860,11 @@
         "label": "Esporta",
         "description": "Tutte le note come file Markdown in uno zip",
         "keywords": "esporta, markdown, backup, note, zip"
+      },
+      "searchablePdf": {
+        "label": "Rendi ricercabili le scansioni",
+        "description": "Salva scansioni e foto di documenti come PDF ricercabili",
+        "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf ricercabile, scansione, archivio, livello di testo"
       },
       "activityLog": {
         "label": "Registro attività",
@@ -3477,6 +3484,14 @@
       "exportTitle": "Esporta",
       "exportDescription": "Ogni nota come file Markdown in uno zip: le note sotto di essa in una cartella con lo stesso nome, gli allegati accanto.",
       "exportAll": "Esporta tutte le note"
+    },
+    "files": {
+      "title": "File",
+      "description": "Come Rave gestisce i file che tieni in File.",
+      "scans": "Scansioni e foto di documenti",
+      "searchablePdf": "Rendi ricercabili le scansioni",
+      "searchablePdfHint": "Quando Rave legge il testo di una scansione o della foto di un documento, lo salva come PDF in cui puoi cercare e copiare testo, come nuova versione: le pagine restano uguali, con il testo sopra. Una foto diventa un PDF (ricevuta.jpg diventa ricevuta.pdf). L’originale resta come versione precedente, conservata per sempre; ripristinala per riaverlo. Vale per i file aggiunti o modificati dopo l’attivazione.",
+      "searchablePdfNoOcr": "Richiede il riconoscimento del testo (OCR), disattivato su questo server: non viene creato nulla finché un amministratore non lo attiva."
     },
     "activity": {
       "title": "Attività",
@@ -7010,6 +7025,9 @@
       "conflict": "Conflitto",
       "conflictHint": "Salvata da una versione precedente mentre un altro dispositivo salvava: conservata accanto a quella attuale, non al suo posto.",
       "pinned": "Fissata",
+      "madeSearchable": "Reso ricercabile",
+      "madeSearchableFrom": "da {name}",
+      "madeSearchableHint": "Un PDF ricercabile creato dalla versione precedente",
       "downloadVersion": "Scarica la versione del {date}",
       "pin": "Conserva questa versione",
       "unpin": "Smetti di conservare questa versione",
