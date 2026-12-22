@@ -422,6 +422,14 @@ pub trait ImapClient: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// Of `uids` in `folder`, those whose header `name` contains `value`
+    /// (plain atoms, as [`find_uids_by_header`](Self::find_uids_by_header)),
+    /// searched among these messages only.
+    async fn find_uids_by_header_in(&self, creds: &ImapCredentials, folder: &str, uids: &[u32], name: &str, value: &str) -> Result<Vec<u32>, ImapError> {
+        let found = self.find_uids_by_header(creds, folder, name, value).await?;
+        Ok(found.into_iter().filter(|u| uids.contains(u)).collect())
+    }
+
     /// The messages of `folder` older than `before` (a day, see
     /// `crate::auto_empty`): counted from when they were put in the folder
     /// where the server knows that for the folder (SAVEDATE, RFC 8514:
@@ -1560,6 +1568,20 @@ impl ImapClient for RealImapClient {
         let mut uids: Vec<u32> = uids.into_iter().collect();
         uids.sort_unstable();
         Ok(uids)
+    }
+
+    async fn find_uids_by_header_in(&self, creds: &ImapCredentials, folder: &str, uids: &[u32], name: &str, value: &str) -> Result<Vec<u32>, ImapError> {
+        if uids.is_empty() || !plain_atom(name) || !plain_atom(value) {
+            return Ok(Vec::new());
+        }
+        let mut session = self.session(creds).await?;
+        session.examine(folder).await.map_err(map_imap_error)?;
+        let set = crate::fetch::remote::uid_set(uids);
+        let found = session.uid_search(format!("UID {set} HEADER {name} \"{value}\"")).await.map_err(map_imap_error)?;
+        self.cache.release(creds, session);
+        let mut found: Vec<u32> = found.into_iter().filter(|u| uids.contains(u)).collect();
+        found.sort_unstable();
+        Ok(found)
     }
 
     async fn create_folder(

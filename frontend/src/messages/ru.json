@@ -1068,6 +1068,7 @@
         "subjectOrBody": "Тема или текст письма (предпросмотр)",
         "hasAttachment": "Есть вложение",
         "isReply": "Является ответом",
+        "markedSpam": "Помечено Rspamd как спам",
         "size": "Размер"
       },
       "ops": {
@@ -1099,6 +1100,7 @@
         "or": "ИЛИ",
         "hasAttachment": "есть вложение",
         "isReply": "является ответом",
+        "markedSpam": "помечено Rspamd как спам",
         "size": "размер {op} {size}",
         "condition": "{field} {op} «{value}»"
       },
@@ -1150,6 +1152,7 @@
         "subject": "Тема «{value}»",
         "text": "«{value}»",
         "attachment": "С вложением",
+        "spam": "Спам (Rspamd)",
         "not": "не {condition}",
         "tag": "метка {name}",
         "markRead": "отметить прочитанным",

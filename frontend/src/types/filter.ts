@@ -2,10 +2,11 @@
 export type FilterCondition = {
   /**
    * Message field to match against.
-   * Boolean fields (has_attachment, is_reply): op/value ignored.
+   * Boolean fields (has_attachment, is_reply, marked_spam): op/value ignored.
+   * marked_spam: a spam scanner marked the message (`X-Rave-Spam: Yes`, Rspamd).
    * Size field: uses greater_than / less_than ops with byte value.
    */
-  field: "from" | "to" | "cc" | "subject" | "body" | "subject_or_body" | "has_attachment" | "is_reply" | "size";
+  field: "from" | "to" | "cc" | "subject" | "body" | "subject_or_body" | "has_attachment" | "is_reply" | "marked_spam" | "size";
   /**
    * Comparison operator.
    * String fields: contains | not_contains | equals | not_equals | starts_with | ends_with | matches_regex
@@ -112,6 +113,8 @@ export type FiltersResponse = {
    * connected to the account.
    */
   sieve_push?: boolean;
+  /** Fetched mail is scanned for spam (RSPAMD_SCAN): the editor offers "Marked as spam by Rspamd". */
+  spam_scan?: boolean;
 };
 
 /** Response shape for POST /api/filters/apply. */

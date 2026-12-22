@@ -76,6 +76,7 @@ describe("where the rule runs", () => {
     expect(sieveCapable([{ field: "subject", op: "matches_regex", value: "a+" }], move)).toBe(false);
     expect(sieveCapable([{ field: "from", op: "contains", value: "a" }], [{ action_type: "tag", action_value: "t1" }])).toBe(false);
     expect(sieveCapable([], move)).toBe(false);
+    expect(sieveCapable([{ field: "marked_spam", op: "contains", value: "" }], move), "a header test").toBe(true);
   });
 });
 
@@ -235,6 +236,9 @@ describe("ruleSummaryName", () => {
         [{ action_type: "mark_read", action_value: null }, { action_type: "move", action_value: "&AMQ-rkiv" }],
       ),
     ).toBe("not Subject “digest”, With attachment → mark read, Ärkiv");
+    expect(ruleSummaryName([{ field: "marked_spam", op: "contains", value: "" }], [{ action_type: "move", action_value: "Junk" }])).toBe(
+      "Spam (Rspamd) → Junk",
+    );
     expect(ruleSummaryName([{ field: "from", op: "contains", value: "" }], [])).toBe("");
     expect(ruleSummaryName([{ field: "subject_or_body", op: "contains", value: "x".repeat(100) }], []).length).toBe(80);
   });

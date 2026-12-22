@@ -1068,6 +1068,7 @@
         "subjectOrBody": "Subject or body (preview)",
         "hasAttachment": "Has attachment",
         "isReply": "Is a reply",
+        "markedSpam": "Marked as spam by Rspamd",
         "size": "Size"
       },
       "ops": {
@@ -1099,6 +1100,7 @@
         "or": "OR",
         "hasAttachment": "has attachment",
         "isReply": "is a reply",
+        "markedSpam": "marked as spam by Rspamd",
         "size": "size {op} {size}",
         "condition": "{field} {op} \"{value}\""
       },
@@ -1150,6 +1152,7 @@
         "subject": "Subject “{value}”",
         "text": "“{value}”",
         "attachment": "With attachment",
+        "spam": "Spam (Rspamd)",
         "not": "not {condition}",
         "tag": "tag {name}",
         "markRead": "mark read",

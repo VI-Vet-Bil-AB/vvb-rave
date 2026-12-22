@@ -416,6 +416,21 @@ struct OwnedMessageContext {
     size: u32,
     has_attachments: bool,
     is_reply: bool,
+    marked_spam: bool,
+}
+
+/// Of `uids` in `folder`, those a spam scanner marked (`X-Rave-Spam: Yes`,
+/// see `crate::fetch::spam_scan`), for the "Marked as spam" condition. None
+/// when the server cannot say (the rule then does not match).
+pub(crate) async fn marked_spam_uids(imap_client: &dyn ImapClient, creds: &ImapCredentials, folder: &str, uids: &[u32]) -> HashSet<u32> {
+    use crate::fetch::spam_scan::{SPAM_HEADER, SPAM_YES};
+    match imap_client.find_uids_by_header_in(creds, folder, uids, SPAM_HEADER, SPAM_YES).await {
+        Ok(found) => found.into_iter().collect(),
+        Err(e) => {
+            tracing::debug!(error = %e, "filters: could not look for the spam mark; \"Marked as spam\" matches nothing this time");
+            HashSet::new()
+        }
+    }
 }
 
 /// App-wide services and this user's IMAP credentials, needed to process
@@ -576,6 +591,9 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
             && !(sieve_active && crate::sieve::is_sieve_capable(r))
             && r.conditions.iter().any(|c| matches!(c.field.as_str(), "body" | "subject_or_body"))
     });
+    // "Marked as spam" reads a header the cache does not keep: asked of the
+    // server once per chunk, for the rules Rave runs itself.
+    let needs_spam_mark = db::filters::uses_marked_spam(rules.iter().filter(|r| !(sieve_active && crate::sieve::is_sieve_capable(r))));
 
     // In chunks, the new-mail mark moving after each one (see NEW_MAIL_CHUNK).
     // Announced once for the whole batch, so a backlog is one notice (and
@@ -640,6 +658,12 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
     // NewMail notification below since they're no longer there to see.
     let mut removed_uids: HashSet<u32> = HashSet::new();
     if let Some(forward_guard) = run_rules.as_mut() {
+        let spam_marked = if needs_spam_mark {
+            let uids: Vec<u32> = new_messages.iter().map(|m| m.uid).collect();
+            marked_spam_uids(imap_client.as_ref(), creds, "INBOX", &uids).await
+        } else {
+            HashSet::new()
+        };
         'msg: for msg in new_messages {
             let body_text = if needs_body {
                 body_for_rules(imap_client.as_ref(), creds, db_pool_manager, user_hash, msg).await
@@ -657,6 +681,7 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
                     size: msg.size,
                     has_attachments: msg.has_attachments,
                     is_reply: msg.in_reply_to.is_some(),
+                    marked_spam: spam_marked.contains(&msg.uid),
                 };
                 move |conn| db::filters::matching_rules(
                     conn,
@@ -670,6 +695,7 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
                         size: ctx.size,
                         has_attachments: ctx.has_attachments,
                         is_reply: ctx.is_reply,
+                        marked_spam: ctx.marked_spam,
                     },
                 )
             })
@@ -1033,6 +1059,53 @@ mod tests {
         assert_eq!(process_new_messages(ctx, 0, None).await, Some(1));
         let left = db::pool::with_user_db(&dbm, "u1", |c| db::messages::get_single_message(c, "INBOX", 1)).await.unwrap();
         assert!(left.is_none(), "moved by the body rule");
+    }
+
+    /// "Marked as spam" (Rave's own filters) reads the scanner's header on
+    /// the server, once for the new mail: the cache does not keep it.
+    #[tokio::test]
+    async fn a_marked_as_spam_rule_reads_the_header_on_the_server() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().to_str().unwrap().to_string();
+        crate::auth::user_data::provision_user_data(&dir, "u1").unwrap();
+        let dbm = db::pool::DbPoolManager::new(dir, 2, std::time::Duration::from_secs(60), 10);
+        db::pool::with_user_db(&dbm, "u1", |c| {
+            db::folders::upsert_folder(c, db::folders::UpsertFolderParams { name: "INBOX", delimiter: None, parent: None, flags_csv: "", is_subscribed: true, total_count: 3, unread_count: 3, uid_validity: 1, highest_modseq: 0 })?;
+            for uid in 1..=3 {
+                db::messages::upsert_message(c, "INBOX", uid, db::messages::UpsertMessageParams { message_id: None, in_reply_to: None, references_header: None, subject: "s", from_address: "bob@example.com", from_name: "", to_json: "[]", cc_json: "[]", date: "", date_epoch: 1, flags_csv: "", size: 100, has_attachments: false, snippet: "", reaction: None })?;
+            }
+            db::filters::create_filter(c, &db::filters::CreateFilterRule {
+                name: "Spam".into(), enabled: true, priority: 0,
+                conditions: vec![db::filters::FilterCondition { field: "marked_spam".into(), op: "contains".into(), value: String::new() }],
+                match_mode: "all".into(),
+                actions: vec![db::filters::FilterAction { action_type: "move".into(), action_value: Some("Junk".into()) }],
+                stop_processing: false,
+            })
+        })
+        .await
+        .unwrap();
+        let raw = |verdict: &str| format!("X-Rave-Spam: {verdict}\r\nX-Rave-Spam-Score: 1.00 (rspamd: x)\r\nFrom: bob@example.com\r\n\r\nX-Rave-Spam: Yes\r\n").into_bytes();
+        let mock = Arc::new(crate::imap::client::mock::MockImapClient::new().with_raw_messages(vec![
+            ("INBOX", 1, raw("Yes")),
+            ("INBOX", 2, raw("No")),
+            // Only in the body: not marked.
+            ("INBOX", 3, b"From: bob@example.com\r\n\r\nX-Rave-Spam: Yes\r\n".to_vec()),
+        ]));
+        let imap: Arc<dyn ImapClient> = mock.clone();
+        let config = crate::config::AppConfig::test_defaults();
+        let transport = MailTransport::from_config(&config);
+        let smtp: Arc<dyn SmtpClient> = Arc::new(crate::smtp::client::mock::MockSmtpClient::new());
+        let bus = EventBus::new();
+        let creds = ImapCredentials { host: "h".into(), port: 993, tls: true, email: "spam-rule@here.example".into(), password: "pw".into() };
+        let ctx = MessageProcessingCtx { user_hash: "u1", config: &config, creds: &creds, smtp_client: &smtp, imap_client: &imap, transport: &transport, event_bus: &bus, db_pool_manager: &dbm };
+        process_new_messages(ctx, 0, None).await;
+        assert_eq!(*mock.header_searches.lock().unwrap(), 1, "one search for the batch");
+        let left: Vec<u32> = db::pool::with_user_db(&dbm, "u1", |c| {
+            Ok((1..=3).filter(|u| db::messages::get_single_message(c, "INBOX", *u).unwrap().is_some()).collect())
+        })
+        .await
+        .unwrap();
+        assert_eq!(left, vec![2, 3], "only the marked one moved");
     }
 
     /// However many chunks, the batch is one NewMail (one push, none over

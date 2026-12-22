@@ -386,12 +386,18 @@ fn segment_version(s: &Segment) -> String {
 }
 
 /// A rule that sorts out spam by the server's verdict (`X-Spam-Flag`,
-/// `X-Spam-Status`, `X-Spam-Level`, `spamtest`, `virustest`).
+/// `X-Spam-Status`, `X-Spam-Level`, `spamtest`, `virustest`) or Rave's
+/// (`X-Rave-Spam`, the "Marked as spam" condition).
 fn is_spam_test(text: &str) -> bool {
     let t = text.to_ascii_lowercase();
     let test = t.split('{').next().unwrap_or("");
-    test.contains("x-spam") || test.contains("spamtest") || test.contains("virustest")
+    test.contains("x-spam") || test.contains("x-rave-spam") || test.contains("spamtest") || test.contains("virustest")
 }
+
+/// The test of the "Marked as spam" condition: the header a spam scanner
+/// set on fetched mail (`crate::fetch::spam_scan`), not the scanner itself,
+/// so any scanner that writes it will do.
+pub const MARKED_SPAM_TEST: &str = "header :is \"X-Rave-Spam\" \"Yes\"";
 
 fn is_agent(leading: &str) -> bool {
     leading.lines().any(|l| l.trim() == AGENT_MARK)
@@ -881,6 +887,16 @@ fn test_conditions(t: &Test, allow_list: bool) -> Option<Vec<FilterCondition>> {
     let cond = |field: &str, op: &str, value: String| FilterCondition { field: field.into(), op: op.into(), value };
 
     match name.as_str() {
+        // "Marked as spam": exactly `header :is "X-Rave-Spam" "Yes"` (the
+        // comparator ignores case).
+        "header"
+            if !negated
+                && tags.as_slice() == [":is"]
+                && matches!(strs.as_slice(), [h, k] if h.len() == 1 && h[0].eq_ignore_ascii_case(crate::fetch::spam_scan::SPAM_HEADER)
+                    && k.len() == 1 && k[0].eq_ignore_ascii_case(crate::fetch::spam_scan::SPAM_YES)) =>
+        {
+            Some(vec![cond("marked_spam", "contains", String::new())])
+        }
         "header" | "address" => {
             let [headers, keys] = strs.as_slice() else { return None };
             let [header] = headers.as_slice() else { return None };
@@ -950,6 +966,7 @@ fn condition_sieve(c: &FilterCondition) -> Result<String, String> {
     let v = &c.value;
     let test = match c.field.as_str() {
         "is_reply" => return Ok("exists \"In-Reply-To\"".into()),
+        "marked_spam" => return Ok(MARKED_SPAM_TEST.into()),
         "has_attachment" => return Ok("header :contains \"Content-Type\" \"multipart/mixed\"".into()),
         "size" => {
             let n: u64 = v.trim().parse().map_err(|_| format!("Size must be a number of bytes: {v}"))?;
@@ -1323,6 +1340,51 @@ if header :contains "subject" "x" {
         let types: Vec<(&str, Option<&str>)> =
             rules[0].actions.iter().map(|a| (a.action_type.as_str(), a.action_value.as_deref())).collect();
         assert_eq!(types, [("tag", Some("$label2")), ("move", Some("Receipts"))]);
+    }
+
+    #[test]
+    fn marked_as_spam_is_a_header_test_and_parses_back() {
+        let mut s = Script::parse("");
+        let data = RuleData {
+            enabled: true,
+            match_mode: "all".into(),
+            conditions: vec![FilterCondition { field: "marked_spam".into(), op: "contains".into(), value: String::new() }],
+            actions: vec![FilterAction { action_type: "move".into(), action_value: Some("Junk".into()) }],
+            stop_processing: true,
+        };
+        let id = s.add(RuleEdit::Structured { name: "Spam".into(), data: data.clone() }).unwrap();
+        let out = s.to_text();
+        assert!(out.contains("if header :is \"X-Rave-Spam\" \"Yes\"\n{\n    fileinto \"Junk\";\n    stop;\n}"), "{out}");
+        let rules = Script::parse(&out).rules();
+        assert_eq!((rules[0].id.as_str(), rules[0].raw.is_none()), (id.as_str(), true));
+        assert_eq!(rules[0].conditions, data.conditions);
+        // Any case, also among other conditions; another value or test stays raw.
+        let r = Script::parse("if allof(header :is \"x-rave-spam\" \"YES\", header :contains \"subject\" \"x\") { fileinto \"Junk\"; }\n").rules();
+        assert_eq!(r[0].conditions[0].field, "marked_spam");
+        assert_eq!(r[0].conditions[1].field, "subject");
+        for raw in [
+            "if header :is \"X-Rave-Spam\" \"No\" { fileinto \"Junk\"; }\n",
+            "if header :contains \"X-Rave-Spam\" \"Yes\" { fileinto \"Junk\"; }\n",
+            "if not header :is \"X-Rave-Spam\" \"Yes\" { fileinto \"Junk\"; }\n",
+        ] {
+            assert!(Script::parse(raw).rules()[0].raw.is_some(), "{raw}");
+        }
+    }
+
+    #[test]
+    fn a_rule_added_first_stays_below_a_marked_as_spam_rule() {
+        let src = "require [\"fileinto\"];\n\n# rule:[Spam]\nif header :is \"X-Rave-Spam\" \"Yes\" {\n    fileinto \"Junk\";\n    stop;\n}\n";
+        let mut s = Script::parse(src);
+        let data = RuleData {
+            enabled: true,
+            match_mode: "all".into(),
+            conditions: vec![FilterCondition { field: "from".into(), op: "contains".into(), value: "shop@example.com".into() }],
+            actions: vec![FilterAction { action_type: "move".into(), action_value: Some("Receipts".into()) }],
+            stop_processing: true,
+        };
+        s.add_first(RuleEdit::Structured { name: "Shop".into(), data }, Some("Spam senders")).unwrap();
+        let names: Vec<String> = s.rules().into_iter().map(|r| r.name).collect();
+        assert_eq!(names, ["Spam", "Shop"]);
     }
 
     #[test]

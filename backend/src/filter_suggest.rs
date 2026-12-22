@@ -366,6 +366,7 @@ pub fn covered(rules: &[FilterRule], candidate: &Candidate) -> bool {
                             size: 0,
                             has_attachments: false,
                             is_reply: false,
+                            marked_spam: false,
                         };
                         crate::db::filters::conditions_match(std::slice::from_ref(c), "all", &ctx)
                     })

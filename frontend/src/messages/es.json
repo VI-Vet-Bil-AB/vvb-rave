@@ -1068,6 +1068,7 @@
         "subjectOrBody": "Asunto o cuerpo (vista previa)",
         "hasAttachment": "Tiene adjunto",
         "isReply": "Es una respuesta",
+        "markedSpam": "Marcado como spam por Rspamd",
         "size": "Tamaño"
       },
       "ops": {
@@ -1099,6 +1100,7 @@
         "or": "O",
         "hasAttachment": "tiene adjunto",
         "isReply": "es una respuesta",
+        "markedSpam": "marcado como spam por Rspamd",
         "size": "tamaño {op} {size}",
         "condition": "{field} {op} «{value}»"
       },
@@ -1150,6 +1152,7 @@
         "subject": "Asunto «{value}»",
         "text": "«{value}»",
         "attachment": "Con adjunto",
+        "spam": "Spam (Rspamd)",
         "not": "no {condition}",
         "tag": "etiqueta {name}",
         "markRead": "marcar como leído",

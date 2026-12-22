@@ -33,6 +33,7 @@ function ruleDescription(rule: FilterRule, tagNames: Map<string, string>, t: Fil
   const conds = rule.conditions.map((c) => {
     if (c.field === "has_attachment") return t("describe.hasAttachment");
     if (c.field === "is_reply") return t("describe.isReply");
+    if (c.field === "marked_spam") return t("describe.markedSpam");
     if (c.field === "size") {
       const bytes = parseInt(c.value, 10) || 0;
       const size = bytes >= 1_000_000 ? `${formatNumber(bytes / 1_000_000)} MB` : `${formatNumber(Math.round(bytes / 1024))} kB`;
@@ -227,7 +228,7 @@ export function FiltersSettings() {
       <FilterSuggestionsSettings />
 
       {dialogMode && (
-        <FilterRuleDialog mode={dialogMode} folders={folders} tags={tags} sieveMode={sieveMode} sievePush={!!data?.sieve_push} rules={rules} onClose={() => setDialogMode(null)} />
+        <FilterRuleDialog mode={dialogMode} folders={folders} tags={tags} sieveMode={sieveMode} sievePush={!!data?.sieve_push} spamScan={!!data?.spam_scan} rules={rules} onClose={() => setDialogMode(null)} />
       )}
     </SettingsPage>
   );

@@ -10,12 +10,14 @@ use uuid::Uuid;
 pub struct FilterCondition {
     /// Message field to inspect:
     /// "from" | "to" | "cc" | "subject" | "body" | "subject_or_body" |
-    /// "has_attachment" | "is_reply" | "size"
+    /// "has_attachment" | "is_reply" | "marked_spam" | "size"
+    /// ("marked_spam": the `X-Rave-Spam: Yes` header a spam scanner wrote,
+    /// see `crate::fetch::spam_scan`)
     pub field: String,
     /// Comparison operator:
     /// String fields: "contains" | "not_contains" | "equals" | "not_equals"
     ///   | "starts_with" | "ends_with" | "matches_regex"
-    /// Boolean fields (has_attachment, is_reply): operator ignored - presence check only.
+    /// Boolean fields (has_attachment, is_reply, marked_spam): operator ignored - presence check only.
     /// Numeric field (size): "greater_than" | "less_than" (value in bytes)
     pub op: String,
     /// Value to match against. Empty for boolean fields.
@@ -112,6 +114,18 @@ pub struct MessageContext<'a> {
     pub has_attachments: bool,
     /// True when the message has an In-Reply-To header (is a thread reply).
     pub is_reply: bool,
+    /// True when a spam scanner marked it (`X-Rave-Spam: Yes`, see
+    /// [`BOOLEAN_FIELDS`]); the cache does not keep it, so false there.
+    pub marked_spam: bool,
+}
+
+/// Conditions that take no value: a check on the message.
+pub const BOOLEAN_FIELDS: &[&str] = &["has_attachment", "is_reply", "marked_spam"];
+
+/// Whether any of these rules (enabled, not raw) tests the spam header, so
+/// the caller must look it up (it is not in the cache).
+pub fn uses_marked_spam<'a>(rules: impl IntoIterator<Item = &'a FilterRule>) -> bool {
+    rules.into_iter().any(|r| r.enabled && r.raw.is_none() && r.conditions.iter().any(|c| c.field == "marked_spam"))
 }
 
 fn default_true() -> bool {
@@ -478,6 +492,7 @@ pub fn cached_matches(
             size,
             has_attachments,
             is_reply: in_reply_to.is_some(),
+            marked_spam: false,
         };
         if conditions_match(conditions, match_mode, &ctx) {
             out.push((folder, uid));
@@ -513,6 +528,7 @@ fn eval_condition(cond: &FilterCondition, ctx: &MessageContext<'_>) -> bool {
         }
         "has_attachment" => ctx.has_attachments,
         "is_reply" => ctx.is_reply,
+        "marked_spam" => ctx.marked_spam,
         "size" => {
             let threshold = cond.value.parse::<u32>().unwrap_or(0);
             match cond.op.as_str() {
@@ -627,6 +643,7 @@ mod tests {
             size: 1024,
             has_attachments: false,
             is_reply: false,
+            marked_spam: false,
         }
     }
 
@@ -728,6 +745,18 @@ mod tests {
         assert_eq!(reply.len(), 1);
         let new_msg = matching_rules(&conn, &ctx("a@b.com", "", "", "")).unwrap();
         assert_eq!(new_msg.len(), 0);
+    }
+
+    #[test]
+    fn marked_as_spam_matches_only_what_a_scanner_marked() {
+        let conn = open_test_db();
+        create_filter(&conn, &make_rule("Spam", "marked_spam", "contains", "", "move", Some("Junk"))).unwrap();
+        let spam = matching_rules(&conn, &MessageContext { marked_spam: true, ..ctx("a@b.com", "", "", "") }).unwrap();
+        assert_eq!(spam.len(), 1);
+        assert!(matching_rules(&conn, &ctx("a@b.com", "", "", "")).unwrap().is_empty());
+        assert!(uses_marked_spam(&list_filters(&conn).unwrap()));
+        let other = make_rule("Other", "from", "contains", "a", "mark_read", None);
+        assert!(!uses_marked_spam(&[create_filter(&conn, &other).unwrap()]));
     }
 
     #[test]

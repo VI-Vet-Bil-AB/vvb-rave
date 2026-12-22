@@ -83,6 +83,7 @@ pub(super) fn condition_text(c: &FilterCondition) -> String {
     match c.field.as_str() {
         "has_attachment" => "has an attachment".to_string(),
         "is_reply" => "is a reply".to_string(),
+        "marked_spam" => "is marked as spam by the spam scanner".to_string(),
         "size" => format!("size {op} {value} bytes"),
         field => format!("{} {op} {:?}", field.replace('_', " "), value),
     }

@@ -34,6 +34,7 @@ struct OwnedMessageContext {
     size: u32,
     has_attachments: bool,
     is_reply: bool,
+    marked_spam: bool,
 }
 
 /// Whether a filter's "forward" action may forward a message (mail loops):
@@ -129,14 +130,16 @@ pub struct DeleteQuery {
     pub version: Option<String>,
 }
 
-/// The rules, where they live (`source`), and whether Rave's own rules are
+/// The rules, where they live (`source`), whether Rave's own rules are
 /// handed to the mail server's Sieve too (`sieve_push`, see
-/// [`crate::sieve::pushes_filters`]).
+/// [`crate::sieve::pushes_filters`]), and whether fetched mail is scanned
+/// for spam (`spam_scan`: the editor offers "Marked as spam").
 fn rules_response(rules: Vec<FilterRule>, config: &AppConfig, session: &SessionState) -> Response {
     Json(serde_json::json!({
         "rules": rules,
         "source": if server_mode(config) { "sieve" } else { "local" },
         "sieve_push": crate::sieve::pushes_filters(config, &session.imap_endpoint()),
+        "spam_scan": crate::fetch::global().is_some_and(|f| f.spam_scan.is_some()),
     }))
     .into_response()
 }
@@ -300,6 +303,22 @@ pub async fn apply_filters_handler(
         None
     };
 
+    // "Marked as spam" reads a header the cache does not keep: asked of the
+    // server once for the whole inbox's cached messages.
+    let uses_spam_mark = match &server_rules {
+        Some(rules) => db::filters::uses_marked_spam(rules),
+        None => {
+            let rules = db::pool::with_user_db(&db_pool_manager, &session.user_hash, db::filters::list_filters).await.unwrap_or_default();
+            db::filters::uses_marked_spam(&rules)
+        }
+    };
+    let spam_marked = if uses_spam_mark {
+        let uids: Vec<u32> = messages.iter().map(|m| m.uid).collect();
+        crate::realtime::idle::marked_spam_uids(imap_client.as_ref(), &creds, "INBOX", &uids).await
+    } else {
+        HashSet::new()
+    };
+
     let mut applied = 0u32;
     let mut moved = 0u64;
     let mut errors: Vec<String> = Vec::new();
@@ -316,6 +335,7 @@ pub async fn apply_filters_handler(
             size: msg.size,
             has_attachments: msg.has_attachments,
             is_reply: msg.in_reply_to.is_some(),
+            marked_spam: spam_marked.contains(&msg.uid),
         };
         let server_rules = server_rules.clone();
         let matched = db::pool::with_user_db(&db_pool_manager, &session.user_hash, move |conn| {
@@ -329,6 +349,7 @@ pub async fn apply_filters_handler(
                 size: owned_ctx.size,
                 has_attachments: owned_ctx.has_attachments,
                 is_reply: owned_ctx.is_reply,
+                marked_spam: owned_ctx.marked_spam,
             };
             match server_rules {
                 Some(rules) => Ok(db::filters::matching_rules_in(rules, &ctx)),
