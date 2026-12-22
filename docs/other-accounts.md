@@ -5,7 +5,7 @@ and *Send mail as*. Settings → **Accounts** shows them the way Apple's Interne
 Thunderbird do: one account, several services.
 
 <p align="center">
-  <img src="screenshots/desktop-accounts.webp" alt="Settings, Accounts: the addresses, the mailbox card, and two connected accounts below, Gmail and Lumen &amp; Pine" width="80%">
+  <img src="screenshots/desktop-accounts.webp" alt="Settings, Accounts in the dark theme: one compact row per account (the mailbox, Gmail switched off, Lumen &amp; Pine checked a minute ago, and an outgoing server with two addresses), a calendar subscription, the Import &amp; export shortcuts and the + Add button" width="80%">
 </p>
 
 ## What it does
@@ -69,6 +69,10 @@ of account. It opens a chooser grouped by what an account brings:
   what the administrator does to add them.
 - **Photos**: Immich.
 - **Another Rave mailbox**: signing in to a second mailbox on this or another Rave server.
+
+<p align="center">
+  <img src="screenshots/desktop-add-account.webp" alt="The + Add chooser on Settings, Accounts: Mail (Gmail, Outlook, other IMAP, an address to send from, sending through another SMTP server), Calendar &amp; contacts (Google without mail greyed as not set up on this server, CalDAV/CardDAV, a calendar subscription), Chat, Photos (Immich) and another Rave mailbox" width="80%">
+</p>
 
 What this server cannot add (CalDAV not set up, no Google sign-in, addresses that cannot have a
 server of their own) is shown greyed, with why; in the public demo only *Address to send from* and

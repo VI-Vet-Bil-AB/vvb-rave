@@ -33,11 +33,14 @@ A short tour; each part has a page of its own with the details.
 
 Rave fetches mail from your other accounts (Gmail, Outlook.com, a work account, any IMAP server)
 into the mailbox you own, keeps an inbox per account, reports spam back to the source and sends
-each address through its own account's server, or one you choose. A whole account can be imported
-once. More in [Accounts](other-accounts.md).
+each address through its own account's server, or one you choose. One Accounts page lists every
+account (mail, calendars and contacts, chat networks, Immich) as a compact row with one **+ Add**
+for every kind. A whole account can be imported once, or mail from a file (a Takeout archive, an
+mbox or an Outlook .pst) under Settings → Import & export. More in [Accounts](other-accounts.md)
+and [Coming from Gmail or Outlook](moving-to-rave.md).
 
 <p align="center">
-  <img src="screenshots/desktop-accounts.webp" alt="Settings, Accounts: the addresses, the mailbox card, and two connected accounts, Gmail and Lumen &amp; Pine" width="100%">
+  <img src="screenshots/desktop-accounts.webp" alt="Settings, Accounts in the dark theme: one compact row per account (the mailbox, Gmail switched off, Lumen &amp; Pine checked a minute ago, and an outgoing server with two addresses), a calendar subscription, the Import &amp; export shortcuts and the + Add button" width="100%">
 </p>
 
 ### Mail
@@ -117,6 +120,10 @@ calendar and task reminders, boards (each shared board's level) and notices abou
 each with its own switch; the devices that get notifications; sound and pictures; and *Do not
 disturb* between two times or *for a while*, on every device (reminders still come). Notifications
 are worded in your language: the one you picked under Appearance, else your browser's.
+
+<p align="center">
+  <img src="screenshots/desktop-notifications.webp" alt="Settings, Notifications in the dark theme: two muted conversations with Unmute, the Chat switch with a muted chat, Calendar and tasks reminders, and Boards, each with its own switch" width="80%">
+</p>
 
 ### Privacy and security
 

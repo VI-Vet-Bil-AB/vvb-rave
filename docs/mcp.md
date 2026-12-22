@@ -21,6 +21,10 @@ only the permissions you choose, and that you can revoke at any time.
 4. Give your client the endpoint shown on the same page, `https://<your Rave>/api/mcp`, and the
    token as a bearer header. The page has ready-made snippets with the token filled in.
 
+<p align="center">
+  <img src="screenshots/desktop-apps-access.webp" alt="Settings, Apps &amp; access in the dark theme: an AI agent token with its permissions and an end date, an unread-count token, a Files app password that expires in 30 days and a calendar app password, each with Edit and Revoke; the Webhooks section below" width="80%">
+</p>
+
 **Claude Code**
 
 ```bash
