@@ -69,44 +69,24 @@ pub enum Level {
 }
 
 impl Level {
-    pub fn as_str(self) -> &'static str {
-        match self {
-            Level::Busy => "busy",
-            Level::View => "view",
-            Level::Edit => "edit",
-            Level::Manage => "manage",
-            Level::Owner => "owner",
-        }
-    }
-
     /// The common level of a kind's stored value; `None` for a value the
     /// kind does not have.
     pub fn from_kind(kind: Kind, raw: &str) -> Option<Level> {
-        Some(match (kind, raw) {
-            (Kind::Calendar, "freebusy") => Level::Busy,
-            (Kind::Calendar, "read") => Level::View,
-            (Kind::Calendar, "write") => Level::Edit,
-            (Kind::Board, "viewer") => Level::View,
-            (Kind::Board, "member") => Level::Edit,
-            (Kind::Board, "manager") => Level::Manage,
-            (Kind::Board, "owner") => Level::Owner,
-            // Shares of Files are read-only: one level, stored as no value.
-            (Kind::Files, "read") => Level::View,
-            (Kind::Mailbox, "read") => Level::View,
-            // Sending is part of Edit (it also flags, files and deletes).
-            (Kind::Mailbox, "send") => Level::Edit,
-            _ => return None,
-        })
+        levels(kind).iter().find(|(_, r)| *r == raw).map(|(l, _)| *l)
     }
 
     /// The kind's stored value for this level; `None` where the kind has no
     /// such level.
+    #[cfg(test)]
     pub fn raw(self, kind: Kind) -> Option<&'static str> {
         levels(kind).iter().find(|(l, _)| *l == self).map(|(_, r)| *r)
     }
 }
 
-/// The levels a kind has, lowest first, with their stored values.
+/// The levels a kind has, lowest first, with their stored values: calendar
+/// roles (server V022), board roles (Matrix power levels), Files shares
+/// (read-only, one level) and shared-mailbox roles (V019; sending is part of
+/// Edit, which also flags, files and deletes).
 pub fn levels(kind: Kind) -> &'static [(Level, &'static str)] {
     match kind {
         Kind::Calendar => &[(Level::Busy, "freebusy"), (Level::View, "read"), (Level::Edit, "write")],
@@ -164,6 +144,5 @@ mod tests {
             assert_eq!(ls, sorted, "{kind:?}");
         }
         assert_eq!(serde_json::to_value(Level::Busy).unwrap(), "busy");
-        assert_eq!(Level::Owner.as_str(), "owner");
     }
 }
