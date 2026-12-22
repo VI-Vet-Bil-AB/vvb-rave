@@ -51,7 +51,7 @@ import { usePgpKeys, useServerCapability } from "@/hooks/usePgp";
 import { signContent, encryptMessage, keyForAddress } from "@/lib/pgp/client";
 import { buildInlinePgp } from "@/lib/pgp/inlineSend";
 import { draftPgpValue } from "@/lib/pgp/draftPgp";
-import { lookupPublicKey } from "@/lib/pgp/lookup";
+import { lookupPublicKey, ownSigningKey } from "@/lib/pgp/lookup";
 import { encryptionRecipients } from "@/lib/pgp/recipients";
 import type { PgpKeyRecord, PgpSendRequest } from "@/types/pgp";
 import { useDisplayPreferences } from "@/hooks/useDisplayPreferences";
@@ -755,7 +755,9 @@ export function ComposeDialog() {
 
     setPgpSending(true);
     try {
-      const key = pgpKeys[0];
+      // The From address's own key (as Settings → Accounts shows it), else the newest.
+      const fromEmail = identities?.find((i) => i.id === fromIdentityId)?.email;
+      const key = (fromEmail ? await ownSigningKey(fromEmail, pgpKeys, identities ?? []) : null) ?? pgpKeys[0];
       const keyRecord = await (await import("@/lib/api")).apiGet<PgpKeyRecord>(`/pgp/keys/${key.id}`);
       if (pgpMode === "sign") {
         closeCompose();

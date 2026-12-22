@@ -13,6 +13,8 @@ const h = vi.hoisted(() => ({
   lookup: vi.fn(),
   inline: vi.fn(),
   keyForAddress: vi.fn(),
+  ownSigningKey: vi.fn(),
+  keys: [{ id: "k1", public_key: "MY-PUBLIC-KEY" }] as { id: string; public_key: string }[],
   identities: [] as { id: number; email: string }[],
   mobile: false,
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() }),
@@ -32,7 +34,7 @@ vi.mock("@/hooks/useCompose", () => {
   };
 });
 vi.mock("@/hooks/usePgp", () => ({
-  usePgpKeys: () => ({ data: [{ id: 1, public_key: "MY-PUBLIC-KEY" }] }),
+  usePgpKeys: () => ({ data: h.keys }),
   useServerCapability: (name: string) => name === "pgp",
 }));
 vi.mock("@/lib/api", async (importOriginal) => ({
@@ -40,7 +42,7 @@ vi.mock("@/lib/api", async (importOriginal) => ({
   apiGet: vi.fn(async () => ({ private_key_enc: "MY-PRIVATE-KEY" })),
 }));
 vi.mock("@/lib/pgp/client", () => ({ signContent: h.sign, encryptMessage: h.encrypt, keyForAddress: h.keyForAddress }));
-vi.mock("@/lib/pgp/lookup", () => ({ lookupPublicKey: h.lookup }));
+vi.mock("@/lib/pgp/lookup", () => ({ lookupPublicKey: h.lookup, ownSigningKey: h.ownSigningKey }));
 vi.mock("@/lib/pgp/inlineSend", () => ({ buildInlinePgp: h.inline }));
 vi.mock("@/hooks/useIdentities", () => ({ useIdentities: () => ({ data: h.identities }) }));
 vi.mock("@/hooks/useDisplayPreferences", () => ({ useDisplayPreferences: () => ({ data: { undo_send_delay: 5 } }) }));
@@ -86,6 +88,9 @@ beforeEach(() => {
   h.identities = [];
   h.keyForAddress.mockReset();
   h.keyForAddress.mockResolvedValue(null);
+  h.ownSigningKey.mockReset();
+  h.ownSigningKey.mockResolvedValue(null);
+  h.keys = [{ id: "k1", public_key: "MY-PUBLIC-KEY" }];
   h.inline.mockReset();
   h.inline.mockImplementation(async (p: { mode: string }) => ({ mode: p.mode, inline: true, files: [], signature: null, ciphertext: null, micalg: "pgp-sha256", signed_part: null }));
 });
@@ -107,6 +112,17 @@ describe("OpenPGP sends the whole body (text, HTML, attachments), as the server 
       inline: false,
       files: [],
     });
+  });
+
+  it("signs with the From address's own key (as Settings → Accounts shows it), not just the newest", async () => {
+    const { apiGet } = await import("@/lib/api");
+    h.identities = [{ id: 7, email: "work@example.com" }];
+    h.keys = [{ id: "k1", public_key: "NEWEST" }, { id: "k2", public_key: "WORK-KEY" }];
+    h.ownSigningKey.mockImplementation(async (_email: string, keys: { id: string }[]) => keys[1]);
+    await sendWith("sign");
+    expect(h.ownSigningKey).toHaveBeenCalledWith("work@example.com", h.keys, h.identities);
+    expect(apiGet).toHaveBeenCalledWith("/pgp/keys/k2");
+    expect(h.enqueue).toHaveBeenCalledTimes(1);
   });
 
   it("encrypts that body for the recipients and the sender", async () => {

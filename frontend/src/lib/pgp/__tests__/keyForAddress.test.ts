@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeAll, describe, expect, it } from 'vitest';
 import * as openpgp from 'openpgp';
-import { keyForAddress } from '../keyForAddress';
+import { keyForAddress, keyUserIds } from '../keyForAddress';
 
 const EMAIL = 'alice@example.com';
 let good: string;
@@ -53,5 +53,20 @@ describe('keyForAddress: a usable key carrying the address', () => {
 
   it('never returns a private key', async () => {
     expect(await keyForAddress(privateKey, EMAIL)).toBeNull();
+  });
+
+  it('reads a key\'s user IDs and their addresses (lower case)', async () => {
+    const two = (
+      await openpgp.generateKey({
+        type: 'curve25519',
+        userIDs: [{ name: 'Alice', email: 'Alice@Example.com' }, { email: 'alice@work.example' }],
+        format: 'armored',
+      })
+    ).publicKey;
+    expect(await keyUserIds(two)).toEqual({
+      userIds: ['Alice <Alice@Example.com>', '<alice@work.example>'],
+      emails: ['alice@example.com', 'alice@work.example'],
+    });
+    expect((await keyUserIds(privateKey)).emails).toEqual([EMAIL]);
   });
 });

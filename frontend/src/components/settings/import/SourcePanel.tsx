@@ -75,7 +75,7 @@ function FilesTakeout() {
   );
 }
 
-/** PGP keys are imported (and their public part exported) on their own tab. */
+/** PGP keys are imported (and their public part exported) in their section of Security. */
 function PgpKeysLink() {
   const t = useTranslations("importExport");
   return (
@@ -83,7 +83,7 @@ function PgpKeysLink() {
       size="sm"
       variant="outline"
       onClick={() => {
-        useUiStore.getState().setSettingsTab("pgp");
+        useUiStore.getState().setSettingsTab("security");
         focusSettingsTarget("setting-pgp-keys");
       }}
       data-testid="import-open-pgp"

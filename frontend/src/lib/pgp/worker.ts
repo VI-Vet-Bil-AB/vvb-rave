@@ -2,7 +2,7 @@ import * as openpgp from 'openpgp';
 import type { DecryptResult, SignResult } from '@/types/pgp';
 import { micalgOf, readDecryptedBody } from './mime';
 import { decryptFile, decryptInlineText, encryptFile, signCleartext, signFile, verifyCleartext } from './inline';
-import { keyForAddress } from './keyForAddress';
+import { keyForAddress, keyUserIds } from './keyForAddress';
 
 type WorkerRequest =
   | { type: 'generate'; name: string; email: string; passphrase: string }
@@ -19,6 +19,8 @@ type WorkerRequest =
   | { type: 'verify'; publicKeyArmored: string; contentB64: string; signature: string }
   /** From a key server: the first usable key whose user IDs carry `email`, armored, or null. */
   | { type: 'keyForAddress'; armored: string; email: string }
+  /** One of the user's own keys: its user IDs and their addresses. */
+  | { type: 'keyUserIds'; armored: string }
   | {
       type: 'encrypt';
       publicKeyArmoreds: string[];
@@ -134,6 +136,8 @@ self.onmessage = async (event: MessageEvent<{ id: string } & WorkerRequest>) => 
       result = { verified: valid ? 'valid' : 'invalid' };
     } else if (req.type === 'keyForAddress') {
       result = await keyForAddress(req.armored, req.email);
+    } else if (req.type === 'keyUserIds') {
+      result = await keyUserIds(req.armored);
     } else if (req.type === 'encrypt') {
       const pubKeys = await Promise.all(
         req.publicKeyArmoreds.map((a) => openpgp.readKey({ armoredKey: a })),

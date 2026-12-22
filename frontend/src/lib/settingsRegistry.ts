@@ -33,7 +33,6 @@ export type SettingsTabId =
   | "security"
   | "access"
   | "sharing"
-  | "pgp"
   | "status"
   | "activity"
   | "users"
@@ -94,7 +93,8 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
   {
     // Everything about you: your accounts (the mailbox you sign in to, your
     // other accounts and the servers mail goes out through, with every
-    // address), how you sign in (Security, with the Rave accounts signed in here).
+    // address), how you sign in and your PGP keys (Security, with the Rave
+    // accounts signed in here).
     id: "myAccount",
     tabs: [
       { id: "accounts" },
@@ -110,7 +110,6 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
       // Sharing: what others share with you and what you share (calendars,
       // boards, Files, shared mailboxes), next to the other ways in to your data.
       { id: "sharing" },
-      { id: "pgp", requires: "pgp" },
     ],
   },
   {
@@ -198,6 +197,8 @@ export const LEGACY_SETTINGS_TABS: Record<string, SettingsTabId> = {
   caldav: "access",
   // Webhooks became a section of Apps & access.
   webhooks: "access",
+  // PGP keys (once a tab of their own under My account) became a section of Security.
+  pgp: "security",
 };
 
 const ALL_TABS: TabDef[] = GROUPS.flatMap((g) => g.tabs);
@@ -210,6 +211,7 @@ export const LEGACY_SETTINGS_ANCHORS: Record<string, string> = {
   account: "setting-accounts",
   signin: "setting-accounts",
   webhooks: "setting-webhooks",
+  pgp: "setting-pgp-keys",
 };
 
 /** A tab, labelled in the language shown. */
@@ -405,6 +407,8 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "security", id: "setting-passkeys", key: "passkeys" },
   { tab: "security", id: "setting-second-factor-passkeys", key: "secondFactorPasskeys" },
   { tab: "security", id: "setting-sessions", key: "sessions" },
+  // PGP keys (once a tab of their own): a section of Security, same row id.
+  { tab: "security", id: "setting-pgp-keys", key: "pgpKeys", requires: "pgp" },
   // Apps & access (row ids as they were under Security and AI agents, so old searches land on the same rows)
   { tab: "access", id: "setting-access", key: "appsAccess" },
   { tab: "access", id: "setting-app-tokens", key: "appTokens" },
@@ -421,7 +425,6 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "sharing", id: "setting-board-sharing", key: "boardSharing" },
   // Webhooks (once a tab of their own): a section of Apps & access.
   { tab: "access", id: "setting-webhooks", key: "webhooks", requires: "webhooks" },
-  { tab: "pgp", id: "setting-pgp-keys", key: "pgpKeys", requires: "pgp" },
   { tab: "status", id: "setting-sync-status", key: "syncStatus" },
   { tab: "status", id: "setting-storage", key: "storage" },
   { tab: "status", id: "setting-rebuild-index", key: "rebuildIndex" },

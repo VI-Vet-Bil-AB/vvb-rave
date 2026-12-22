@@ -30,10 +30,12 @@ The view and pins follow your mailbox across browsers and the Android app.
   people you write to most recently (or A–Z). Templates, *Send later*, undo send, a
   reminder when the text mentions an attachment that is not there, and in-browser
   [PGP](#pgp).
-- PGP (Settings → My account → PGP keys, when the server has `PGP_ENABLED`): *Encrypt & sign*
+- PGP (Settings → Security → *PGP keys*, when the server has `PGP_ENABLED`): *Encrypt & sign*
   needs each recipient's public key, and checking a signed message needs the sender's. For
   your own addresses Rave takes your own key (one assigned to that identity, or whose user IDs
-  carry the address; *your own key*); for others it asks the address's own domain first (WKD, the Web Key Directory), and when it has none, the
+  carry the address; *your own key*), and mail from an address is signed with that key (your
+  newest key when none fits). Each address's details in Settings → Accounts say which key it
+  uses and why, and *Change* assigns another of your keys or goes back to automatic; for others it asks the address's own domain first (WKD, the Web Key Directory), and when it has none, the
   public key servers the administrator chose (`PGP_KEYSERVERS`; keys.openpgp.org by default),
   through the Rave server (only once you have PGP keys of your own). A key from a key server is
   only used when it carries the address.
@@ -182,9 +184,13 @@ The view and pins follow your mailbox across browsers and the Android app.
 
 ## PGP
 
-With `PGP_ENABLED` on, Settings → *PGP keys* makes or imports your OpenPGP key; the private
-key is stored encrypted with its passphrase and only ever unlocked in your browser. Signing,
-encrypting, verifying and decrypting all happen there.
+With `PGP_ENABLED` on, Settings → Security → *PGP keys* makes or imports your OpenPGP key; the
+private key is stored encrypted with its passphrase and only ever unlocked in your browser.
+Signing, encrypting, verifying and decrypting all happen there. Which key an address signs with
+is on its row in Settings → Accounts (a *PGP* chip on addresses with a key of their own; the
+address's details name the key, say whether it is assigned or matched by its user ID, and change
+it). A key whose user IDs lack the address can be assigned, with a warning: other mail programs
+may show such a signature as not from the sender.
 
 **Reading.** Rave reads both kinds of PGP mail:
 

@@ -988,7 +988,6 @@
       "title": "PGP-nøkler",
       "loading": "Laster inn PGP-nøkler …",
       "description": "OpenPGP-nøkler for kryptert og signert e-post. Private nøkler lagres kryptert med passordfrasen din.",
-      "keys": "Nøkler",
       "yourKeys": "Nøklene dine",
       "keyCount": "{count, plural, one {# nøkkel} other {# nøkler}}",
       "noKeys": "Ingen PGP-nøkler er satt opp. Legg til en nøkkel for å kunne sende kryptert og signert e-post.",
@@ -1221,7 +1220,6 @@
       "contacts": "Kontakter",
       "security": "Sikkerhet",
       "access": "Apper og tilgang",
-      "pgp": "PGP-nøkler",
       "status": "Status",
       "activity": "Aktivitet",
       "users": "Brukere",
@@ -2520,7 +2518,26 @@
       "showDetails": "Detaljer om {name}",
       "filterLabel": "Vis",
       "filterAll": "Alle",
-      "filterAttention": "Trenger tiltak ({count})"
+      "filterAttention": "Trenger tiltak ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Signert og kryptert e-post fra denne adressen bruker PGP-nøkkelen {fingerprint}",
+        "key": "PGP-nøkkel:",
+        "whyAssigned": "knyttet til denne adressen",
+        "whyUserId": "bruker-ID-en inneholder adressen",
+        "none": "Ingen PGP-nøkkel",
+        "noneForAddress": "Ingen PGP-nøkkel for denne adressen",
+        "fallback": "signert e-post fra den bruker den nyeste nøkkelen din, {fingerprint}",
+        "createOrImport": "Opprett eller importer",
+        "changeFor": "Bytt PGP-nøkkel for {email}",
+        "selectLabel": "PGP-nøkkel for {email}",
+        "automatic": "Automatisk (en nøkkel der bruker-ID-en inneholder adressen)",
+        "notForAddress": "ikke for denne adressen",
+        "assignedElsewhere": "nå for {email}",
+        "warnNotForAddress": "Nøkkelens bruker-ID-er inneholder ikke {email}: andre e-postprogrammer kan vise signert e-post fra den som ikke fra denne adressen.",
+        "saved": "PGP-nøkkelen er lagret",
+        "saveFailed": "Kunne ikke lagre PGP-nøkkelen"
+      }
     },
     "admin": {
       "title": "Brukere",
@@ -7694,7 +7711,7 @@
       "takeoutContacts": "Kontakter-mappen i Takeout har én .vcf-fil per etikett: importer All Contacts.vcf.",
       "takeoutCalendars": "Kalender-mappen i Takeout har én .ics-fil per kalender: importer hver av dem.",
       "trilium": "Eksporter i Trilium det øverste notatet med alle undernotatene som HTML eller Markdown.",
-      "pgp": "PGP-nøkler importeres, opprettes og eksporteres på en egen fane."
+      "pgp": "PGP-nøkler importeres, opprettes og eksporteres under Sikkerhet."
     },
     "seeAlso": {
       "takeout": "Eller importer et Takeout-arkiv i stedet",

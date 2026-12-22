@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { setTestLocale } from "@/test/intl";
 import {
   availableGroups,
+  LEGACY_SETTINGS_ANCHORS,
   LEGACY_SETTINGS_TABS,
   normalizeSettingsTab,
   searchSettings,
@@ -233,8 +234,18 @@ describe("settings registry", () => {
     expect(searchSettings("pgp", none)).toEqual([]);
     expect(searchSettings("pgp", all).map((e) => e.label)).toContain("PGP keys");
     const tabs = availableGroups(none).flatMap((g) => g.tabs.map((t) => t.id));
-    expect(tabs).not.toContain("pgp");
+    expect(tabs).toContain("security");
     expect(tabs).toContain("status");
+  });
+
+  it("finds PGP keys on Security, by the words of the tab they had and new ones", () => {
+    for (const q of ["pgp", "pgp keys", "security pgp"]) expect(top(q), q).toBe("Security › PGP keys");
+    for (const q of ["openpgp", "gpg", "keys", "encryption", "encrypt", "sign", "signature", "public key", "private key"]) {
+      expect(searchSettings(q).map((e) => e.id), q).toContain("setting-pgp-keys");
+    }
+    expect(searchSettings("pgp").find((e) => e.id === "setting-pgp-keys")?.tab).toBe("security");
+    // Only where the server has PGP.
+    expect(searchSettings("openpgp", (r) => r !== "pgp")).toEqual([]);
   });
 
   it("offers Administration only with the admin requirement", () => {
@@ -248,7 +259,7 @@ describe("settings registry", () => {
   });
 
   it("finds every place to share and the overview", () => {
-    expect(settingsGroups().find((g) => g.id === "myAccount")?.tabs.map((t) => t.id)).toEqual(["accounts", "import", "security", "access", "sharing", "pgp"]);
+    expect(settingsGroups().find((g) => g.id === "myAccount")?.tabs.map((t) => t.id)).toEqual(["accounts", "import", "security", "access", "sharing"]);
     expect(top("sharing")).toBe("Sharing › Sharing");
     expect(top("share")).toBe("Sharing › Shared with me");
     expect(top("shared with me")).toBe("Sharing › Shared with me");
@@ -289,6 +300,10 @@ describe("settings registry", () => {
     expect(normalizeSettingsTab("account")).toBe("security");
     expect(normalizeSettingsTab("signin")).toBe("security");
     expect(settingsTab("signin")).toBeUndefined();
+    // PGP keys (once a tab under My account) are a section of Security.
+    expect(normalizeSettingsTab("pgp")).toBe("security");
+    expect(LEGACY_SETTINGS_ANCHORS.pgp).toBe("setting-pgp-keys");
+    expect(settingsTab("pgp")).toBeUndefined();
     expect(normalizeSettingsTab(undefined)).toBeNull();
     expect(normalizeSettingsTab("")).toBeNull();
   });
@@ -313,6 +328,8 @@ describe("settings registry", () => {
       expect(top("tvåstegsverifiering")).toBe("Säkerhet › Nycklar för tvåstegsverifiering");
       expect(top("autentiseringsapp")).toBe("Säkerhet › Autentiseringsapp");
       expect(top("lösenord")).toBe("Säkerhet › Lösenord");
+      expect(top("pgp")).toBe("Säkerhet › PGP-nycklar");
+      for (const q of ["kryptera", "signera", "openpgp", "encryption"]) expect(searchSettings(q).map((e) => e.id), q).toContain("setting-pgp-keys");
       expect(top("dark")).toBe("Utseende › Tema");
       expect(top("out of office")).toBe("Frånvaro › Frånvaromeddelande");
       // The accounts, by the words people use.

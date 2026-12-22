@@ -33,7 +33,6 @@ import { ContactsSettings } from "./ContactsSettings";
 import { AccountsSettings } from "./accounts/AccountsSettings";
 import { ImportExportSettings } from "./import/ImportExportSettings";
 import { SecuritySettings } from "./SecuritySettings";
-import { PgpSettings } from "./PgpSettings";
 import { StatusSettings } from "./StatusSettings";
 import { ActivitySettings } from "./activity/ActivitySettings";
 import { UsersSettings } from "./admin/UsersSettings";
@@ -68,7 +67,6 @@ const TAB_CONTENT: Record<SettingsTabId, () => ReactNode> = {
   security: () => <SecuritySettings />,
   access: () => <AccessSettings />,
   sharing: () => <SharingSettings />,
-  pgp: () => <PgpSettings />,
   status: () => <StatusSettings />,
   activity: () => <ActivitySettings />,
   users: () => <UsersSettings />,

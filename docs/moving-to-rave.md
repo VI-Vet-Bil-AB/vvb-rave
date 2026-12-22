@@ -11,7 +11,7 @@ The settings search finds every source and export by name: "gmail", "outlook", "
 the page at it. Settings → Accounts (for mail), Calendar, Contacts and Notes each have a small
 *Import & export* section with their own sources and exports that lead to the same page. The places
 that had an import before keep it: the account card, Files → Import, the import button in
-Contacts, Settings → Notes and PGP keys.
+Contacts, Settings → Notes and Security → PGP keys.
 
 Sources the server does not offer are left out: mail from accounts and files needs
 `FETCH_ACCOUNTS_ENABLED`, Drive and Takeout's files need Files, Trilium needs Notes, PGP keys need
@@ -90,7 +90,7 @@ runs at a time and goes on in the background. Details and the API are in
   changing, subscribe to its link instead (Settings → Accounts → *+ Add* → *Calendar subscription (ICS)*).
 - **Trilium**: a zip exported from Trilium (the top note with all its descendants). See
   [Notes](notes.md).
-- **PGP key**: imported, generated and exported in Settings → PGP keys.
+- **PGP key**: imported, generated and exported in Settings → Security → PGP keys.
 
 ## Taking your data out
 
@@ -103,4 +103,4 @@ The *Take your data out* section lists, per kind:
   access).
 - **Files**: any WebDAV app copies them with an app password (Settings → Apps & access).
 - **Notes**: every note as Markdown in a zip.
-- **PGP keys**: the public part of each key, from Settings → PGP keys.
+- **PGP keys**: the public part of each key, from Settings → Security → PGP keys.

@@ -11,6 +11,7 @@ import { SendThroughForm } from "../SendThrough";
 import { fieldLabelClass, selectClass } from "../SettingsUi";
 import { signaturePreview } from "./model";
 import { RouteChip, useRouting } from "./RouteChip";
+import { AddressPgpChip, AddressPgpLine, useAddressPgp } from "./AddressPgp";
 
 /** An address's Send-through form, as a link points at it: opened in the table, then scrolled to. */
 export const sendThroughTarget = (identityId: number) => `address-${identityId}-send`;
@@ -34,8 +35,9 @@ export interface OverviewRow {
  * row below. The one place addresses are managed: the cards only count them.
  * Each row is `address-<id>`, what links to an address point at, and its
  * open Send-through form `address-<id>-send` (`sendThroughTarget`: a link
- * there opens it, as the outgoing servers' rows do). On phones
- * each row takes two lines.
+ * there opens it, as the outgoing servers' rows do). Where the server has
+ * PGP, an address with a key of its own says "PGP" and its details which
+ * key and why, with a way to change it. On phones each row takes two lines.
  */
 /** What + Add asked for here: an address to send from, or an address sending through another server. */
 export type AddressAdding = "address" | "smtp";
@@ -64,6 +66,7 @@ export function AccountsOverview({
   const { identitySmtp, route } = useRouting();
   const { save, saving } = useSaveIdentity();
   const { del, deleting } = useDeleteAddress();
+  const pgp = useAddressPgp(rows.map((r) => r.identity));
   const [open, setOpen] = useState<{ id: number; form: "edit" | "send"; custom?: boolean } | null>(null);
   // + Add → another server: a new address first (then its server), or one picked here.
   const [smtpNew, setSmtpNew] = useState(false);
@@ -156,6 +159,7 @@ export function AccountsOverview({
                       >
                         {i.is_default && <Star className="size-3.5 shrink-0 fill-primary text-primary" aria-label={t("defaultAddress")} />}
                         <span className="break-all">{i.email}</span>
+                        <AddressPgpChip pgp={pgp} email={i.email} />
                       </button>
                       {i.display_name && <div className="truncate text-xs text-muted-foreground">{i.display_name}</div>}
                       {/* Phones: the other columns as a second line. */}
@@ -183,6 +187,8 @@ export function AccountsOverview({
                     <tr id={open.form === "send" ? sendThroughTarget(i.id) : undefined} className="scroll-mt-6">
                       <td colSpan={columns} className="px-3 pb-3">
                         {open.form === "edit" ? (
+                          <>
+                          <AddressPgpLine pgp={pgp} identity={i} />
                           <IdentityForm
                             initial={identityFormData(i)}
                             fixedEmail={fixedEmail}
@@ -194,6 +200,7 @@ export function AccountsOverview({
                             deleting={deleting}
                             deleteBlocked={i.is_default ? ti("cannotDeleteDefaultTitle") : undefined}
                           />
+                          </>
                         ) : (
                           <SendThroughForm identity={i} onDone={() => setOpen(null)} initialMode={open.custom ? "custom" : undefined} />
                         )}

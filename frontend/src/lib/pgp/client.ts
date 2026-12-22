@@ -1,6 +1,7 @@
 "use client";
 
 import type { DecryptResult, SignResult } from '@/types/pgp';
+import type { KeyUserIds } from './keyForAddress';
 import { randomUUID } from "@/lib/uuid";
 import { handleAssetLoadFailure, isAssetLoadError } from "@/lib/appBuild";
 
@@ -167,4 +168,9 @@ export function signFile(params: {
  *  armored, or null when none does. */
 export function keyForAddress(params: { armored: string; email: string }): Promise<string | null> {
   return call({ type: 'keyForAddress', ...params });
+}
+
+/** One of the user's own keys (armored): its user IDs and their addresses. */
+export function keyUserIds(armored: string): Promise<KeyUserIds> {
+  return call({ type: 'keyUserIds', armored });
 }

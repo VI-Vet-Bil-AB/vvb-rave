@@ -988,7 +988,6 @@
       "title": "Claves PGP",
       "loading": "Cargando claves PGP...",
       "description": "Claves OpenPGP para correo cifrado y firmado. Las claves privadas se guardan cifradas con tu frase de contraseña.",
-      "keys": "Claves",
       "yourKeys": "Tus claves",
       "keyCount": "{count, plural, one {# clave} other {# claves}}",
       "noKeys": "No hay claves PGP configuradas. Añade una clave para usar correo cifrado y firmado.",
@@ -1221,7 +1220,6 @@
       "contacts": "Contactos",
       "security": "Seguridad",
       "access": "Apps y acceso",
-      "pgp": "Claves PGP",
       "status": "Estado",
       "activity": "Actividad",
       "users": "Usuarios",
@@ -2520,7 +2518,26 @@
       "showDetails": "Detalles de {name}",
       "filterLabel": "Mostrar",
       "filterAll": "Todas",
-      "filterAttention": "Requiere atención ({count})"
+      "filterAttention": "Requiere atención ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "El correo firmado y cifrado de esta dirección usa la clave PGP {fingerprint}",
+        "key": "Clave PGP:",
+        "whyAssigned": "asignada a esta dirección",
+        "whyUserId": "su ID de usuario contiene esta dirección",
+        "none": "Sin clave PGP",
+        "noneForAddress": "No hay clave PGP para esta dirección",
+        "fallback": "su correo firmado usa tu clave más reciente, {fingerprint}",
+        "createOrImport": "Crear o importar",
+        "changeFor": "Cambiar la clave PGP de {email}",
+        "selectLabel": "Clave PGP de {email}",
+        "automatic": "Automática (una clave cuyo ID de usuario contiene la dirección)",
+        "notForAddress": "no es para esta dirección",
+        "assignedElsewhere": "ahora para {email}",
+        "warnNotForAddress": "Los ID de usuario de esta clave no incluyen {email}: otros programas de correo pueden mostrar su correo firmado como si no viniera de esta dirección.",
+        "saved": "Clave PGP guardada",
+        "saveFailed": "No se pudo guardar la clave PGP"
+      }
     },
     "admin": {
       "title": "Usuarios",
@@ -7694,7 +7711,7 @@
       "takeoutContacts": "La carpeta Contactos de Takeout tiene un archivo .vcf por etiqueta: importa All Contacts.vcf.",
       "takeoutCalendars": "La carpeta Calendario de Takeout tiene un archivo .ics por calendario: importa cada uno.",
       "trilium": "En Trilium, exporta la nota superior con todas sus descendientes como HTML o Markdown.",
-      "pgp": "Las claves PGP se importan, generan y exportan en su propia pestaña."
+      "pgp": "Las claves PGP se importan, generan y exportan en Seguridad."
     },
     "seeAlso": {
       "takeout": "O importa un archivo de Takeout",

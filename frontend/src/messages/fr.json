@@ -988,7 +988,6 @@
       "title": "Clés PGP",
       "loading": "Chargement des clés PGP…",
       "description": "Clés OpenPGP pour les e-mails chiffrés et signés. Les clés privées sont stockées chiffrées avec votre phrase secrète.",
-      "keys": "Clés",
       "yourKeys": "Vos clés",
       "keyCount": "{count, plural, one {# clé} other {# clés}}",
       "noKeys": "Aucune clé PGP configurée. Ajoutez une clé pour activer les e-mails chiffrés et signés.",
@@ -1221,7 +1220,6 @@
       "contacts": "Contacts",
       "security": "Sécurité",
       "access": "Apps et accès",
-      "pgp": "Clés PGP",
       "status": "État",
       "activity": "Activité",
       "users": "Utilisateurs",
@@ -2520,7 +2518,26 @@
       "showDetails": "Détails de {name}",
       "filterLabel": "Afficher",
       "filterAll": "Tous",
-      "filterAttention": "Action requise ({count})"
+      "filterAttention": "Action requise ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Les messages signés et chiffrés de cette adresse utilisent la clé PGP {fingerprint}",
+        "key": "Clé PGP :",
+        "whyAssigned": "associée à cette adresse",
+        "whyUserId": "son identifiant utilisateur contient cette adresse",
+        "none": "Aucune clé PGP",
+        "noneForAddress": "Aucune clé PGP pour cette adresse",
+        "fallback": "ses messages signés utilisent votre clé la plus récente, {fingerprint}",
+        "createOrImport": "Créer ou importer",
+        "changeFor": "Changer la clé PGP de {email}",
+        "selectLabel": "Clé PGP de {email}",
+        "automatic": "Automatique (une clé dont l'identifiant utilisateur contient l'adresse)",
+        "notForAddress": "pas pour cette adresse",
+        "assignedElsewhere": "actuellement pour {email}",
+        "warnNotForAddress": "Les identifiants utilisateur de cette clé ne contiennent pas {email} : d'autres logiciels de messagerie peuvent indiquer que ses messages signés ne viennent pas de cette adresse.",
+        "saved": "Clé PGP enregistrée",
+        "saveFailed": "Impossible d'enregistrer la clé PGP"
+      }
     },
     "admin": {
       "title": "Utilisateurs",
@@ -7694,7 +7711,7 @@
       "takeoutContacts": "Le dossier Contacts de Takeout contient un fichier .vcf par libellé : importez All Contacts.vcf.",
       "takeoutCalendars": "Le dossier Agenda de Takeout contient un fichier .ics par agenda : importez-les un par un.",
       "trilium": "Dans Trilium, exportez la note du haut avec toutes ses descendantes en HTML ou en Markdown.",
-      "pgp": "Les clés PGP sont importées, générées et exportées dans leur propre onglet."
+      "pgp": "Les clés PGP sont importées, générées et exportées dans Sécurité."
     },
     "seeAlso": {
       "takeout": "Ou importez plutôt une archive Takeout",

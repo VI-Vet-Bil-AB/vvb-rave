@@ -988,7 +988,6 @@
       "title": "Chiavi PGP",
       "loading": "Caricamento chiavi PGP...",
       "description": "Chiavi OpenPGP per posta crittografata e firmata. Le chiavi private vengono salvate crittografate con la tua passphrase.",
-      "keys": "Chiavi",
       "yourKeys": "Le tue chiavi",
       "keyCount": "{count, plural, one {# chiave} other {# chiavi}}",
       "noKeys": "Nessuna chiave PGP configurata. Aggiungi una chiave per attivare le email crittografate e firmate.",
@@ -1221,7 +1220,6 @@
       "contacts": "Contatti",
       "security": "Sicurezza",
       "access": "App e accesso",
-      "pgp": "Chiavi PGP",
       "status": "Stato",
       "activity": "Attività",
       "users": "Utenti",
@@ -2520,7 +2518,26 @@
       "showDetails": "Dettagli di {name}",
       "filterLabel": "Mostra",
       "filterAll": "Tutti",
-      "filterAttention": "Richiede attenzione ({count})"
+      "filterAttention": "Richiede attenzione ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "La posta firmata e cifrata da questo indirizzo usa la chiave PGP {fingerprint}",
+        "key": "Chiave PGP:",
+        "whyAssigned": "assegnata a questo indirizzo",
+        "whyUserId": "il suo ID utente contiene questo indirizzo",
+        "none": "Nessuna chiave PGP",
+        "noneForAddress": "Nessuna chiave PGP per questo indirizzo",
+        "fallback": "la sua posta firmata usa la tua chiave più recente, {fingerprint}",
+        "createOrImport": "Crea o importa",
+        "changeFor": "Cambia la chiave PGP di {email}",
+        "selectLabel": "Chiave PGP di {email}",
+        "automatic": "Automatica (una chiave il cui ID utente contiene l'indirizzo)",
+        "notForAddress": "non per questo indirizzo",
+        "assignedElsewhere": "ora per {email}",
+        "warnNotForAddress": "Gli ID utente di questa chiave non includono {email}: altri programmi di posta potrebbero mostrare la sua posta firmata come non proveniente da questo indirizzo.",
+        "saved": "Chiave PGP salvata",
+        "saveFailed": "Impossibile salvare la chiave PGP"
+      }
     },
     "admin": {
       "title": "Utenti",
@@ -7694,7 +7711,7 @@
       "takeoutContacts": "La cartella Contatti di Takeout ha un file .vcf per etichetta: importa All Contacts.vcf.",
       "takeoutCalendars": "La cartella Calendar di Takeout ha un file .ics per calendario: importali uno per uno.",
       "trilium": "In Trilium, esporta la nota principale con tutti i suoi discendenti come HTML o Markdown.",
-      "pgp": "Le chiavi PGP si importano, generano ed esportano nella loro scheda."
+      "pgp": "Le chiavi PGP si importano, generano ed esportano in Sicurezza."
     },
     "seeAlso": {
       "takeout": "Oppure importa un archivio Takeout",

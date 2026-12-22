@@ -988,7 +988,6 @@
       "title": "PGP-nycklar",
       "loading": "Läser in PGP-nycklar…",
       "description": "OpenPGP-nycklar för krypterad och signerad e-post. Privata nycklar lagras krypterade med din lösenfras.",
-      "keys": "Nycklar",
       "yourKeys": "Dina nycklar",
       "keyCount": "{count, plural, one {# nyckel} other {# nycklar}}",
       "noKeys": "Inga PGP-nycklar har lagts till. Lägg till en nyckel för att kunna skicka krypterad och signerad e-post.",
@@ -1221,7 +1220,6 @@
       "contacts": "Kontakter",
       "security": "Säkerhet",
       "access": "Appar och åtkomst",
-      "pgp": "PGP-nycklar",
       "status": "Status",
       "activity": "Aktivitet",
       "users": "Användare",
@@ -1580,7 +1578,7 @@
       "pgpKeys": {
         "label": "PGP-nycklar",
         "description": "Kryptera och signera e-post",
-        "keywords": "openpgp, gpg, kryptering, kryptera, signera"
+        "keywords": "openpgp, gpg, kryptering, kryptera, signera, signatur, offentlig nyckel, privat nyckel"
       },
       "syncStatus": {
         "label": "Synkronisering",
@@ -2520,7 +2518,26 @@
       "showDetails": "Detaljer om {name}",
       "filterLabel": "Visa",
       "filterAll": "Alla",
-      "filterAttention": "Behöver åtgärdas ({count})"
+      "filterAttention": "Behöver åtgärdas ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Signerad och krypterad e-post från adressen använder PGP-nyckeln {fingerprint}",
+        "key": "PGP-nyckel:",
+        "whyAssigned": "kopplad till adressen",
+        "whyUserId": "dess användar-id har adressen",
+        "none": "Ingen PGP-nyckel",
+        "noneForAddress": "Ingen PGP-nyckel för adressen",
+        "fallback": "signerad e-post från den använder din nyaste nyckel, {fingerprint}",
+        "createOrImport": "Skapa eller importera",
+        "changeFor": "Byt PGP-nyckel för {email}",
+        "selectLabel": "PGP-nyckel för {email}",
+        "automatic": "Automatiskt (en nyckel vars användar-id har adressen)",
+        "notForAddress": "inte för adressen",
+        "assignedElsewhere": "nu för {email}",
+        "warnNotForAddress": "Nyckelns användar-id innehåller inte {email}: andra e-postprogram kan visa signerad e-post från den som att den inte kommer från adressen.",
+        "saved": "PGP-nyckeln har sparats",
+        "saveFailed": "Det gick inte att spara PGP-nyckeln"
+      }
     },
     "admin": {
       "title": "Användare",
@@ -7694,7 +7711,7 @@
       "takeoutContacts": "Takeouts Kontakter-mapp har en .vcf-fil per etikett: importera All Contacts.vcf.",
       "takeoutCalendars": "Takeouts Kalender-mapp har en .ics-fil per kalender: importera var och en.",
       "trilium": "Exportera i Trilium den översta anteckningen med alla underanteckningar som HTML eller Markdown.",
-      "pgp": "PGP-nycklar importeras, skapas och exporteras på en egen flik."
+      "pgp": "PGP-nycklar importeras, skapas och exporteras under Säkerhet."
     },
     "seeAlso": {
       "takeout": "Eller importera ett Takeout-arkiv i stället",

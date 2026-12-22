@@ -988,7 +988,6 @@
       "title": "PGP-avaimet",
       "loading": "Ladataan PGP-avaimia...",
       "description": "OpenPGP-avaimet salattuun ja allekirjoitettuun postiin. Yksityiset avaimet tallennetaan tunnuslauseellasi salattuina.",
-      "keys": "Avaimet",
       "yourKeys": "Omat avaimet",
       "keyCount": "{count, plural, one {# avain} other {# avainta}}",
       "noKeys": "PGP-avaimia ei ole määritetty. Lisää avain, niin voit käyttää salattua ja allekirjoitettua sähköpostia.",
@@ -1221,7 +1220,6 @@
       "contacts": "Yhteystiedot",
       "security": "Suojaus",
       "access": "Sovellukset ja pääsy",
-      "pgp": "PGP-avaimet",
       "status": "Tila",
       "activity": "Toiminta",
       "users": "Käyttäjät",
@@ -2520,7 +2518,26 @@
       "showDetails": "Tiedot: {name}",
       "filterLabel": "Näytä",
       "filterAll": "Kaikki",
-      "filterAttention": "Vaatii toimia ({count})"
+      "filterAttention": "Vaatii toimia ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "Tämän osoitteen allekirjoitettu ja salattu posti käyttää PGP-avainta {fingerprint}",
+        "key": "PGP-avain:",
+        "whyAssigned": "liitetty tähän osoitteeseen",
+        "whyUserId": "sen käyttäjätunnisteessa on tämä osoite",
+        "none": "Ei PGP-avainta",
+        "noneForAddress": "Tälle osoitteelle ei ole PGP-avainta",
+        "fallback": "sen allekirjoitettu posti käyttää uusinta avaintasi, {fingerprint}",
+        "createOrImport": "Luo tai tuo",
+        "changeFor": "Vaihda osoitteen {email} PGP-avain",
+        "selectLabel": "Osoitteen {email} PGP-avain",
+        "automatic": "Automaattinen (avain, jonka käyttäjätunnisteessa on osoite)",
+        "notForAddress": "ei tälle osoitteelle",
+        "assignedElsewhere": "nyt osoitteelle {email}",
+        "warnNotForAddress": "Avaimen käyttäjätunnisteissa ei ole osoitetta {email}: muut sähköpostiohjelmat voivat näyttää sen allekirjoittaman postin muualta tulleena.",
+        "saved": "PGP-avain tallennettu",
+        "saveFailed": "PGP-avaimen tallentaminen epäonnistui"
+      }
     },
     "admin": {
       "title": "Käyttäjät",
@@ -7694,7 +7711,7 @@
       "takeoutContacts": "Takeoutin Contacts-kansiossa on .vcf-tiedosto kutakin tunnistetta kohden: tuo All Contacts.vcf.",
       "takeoutCalendars": "Takeoutin Calendar-kansiossa on .ics-tiedosto kutakin kalenteria kohden: tuo jokainen.",
       "trilium": "Vie Triliumissa ylin muistiinpano kaikkine alamuistiinpanoineen HTML:nä tai Markdownina.",
-      "pgp": "PGP-avaimet tuodaan, luodaan ja viedään omalla välilehdellään."
+      "pgp": "PGP-avaimet tuodaan, luodaan ja viedään kohdassa Suojaus."
     },
     "seeAlso": {
       "takeout": "Tai tuo sen sijaan Takeout-arkisto",

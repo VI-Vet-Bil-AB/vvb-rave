@@ -988,7 +988,6 @@
       "title": "Chaves PGP",
       "loading": "Carregando chaves PGP...",
       "description": "Chaves OpenPGP para e-mails criptografados e assinados. As chaves privadas são armazenadas criptografadas com sua senha da chave.",
-      "keys": "Chaves",
       "yourKeys": "Suas chaves",
       "keyCount": "{count, plural, one {# chave} other {# chaves}}",
       "noKeys": "Nenhuma chave PGP configurada. Adicione uma chave para ativar e-mails criptografados e assinados.",
@@ -1221,7 +1220,6 @@
       "contacts": "Contactos",
       "security": "Segurança",
       "access": "Apps e acesso",
-      "pgp": "Chaves PGP",
       "status": "Status",
       "activity": "Atividade",
       "users": "Usuários",
@@ -2520,7 +2518,26 @@
       "showDetails": "Detalhes de {name}",
       "filterLabel": "Mostrar",
       "filterAll": "Todas",
-      "filterAttention": "Requer atenção ({count})"
+      "filterAttention": "Requer atenção ({count})",
+      "pgp": {
+        "chip": "PGP",
+        "chipTitle": "O correio assinado e cifrado deste endereço usa a chave PGP {fingerprint}",
+        "key": "Chave PGP:",
+        "whyAssigned": "atribuída a este endereço",
+        "whyUserId": "o seu ID de utilizador contém este endereço",
+        "none": "Sem chave PGP",
+        "noneForAddress": "Sem chave PGP para este endereço",
+        "fallback": "o correio assinado dele usa a sua chave mais recente, {fingerprint}",
+        "createOrImport": "Criar ou importar",
+        "changeFor": "Alterar a chave PGP de {email}",
+        "selectLabel": "Chave PGP de {email}",
+        "automatic": "Automática (uma chave cujo ID de utilizador contém o endereço)",
+        "notForAddress": "não é para este endereço",
+        "assignedElsewhere": "agora para {email}",
+        "warnNotForAddress": "Os IDs de utilizador desta chave não incluem {email}: outros programas de correio podem mostrar o correio assinado dele como não sendo deste endereço.",
+        "saved": "Chave PGP guardada",
+        "saveFailed": "Não foi possível guardar a chave PGP"
+      }
     },
     "admin": {
       "title": "Usuários",
@@ -7694,7 +7711,7 @@
       "takeoutContacts": "A pasta Contatos do Takeout tem um arquivo .vcf por marcador: importe All Contacts.vcf.",
       "takeoutCalendars": "A pasta Agenda do Takeout tem um arquivo .ics por agenda: importe cada um.",
       "trilium": "No Trilium, exporte a nota do topo com todas as descendentes como HTML ou Markdown.",
-      "pgp": "As chaves PGP são importadas, geradas e exportadas na própria aba."
+      "pgp": "As chaves PGP são importadas, geradas e exportadas em Segurança."
     },
     "seeAlso": {
       "takeout": "Ou importe um arquivo do Takeout",

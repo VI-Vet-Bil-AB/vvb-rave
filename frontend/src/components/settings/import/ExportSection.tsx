@@ -110,7 +110,7 @@ export function ExportSection() {
     ),
     notes: <NotesExportButton />,
     pgp: (
-      <Button size="sm" variant="outline" onClick={() => openRow("pgp", "setting-pgp-keys")}>
+      <Button size="sm" variant="outline" onClick={() => openRow("security", "setting-pgp-keys")}>
         <KeyRound className="size-4" />
         {t("openPgp")}
       </Button>
