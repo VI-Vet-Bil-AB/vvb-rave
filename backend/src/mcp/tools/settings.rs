@@ -1,6 +1,7 @@
 //! Settings tools (`settings.read`): the vacation reply (`db::vacation`),
 //! filters (`crate::filters`) and tags. Agents change only filters, and only
-//! their own (`filters.write`, see `super::filters`).
+//! their own (`filters.write`, see `super::filters`); they make tags with
+//! `mail.organize` (`super::mail_organize`).
 //! They are the user's own configuration, but free text the user typed (and
 //! filter values copied from mail), so they are wrapped as data with the
 //! neutral header of [`user_configured`].
@@ -48,7 +49,8 @@ pub(super) const LIST_TAGS: ToolDef = ToolDef {
     scope: SCOPE_SETTINGS_READ,
     needs_login: false,
     read_only: true,
-    description: "The user's tags with their colours and how many messages have each. Read only.",
+    description: "The user's tags with their colours, how many messages have each, and agent (true: an agent made \
+it with create_tag). Agents with mail.organize can make tags (create_tag).",
     schema: || json!({ "type": "object", "properties": {} }),
     run: run!(list_tags, no_args),
 };
@@ -142,9 +144,13 @@ pub(super) async fn list_filters(ctx: &ToolCtx) -> Result<ToolOutput, ToolError>
 
 pub(super) async fn list_tags(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
     // Also makes tags of keywords other mail programs set, as the web's list does.
-    let tags = user_db(ctx, db::tags::list_tags).await?;
-    let rows: Vec<Value> =
-        tags.iter().map(|t| json!({ "name": t.name, "color": t.color, "messages": t.message_count, "unread": t.unread_count })).collect();
+    let (tags, agent) = user_db(ctx, |c| Ok((db::tags::list_tags(c)?, db::tags::agent_tag_ids(c)?))).await?;
+    let rows: Vec<Value> = tags
+        .iter()
+        .map(|t| {
+            json!({ "name": t.name, "color": t.color, "messages": t.message_count, "unread": t.unread_count, "agent": agent.contains(&t.id) })
+        })
+        .collect();
     let count = rows.len();
     Ok(ToolOutput { text: user_configured(&format!("{count} tags."), &json!({ "tags": rows })), count: Some(count as i64), detail: None })
 }

@@ -77,6 +77,11 @@ pub struct McpLimits {
     /// The same per day.
     #[cfg(feature = "matrix")]
     pub chat_sends_per_day: usize,
+    /// New tags one token may make in 24 hours (`create_tag`, `add_tags`
+    /// with `create_missing`).
+    pub tags_per_day: usize,
+    /// Tags made by agents that may exist at a time (all tokens together).
+    pub agent_tags: usize,
 }
 
 impl Default for McpLimits {
@@ -89,6 +94,8 @@ impl Default for McpLimits {
             chat_sends_per_minute: 10,
             #[cfg(feature = "matrix")]
             chat_sends_per_day: 100,
+            tags_per_day: 20,
+            agent_tags: 200,
         }
     }
 }

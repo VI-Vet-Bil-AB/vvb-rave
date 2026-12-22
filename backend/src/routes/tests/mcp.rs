@@ -1686,6 +1686,96 @@ async fn set_flags_and_tags() {
     assert!(err && text.contains("Receipts"), "the tags are listed: {text}");
 }
 
+fn tag_names(e: &Env) -> Vec<String> {
+    crate::db::tags::all_tags(&e.db()).unwrap().into_iter().map(|t| t.name).collect()
+}
+
+#[tokio::test]
+async fn agents_make_tags_within_their_limits() {
+    let limits = McpLimits { tags_per_day: 3, agent_tags: 4, ..Default::default() };
+    let e = env(Setup { scopes: "mail.organize settings.read", limits, mock: mailbox_mock(), ..Default::default() }).await;
+    let (err, text) = tool(&e, "create_tag", json!({ "name": " Travel  plans ", "color": "Blue" })).await;
+    assert!(!err, "{text}");
+    assert_eq!(data_of(&text), json!({ "name": "Travel plans", "color": "#3b82f6", "existing": false }));
+    // The same name in another case or spacing is the tag there is.
+    let (err, text) = tool(&e, "create_tag", json!({ "name": "travel   PLANS", "color": "red" })).await;
+    assert!(!err, "{text}");
+    assert_eq!(data_of(&text), json!({ "name": "Travel plans", "color": "#3b82f6", "existing": true }));
+    let (err, text) = tool(&e, "create_tag", json!({ "name": "RECEIPTS" })).await;
+    assert!(!err && data_of(&text)["existing"] == true, "the user's own tag: {text}");
+    assert_eq!(tag_names(&e), ["Receipts", "Travel plans"]);
+
+    // Names and colours are checked.
+    for (args, why) in [
+        (json!({ "name": "   " }), "needs a name"),
+        (json!({ "name": "x".repeat(61) }), "at most 60"),
+        (json!({ "name": "Bills/" }), "nested"),
+        (json!({ "name": "a\u{7}b" }), "control"),
+        (json!({ "name": "Bills", "color": "#123456" }), "the colours are"),
+    ] {
+        let (err, text) = tool(&e, "create_tag", args).await;
+        assert!(err && text.contains(why), "{why}: {text}");
+    }
+    let (err, text) = tool(&e, "create_tag", json!({ "name": "Bills/Power" })).await;
+    assert!(!err, "{text}");
+
+    // list_tags marks the agents' tags.
+    let (err, text) = tool(&e, "list_tags", json!({})).await;
+    assert!(!err, "{text}");
+    let agent: Vec<(String, bool)> =
+        data_of(&text)["tags"].as_array().unwrap().iter().map(|t| (t["name"].as_str().unwrap().to_string(), t["agent"] == true)).collect();
+    assert!(agent.contains(&("Travel plans".into(), true)) && agent.contains(&("Receipts".into(), false)), "{agent:?}");
+
+    // add_tags makes missing tags only when asked, through the same checks.
+    let (err, text) = tool(&e, "add_tags", json!({ "folder": "INBOX", "uids": [1], "tags": ["Hotels"] })).await;
+    assert!(err && text.contains("No tag named"), "{text}");
+    let (err, text) = tool(&e, "add_tags", json!({ "folder": "INBOX", "uids": [1], "tags": ["receipts", "Hotels"], "create_missing": true })).await;
+    assert!(!err, "{text}");
+    assert_eq!(json_tail(&text)["created_tags"], json!(["Hotels"]));
+    assert_eq!(e.mock.keyword_stores.lock().unwrap().len(), 2, "both tags set");
+    let (err, text) = tool(&e, "remove_tags", json!({ "folder": "INBOX", "uids": [1], "tags": ["Hotels"], "create_missing": true })).await;
+    assert!(err && text.contains("add_tags only"), "{text}");
+
+    // Three a day for this token: the fourth is refused, and nothing is made.
+    let (err, text) = tool(&e, "create_tag", json!({ "name": "Flights" })).await;
+    assert!(err && text.contains("in the last 24 hours"), "{text}");
+    let (err, text) = tool(&e, "add_tags", json!({ "folder": "INBOX", "uids": [2], "tags": ["Flights"], "create_missing": true })).await;
+    assert!(err && text.contains("in the last 24 hours"), "{text}");
+    assert!(!tag_names(&e).contains(&"Flights".to_string()));
+    // An existing name still answers.
+    let (err, _) = tool(&e, "create_tag", json!({ "name": "hotels" })).await;
+    assert!(!err);
+
+    // Another token of the user: its own day, but agents' tags in all are capped (four).
+    let other = mint(&e.server_db, &e.user_hash, "mail.organize").await;
+    let other = Env { token: other, ..e };
+    let (err, text) = tool(&other, "create_tag", json!({ "name": "Flights" })).await;
+    assert!(!err, "{text}");
+    let (err, text) = tool(&other, "create_tag", json!({ "name": "Trains" })).await;
+    assert!(err && text.contains("4 tags that still exist"), "{text}");
+
+    // The audit log says which calls made a tag.
+    let made: Vec<Value> = other
+        .db()
+        .prepare("SELECT detail FROM mcp_audit WHERE tool = 'create_tag' AND outcome = 'ok' ORDER BY id")
+        .unwrap()
+        .query_map([], |r| r.get::<_, String>(0))
+        .unwrap()
+        .map(|d| serde_json::from_str(&d.unwrap()).unwrap())
+        .collect();
+    assert_eq!(made[0], json!({ "tag": "Travel plans", "created": true }));
+    assert_eq!(made.iter().filter(|d| d["created"] == true).count(), 3, "{made:?}");
+}
+
+#[tokio::test]
+async fn create_tag_needs_mail_organize() {
+    let e = env(Setup { scopes: "mail.read settings.read files.write", ..Default::default() }).await;
+    assert!(!tool_names(&rpc(&e, "tools/list", json!({})).await).iter().any(|n| n == "create_tag"));
+    let (err, text) = tool(&e, "create_tag", json!({ "name": "Travel" })).await;
+    assert!(err && text.contains("mail.organize"), "{text}");
+    assert_eq!(tag_names(&e), ["Receipts"]);
+}
+
 #[tokio::test]
 async fn snooze_moves_conversations_away_until_later() {
     let e = env(Setup { mock: mailbox_mock(), ..Default::default() }).await;

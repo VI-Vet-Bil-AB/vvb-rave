@@ -151,6 +151,7 @@ pub static TOOLS: &[ToolDef] = &[
     mail_organize::SET_FLAGS,
     mail_organize::ADD_TAGS,
     mail_organize::REMOVE_TAGS,
+    mail_organize::CREATE_TAG,
     mail_organize::SNOOZE,
     send::SEND_DRAFT,
     events::LIST_EVENTS,
