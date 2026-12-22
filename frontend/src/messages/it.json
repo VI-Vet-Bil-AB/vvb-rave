@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "I tuoi tasti",
         "description": "Cambiare singole scorciatoie da tastiera",
-        "keywords": "personalizzare, cambiare, riassegnare, scorciatoie, tasti, tastiera"
+        "keywords": "personalizzare, cambiare, riassegnare, scorciatoie, tasti, tastiera, esporta, importa, json, ripristina"
       },
       "shortcuts": {
         "label": "Scorciatoie da tastiera",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action}: torna ai tasti di {name}",
       "resetAll": "Ripristina tutto",
       "resetAllConfirm": "Riportare tutti i tasti come nel set {name}?",
+      "export": "Esporta",
+      "import": "Importa",
+      "importFailed": "Il file non è un'esportazione di scorciatoie da tastiera di Rave.",
+      "importConfirm": "Usare i tasti del file per il set {name}? I tuoi tasti di quel set vengono sostituiti.",
+      "imported": "I tasti del set {name} sono stati importati.",
       "conflictTitle": "Tasto già in uso",
       "conflict": "{keys} è già usato per {actions}. Usarlo invece per {action}? Verrà tolto da lì.",
       "moveKey": "Usalo qui"

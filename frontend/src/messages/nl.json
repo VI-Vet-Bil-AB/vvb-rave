@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "Eigen toetsen",
         "description": "Losse sneltoetsen wijzigen",
-        "keywords": "aanpassen, wijzigen, toewijzen, sneltoetsen, toetsen, hotkeys, toetsenbord"
+        "keywords": "aanpassen, wijzigen, toewijzen, sneltoetsen, toetsen, hotkeys, toetsenbord, exporteren, importeren, json, herstellen"
       },
       "shortcuts": {
         "label": "Sneltoetsen",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action}: terug naar de toetsen van {name}",
       "resetAll": "Alles herstellen",
       "resetAllConfirm": "Alle toetsen terugzetten zoals ze in de set {name} zijn?",
+      "export": "Exporteren",
+      "import": "Importeren",
+      "importFailed": "Dit bestand is geen export van sneltoetsen uit Rave.",
+      "importConfirm": "De toetsen uit het bestand gebruiken voor de set {name}? Je eigen toetsen daarin worden vervangen.",
+      "imported": "De toetsen van de set {name} zijn geïmporteerd.",
       "conflictTitle": "Toets al in gebruik",
       "conflict": "{keys} wordt al gebruikt voor {actions}. In plaats daarvan gebruiken voor {action}? Daar wordt hij weggehaald.",
       "moveKey": "Hier gebruiken"

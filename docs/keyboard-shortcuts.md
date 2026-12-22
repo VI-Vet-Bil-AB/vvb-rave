@@ -58,6 +58,9 @@ keys:
   Gmail set) counts as taken too, as does a sequence that starts with another action's key.
 - **↺** next to a changed action gives it the set's keys again; **Reset all** does that for the
   whole set (it shows when you have changed something).
+- **Export** saves the set's keys in use (yours included) as a JSON file; **Import** reads such a
+  file and, after asking, puts its keys in place of your changes to the set the file was made from
+  (a Gmail file changes the Gmail set). Keys the browser keeps are left out of an import.
 
 Your keys are saved with your account and belong to the set they were made in: switching to
 another set uses that set's keys (with your changes to it), and switching back brings yours back.

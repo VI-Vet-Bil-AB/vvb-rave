@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "Suas próprias teclas",
         "description": "Alterar atalhos de teclado individuais",
-        "keywords": "personalizar, alterar, reatribuir, atalhos, teclas, teclado"
+        "keywords": "personalizar, alterar, reatribuir, atalhos, teclas, teclado, exportar, importar, json, repor"
       },
       "shortcuts": {
         "label": "Atalhos de teclado",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action}: voltar às teclas de {name}",
       "resetAll": "Redefinir tudo",
       "resetAllConfirm": "Voltar todas as teclas ao que são no conjunto {name}?",
+      "export": "Exportar",
+      "import": "Importar",
+      "importFailed": "Esse ficheiro não é uma exportação de atalhos de teclado do Rave.",
+      "importConfirm": "Usar as teclas do ficheiro para o conjunto {name}? As suas teclas desse conjunto são substituídas.",
+      "imported": "As teclas do conjunto {name} foram importadas.",
       "conflictTitle": "Tecla já em uso",
       "conflict": "{keys} já é usada para {actions}. Usá-la para {action} em vez disso? Ela será retirada de lá.",
       "moveKey": "Usar aqui"

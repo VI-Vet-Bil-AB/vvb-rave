@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "Egna tangenter",
         "description": "Byt enstaka kortkommandon",
-        "keywords": "anpassa, ändra, byta, kortkommandon, tangenter, snabbtangenter, tangentbord"
+        "keywords": "anpassa, ändra, byta, kortkommandon, tangenter, snabbtangenter, tangentbord, exportera, importera, json, återställ"
       },
       "shortcuts": {
         "label": "Kortkommandon",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action}: tillbaka till tangenterna i {name}",
       "resetAll": "Återställ alla",
       "resetAllConfirm": "Sätta tillbaka alla tangenter som de är i {name}-uppsättningen?",
+      "export": "Exportera",
+      "import": "Importera",
+      "importFailed": "Filen är ingen export av kortkommandon från Rave.",
+      "importConfirm": "Använda tangenterna i filen för uppsättningen {name}? Dina egna tangenter i den ersätts.",
+      "imported": "Tangenterna för uppsättningen {name} är importerade.",
       "conflictTitle": "Tangenten används redan",
       "conflict": "{keys} används redan för {actions}. Använda den för {action} i stället? Den tas bort därifrån.",
       "moveKey": "Använd den här"

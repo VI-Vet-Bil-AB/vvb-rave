@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "Dine egne taster",
         "description": "Skift enkelte tastaturgenveje",
-        "keywords": "tilpas, ændre, skifte, genveje, taster, genvejstaster, tastatur"
+        "keywords": "tilpas, ændre, skifte, genveje, taster, genvejstaster, tastatur, eksportér, importér, json, nulstil"
       },
       "shortcuts": {
         "label": "Tastaturgenveje",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action}: tilbage til tasterne i {name}",
       "resetAll": "Nulstil alle",
       "resetAllConfirm": "Sæt alle taster tilbage, som de er i {name}-sættet?",
+      "export": "Eksportér",
+      "import": "Importér",
+      "importFailed": "Filen er ikke en eksport af tastaturgenveje fra Rave.",
+      "importConfirm": "Brug tasterne i filen til sættet {name}? Dine egne taster i det erstattes.",
+      "imported": "Tasterne til sættet {name} er importeret.",
       "conflictTitle": "Tasten er allerede i brug",
       "conflict": "{keys} bruges allerede til {actions}. Brug den til {action} i stedet? Den fjernes derfra.",
       "moveKey": "Brug den her"

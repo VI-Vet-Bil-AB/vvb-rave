@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "Your own keys",
         "description": "Change single keyboard shortcuts",
-        "keywords": "customize, remap, rebind, change, shortcuts, keys, hotkeys, keyboard"
+        "keywords": "customize, remap, rebind, change, shortcuts, keys, hotkeys, keyboard, export, import, json, reset"
       },
       "shortcuts": {
         "label": "Keyboard shortcuts",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action}: back to the {name} keys",
       "resetAll": "Reset all",
       "resetAllConfirm": "Put all keys back as they are in the {name} set?",
+      "export": "Export",
+      "import": "Import",
+      "importFailed": "That file is not a keyboard shortcut export from Rave.",
+      "importConfirm": "Use the keys in the file for the {name} set? Your own keys of that set are replaced.",
+      "imported": "The keys of the {name} set are imported.",
       "conflictTitle": "Key already in use",
       "conflict": "{keys} is already used for {actions}. Use it for {action} instead? It is taken away from there.",
       "moveKey": "Use it here"

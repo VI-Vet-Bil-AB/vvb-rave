@@ -115,6 +115,29 @@ describe("Your own keys", () => {
     expect(screen.queryByRole("button", { name: "Reset all" })).toBeNull();
   });
 
+  it("Import puts a file's keys in place of the set's changes after asking", async () => {
+    useUiStore.setState({ shortcutOverrides: { gmail: { delete: ["d"] } } });
+    open();
+    const text = JSON.stringify({ kind: "rave-keyboard-shortcuts", version: 1, set: "gmail", keys: { archive: ["y"] } });
+    const file = new File([text], "keys.json", { type: "application/json" });
+    fireEvent.change(screen.getByTestId("shortcut-import-file"), { target: { files: [file] } });
+    await answerConfirm("Import");
+    expect(useUiStore.getState().shortcutOverrides).toEqual({ gmail: { archive: ["y"] } });
+    expect(keysOf("archive")).toEqual(["Y"]);
+  });
+
+  it("Export saves the set's keys as a file", () => {
+    const createObjectURL = vi.fn(() => "blob:keys");
+    const revoke = vi.fn();
+    Object.assign(URL, { createObjectURL, revokeObjectURL: revoke });
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    open();
+    fireEvent.click(screen.getByRole("button", { name: "Export" }));
+    expect(createObjectURL).toHaveBeenCalled();
+    expect(click).toHaveBeenCalled();
+    click.mockRestore();
+  });
+
   it("shows each set's own changes", () => {
     useUiStore.setState({ shortcutPreset: "outlook", shortcutOverrides: { gmail: { archive: ["y"] }, outlook: { archive: ["Ctrl+e"] } } });
     open("outlook");

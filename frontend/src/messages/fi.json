@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "Omat näppäimet",
         "description": "Vaihda yksittäisiä pikanäppäimiä",
-        "keywords": "mukauta, muuta, vaihda, pikanäppäimet, näppäimet, näppäimistö"
+        "keywords": "mukauta, muuta, vaihda, pikanäppäimet, näppäimet, näppäimistö, vie, tuo, json, palauta"
       },
       "shortcuts": {
         "label": "Pikanäppäimet",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action}: takaisin sarjan {name} näppäimiin",
       "resetAll": "Palauta kaikki",
       "resetAllConfirm": "Palautetaanko kaikki näppäimet sarjan {name} mukaisiksi?",
+      "export": "Vie",
+      "import": "Tuo",
+      "importFailed": "Tiedosto ei ole Raven pikanäppäinten vienti.",
+      "importConfirm": "Käytetäänkö tiedoston näppäimiä joukolle {name}? Omat näppäimesi siinä korvataan.",
+      "imported": "Joukon {name} näppäimet on tuotu.",
       "conflictTitle": "Näppäin on jo käytössä",
       "conflict": "{keys} on jo käytössä toiminnolle {actions}. Käytetäänkö sitä sen sijaan toiminnolle {action}? Se poistetaan sieltä.",
       "moveKey": "Käytä tässä"

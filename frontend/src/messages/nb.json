@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "Dine egne taster",
         "description": "Bytt enkelte hurtigtaster",
-        "keywords": "tilpass, endre, bytte, snarveier, taster, hurtigtaster, tastatur"
+        "keywords": "tilpass, endre, bytte, snarveier, taster, hurtigtaster, tastatur, eksporter, importer, json, tilbakestill"
       },
       "shortcuts": {
         "label": "Hurtigtaster",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action}: tilbake til tastene i {name}",
       "resetAll": "Tilbakestill alle",
       "resetAllConfirm": "Sette alle taster tilbake slik de er i {name}-settet?",
+      "export": "Eksporter",
+      "import": "Importer",
+      "importFailed": "Filen er ikke en eksport av hurtigtaster fra Rave.",
+      "importConfirm": "Bruke tastene i filen for settet {name}? Dine egne taster i det erstattes.",
+      "imported": "Tastene for settet {name} er importert.",
       "conflictTitle": "Tasten er allerede i bruk",
       "conflict": "{keys} brukes allerede til {actions}. Bruke den til {action} i stedet? Den tas bort derfra.",
       "moveKey": "Bruk den her"

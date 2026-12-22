@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "Tus propias teclas",
         "description": "Cambiar atajos de teclado sueltos",
-        "keywords": "personalizar, cambiar, reasignar, atajos, teclas, teclado"
+        "keywords": "personalizar, cambiar, reasignar, atajos, teclas, teclado, exportar, importar, json, restablecer"
       },
       "shortcuts": {
         "label": "Combinaciones de teclas",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action}: volver a las teclas de {name}",
       "resetAll": "Restablecer todo",
       "resetAllConfirm": "¿Dejar todas las teclas como en el conjunto {name}?",
+      "export": "Exportar",
+      "import": "Importar",
+      "importFailed": "Ese archivo no es una exportación de atajos de teclado de Rave.",
+      "importConfirm": "¿Usar las teclas del archivo para el conjunto {name}? Se sustituyen tus propias teclas de ese conjunto.",
+      "imported": "Las teclas del conjunto {name} se han importado.",
       "conflictTitle": "Tecla ya en uso",
       "conflict": "{keys} ya se usa para {actions}. ¿Usarla para {action} en su lugar? Se quitará de allí.",
       "moveKey": "Usarla aquí"

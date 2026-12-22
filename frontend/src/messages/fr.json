@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "Vos propres touches",
         "description": "Changer des raccourcis clavier un à un",
-        "keywords": "personnaliser, modifier, réassigner, raccourcis, touches, clavier"
+        "keywords": "personnaliser, modifier, réassigner, raccourcis, touches, clavier, exporter, importer, json, réinitialiser"
       },
       "shortcuts": {
         "label": "Raccourcis clavier",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action} : revenir aux touches de {name}",
       "resetAll": "Tout réinitialiser",
       "resetAllConfirm": "Remettre toutes les touches comme dans le jeu {name} ?",
+      "export": "Exporter",
+      "import": "Importer",
+      "importFailed": "Ce fichier n'est pas un export de raccourcis clavier de Rave.",
+      "importConfirm": "Utiliser les touches du fichier pour le jeu {name} ? Vos propres touches de ce jeu sont remplacées.",
+      "imported": "Les touches du jeu {name} sont importées.",
       "conflictTitle": "Touche déjà utilisée",
       "conflict": "{keys} est déjà utilisée pour {actions}. L'utiliser plutôt pour {action} ? Elle y sera retirée.",
       "moveKey": "L'utiliser ici"

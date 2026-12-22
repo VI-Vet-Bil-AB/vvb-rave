@@ -1546,7 +1546,7 @@
       "shortcutKeys": {
         "label": "Eigene Tasten",
         "description": "Einzelne Tastenkürzel ändern",
-        "keywords": "anpassen, ändern, umbelegen, Tastenkürzel, Tasten, Hotkeys, Tastatur"
+        "keywords": "anpassen, ändern, umbelegen, Tastenkürzel, Tasten, Hotkeys, Tastatur, exportieren, importieren, json, zurücksetzen"
       },
       "shortcuts": {
         "label": "Tastenkombinationen",
@@ -4357,6 +4357,11 @@
       "resetAction": "{action}: zurück zu den Tasten von {name}",
       "resetAll": "Alle zurücksetzen",
       "resetAllConfirm": "Alle Tasten so zurücksetzen, wie sie im Satz {name} sind?",
+      "export": "Exportieren",
+      "import": "Importieren",
+      "importFailed": "Die Datei ist kein Export von Tastenkürzeln aus Rave.",
+      "importConfirm": "Die Tasten aus der Datei für den Satz {name} verwenden? Deine eigenen Tasten darin werden ersetzt.",
+      "imported": "Die Tasten des Satzes {name} sind importiert.",
       "conflictTitle": "Taste schon belegt",
       "conflict": "{keys} ist schon für {actions} belegt. Stattdessen für {action} verwenden? Dort wird sie entfernt.",
       "moveKey": "Hier verwenden"
