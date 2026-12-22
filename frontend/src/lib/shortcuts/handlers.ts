@@ -23,6 +23,12 @@ export function useShortcutHandlers(scope: ShortcutScope, handlers: Handlers): v
   const ref = useRef(handlers);
   useEffect(() => {
     ref.current = handlers;
+    // A key waiting for this render's handlers (runShortcutHandlerAfterRender).
+    const waiting = queued;
+    if (waiting && waiting.scope === scope && registry[scope] === ref) {
+      queued = null;
+      if (Date.now() <= waiting.until) ref.current[waiting.action]?.();
+    }
   });
   useEffect(() => {
     registry[scope] = ref;
@@ -59,6 +65,16 @@ export function runShortcutHandlerSoon(scope: ShortcutScope, action: ShortcutAct
   queued = { scope, action, until: Date.now() + waitMs };
 }
 
+/**
+ * Run a component's handler for this action once the component has rendered
+ * again (within `waitMs`): the handler on screen now was made for what the
+ * component showed before, such as the selection bar's handlers for the
+ * previous selection when a key has just selected another row.
+ */
+export function runShortcutHandlerAfterRender(scope: ShortcutScope, action: ShortcutAction, waitMs = 1000): void {
+  queued = { scope, action, until: Date.now() + waitMs };
+}
+
 // ----- The row selected for a key -----
 
 let implicitKey: MessageSelectionKey | null = null;
@@ -78,6 +94,27 @@ export function takeImplicitSelection(): MessageSelectionKey | null {
   const key = implicitKey;
   implicitKey = null;
   return key;
+}
+
+// ----- The selection a key made for the list's cursor -----
+
+let cursorSelection: readonly MessageSelectionKey[] | null = null;
+
+/**
+ * The list's cursor row was selected only so a key could act on it (e, #,
+ * Shift+I without a selection). While that action runs the row stays
+ * selected; the next key (# # quickly, the cursor on the next row by then)
+ * is for the cursor's row again, not for that selection. `selection` is the
+ * very list handed to the store, so a selection the user makes is never
+ * taken for it.
+ */
+export function noteCursorSelection(selection: readonly MessageSelectionKey[] | null): void {
+  cursorSelection = selection;
+}
+
+/** Whether this selection is the one noted by noteCursorSelection. */
+export function isCursorSelection(selection: readonly MessageSelectionKey[]): boolean {
+  return cursorSelection !== null && selection === cursorSelection;
 }
 
 // ----- One message of a conversation -----

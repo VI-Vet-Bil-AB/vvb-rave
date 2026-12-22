@@ -14,7 +14,16 @@ import { useComposeStore } from "@/stores/useComposeStore";
 import { createMatcher, eventMatchesAny, isMacPlatform, isTypingTarget } from "@/lib/shortcuts/engine";
 import { ALLOWED_WHILE_TYPING, NOTES_ONLY, type ShortcutAction } from "@/lib/shortcuts/presets";
 import { useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
-import { noteImplicitSelection, noteSingleMessageSelection, runLastUndo, runShortcutHandler, runShortcutHandlerSoon } from "@/lib/shortcuts/handlers";
+import {
+  isCursorSelection,
+  noteCursorSelection,
+  noteImplicitSelection,
+  noteSingleMessageSelection,
+  runLastUndo,
+  runShortcutHandler,
+  runShortcutHandlerAfterRender,
+  runShortcutHandlerSoon,
+} from "@/lib/shortcuts/handlers";
 import { snoozedFolderName } from "@/lib/snoozedFolder";
 import { focusMailSearch } from "@/lib/crossView";
 import { useConversationRowsStore } from "@/stores/useConversationRowsStore";
@@ -330,7 +339,10 @@ export function useKeyboardShortcuts() {
         setFlag(cursor, "\\Flagged", !(flags !== null && hasFlag({ flags }, "\\Flagged")));
         return true;
       }
-      if (!CURSOR_ACTIONS.has(action) || ui.selectedMessageUids.length > 0) return null;
+      // Rows selected by the user take the key; the row the previous key
+      // selected for itself (still being acted on) does not.
+      const previous = ui.selectedMessageUids.length > 0;
+      if (!CURSOR_ACTIONS.has(action) || (previous && !isCursorSelection(ui.selectedMessageUids))) return null;
       if (action === "snooze" && activeFolder === "Trash") return false;
       // The row leaves the list: the cursor goes on to the next one (older,
       // or newer at the end), as in Gmail.
@@ -344,8 +356,12 @@ export function useKeyboardShortcuts() {
       const picked = [key];
       const line = state.current.hasActiveSearch ? null : useConversationRowsStore.getState().order?.find((r) => r.folder === activeFolder && r.uid === cursor);
       noteSingleMessageSelection(line?.sub ? picked : null);
+      noteCursorSelection(CURSOR_MENUS.has(action) ? null : picked);
       ui.selectAllMessages(picked);
-      runShortcutHandlerSoon("bulk", action);
+      // The selection bar is on screen with the previous key's row: its
+      // handlers run once it has the new one.
+      if (previous) runShortcutHandlerAfterRender("bulk", action);
+      else runShortcutHandlerSoon("bulk", action);
       return true;
     }
 
@@ -371,7 +387,7 @@ export function useKeyboardShortcuts() {
         return runShortcutHandler("notes", action);
       }
 
-      if (BULK_ACTIONS.has(action) && ui.selectedMessageUids.length > 0) {
+      if (BULK_ACTIONS.has(action) && ui.selectedMessageUids.length > 0 && !(uid === null && isCursorSelection(ui.selectedMessageUids))) {
         return runShortcutHandler("bulk", action);
       }
       if (uid === null && ui.viewMode === "mail") {

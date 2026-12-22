@@ -941,6 +941,41 @@ describe("useKeyboardShortcuts", () => {
       }
     });
 
+    // # # quickly: the first #'s row is still selected (its move under way)
+    // and the cursor on the next row: the second # takes that row, once the
+    // selection bar has it.
+    it("a key pressed again while the previous one still acts on its row takes the cursor's new row", () => {
+      const del = vi.fn();
+      const handlers = renderHook(() => useShortcutHandlers("bulk", { delete: del }));
+      mockUiState.listCursorUid = 8;
+      const keys = renderHook(() => useKeyboardShortcuts());
+      press("#", { shiftKey: true });
+      expect(del).toHaveBeenCalledTimes(1);
+      const first = mockUiState.selectAllMessages.mock.lastCall![0];
+      expect(first).toEqual([8]);
+      try {
+        mockUiState.selectedMessageUids = first;
+        mockUiState.listCursorUid = 9;
+        keys.rerender();
+        press("#", { shiftKey: true });
+        expect(mockUiState.selectAllMessages).toHaveBeenLastCalledWith([9]);
+        // Not with the bar's handler for row 8: after it renders with row 9.
+        expect(del).toHaveBeenCalledTimes(1);
+        handlers.rerender();
+        expect(del).toHaveBeenCalledTimes(2);
+
+        // A selection the user made takes the key at once.
+        mockUiState.selectAllMessages.mockClear();
+        mockUiState.selectedMessageUids = [9];
+        keys.rerender();
+        press("#", { shiftKey: true });
+        expect(del).toHaveBeenCalledTimes(3);
+        expect(mockUiState.selectAllMessages).not.toHaveBeenCalled();
+      } finally {
+        mockUiState.selectedMessageUids = [];
+      }
+    });
+
     it("with rows selected the keys take the selection, not the cursor's row", () => {
       const spam = vi.fn();
       renderHook(() => useShortcutHandlers("bulk", { spam }));
