@@ -675,8 +675,9 @@ pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &s
                     name: &f.name,
                     mime: &f.mime,
                     size: f.size.max(0) as u64,
-                    // The document date where there is one.
-                    time: doc.and_then(|d| d.date).unwrap_or(f.modified_at),
+                    // The document date where there is one, else the upload
+                    // date (as the Date sort, `fdb::Sort::Date`).
+                    time: doc.and_then(|d| d.date).unwrap_or(f.created_at),
                     folder: f.is_folder(),
                     path: &path,
                     tags: tags.get(&f.id).map(Vec::as_slice).unwrap_or_default(),

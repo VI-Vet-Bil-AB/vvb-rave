@@ -203,7 +203,7 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   image*; an opened picture has *Save to Files* beside *Download*. *Copy image* needs https.
 - **Search** (the field above the list; operators show as chips) in the mail syntax: `tag:`, `-tag:`, `type:docs|sheets|slides|pdf|images|other`,
   `name:`, `content:`, `in:Projects/Specs` (or `in:trash`), `larger:10M`, `smaller:500k`, `before:` and
-  `after:` dates as in mail search (the document date when a file has one), the [document
+  `after:` dates as in mail search (the document date when a file has one, else the upload date), the [document
   fields](#document-fields)' `correspondent:`, `type:`, `asn:`, `field:` and `amount>`, and words in the name or inside the file: the text of PDFs,
   Word, Excel, PowerPoint, OpenDocument, RTF and text files, and of scans and photos with the
   built-in OCR, read as for [attachments](search.md#files). Name matches come first,
@@ -301,13 +301,16 @@ their name and text. All of it is per user and optional.
   `den 14 mars 2026`…) and picks the one beside a word such as *Fakturadatum*, *Datum*,
   *Invoice date* or *Date*, or under such a heading in a table, before the first one on the
   page; due dates, periods, birth dates and dates far in the future are passed over. A date
-  read from the text says so; one you set is never replaced. Without one, lists and search use
-  the upload date. The list's *Date* column sorts by it.
+  read from the text says so; one you set is never replaced. The list's *Date* column sorts by
+  it; a file without one sorts by its upload date there (its *Date* stays empty), and `date:`,
+  `after:` and `before:` use its upload date too.
 - **Correspondent**: who it is from (or to), typed freely with the names used before
   suggested; a new name joins the list.
 - **Document type**: one of your own list (*Invoice*, *Receipt*, *Contract*…).
 - **ASN** (archive serial number): the number written on the paper copy, unique among your
-  files; *Next free number* gives the highest plus one.
+  files, including those in the trash, so a file restored from the trash never finds its number
+  taken; *Next free number* gives the highest plus one, the trash counted. Emptying the trash
+  frees its numbers.
 - **Custom fields**: fields you define in Settings, each of a kind: text, number, amount (with
   a currency, `1 234,50 kr` and `EUR 12.50` are understood), date, yes/no, web address or a
   choice from a list. Add one to a file with *Add field*.

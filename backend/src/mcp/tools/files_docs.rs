@@ -3,7 +3,8 @@
 //! and the user's lists (`files.read`), and set them (`files.write`: also
 //! adds a note; nothing is deleted but the values it is asked to clear).
 //! Correspondents are free names (a new one is added to the list); document
-//! types and custom fields must exist, as tags must.
+//! types and custom fields must exist, as tags must. Agents never rename or
+//! delete list items, and never make types, fields or rules.
 
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -22,8 +23,8 @@ pub(super) const GET: ToolDef = ToolDef {
     description: "Document fields of the user's Files (as Paperless keeps them). With file_id: that file's document \
 date (YYYY-MM-DD; date_auto when Rave read it from the text), correspondent, document type, ASN (archive serial number), \
 custom fields (name, kind, value, currency) and notes. Without: the user's document types, correspondents and custom \
-field definitions (name, kind: string, number, monetary, date, boolean, url, select with its options). search_files finds \
-files by them: correspondent:, type:, asn:, field:<name>:<value>, amount>100, date:.",
+field definitions (name, kind: string, number, monetary, date, boolean, url, select with its options), each with how many \
+files use it. search_files finds files by them: correspondent:, type:, asn:, field:<name>:<value>, amount>100, date:.",
     schema: || json!({ "type": "object", "properties": { "file_id": { "type": "integer", "minimum": 1 } } }),
     run: run!(get_fields),
 };
@@ -38,7 +39,8 @@ pub(super) const SET: ToolDef = ToolDef {
 user's list), document_type (an existing type's name), asn (a number no other file has), fields (an object of custom \
 field name to value: numbers as 1250.50, amounts as 1250.50 or SEK 1250.50, dates YYYY-MM-DD, booleans true/false, a \
 select's option; the fields must exist), note (a note added to the file). null clears date, correspondent, \
-document_type, asn or a field. Leave out what should stay. Only when the user has asked for it.",
+document_type, asn or a field. Leave out what should stay. Types and fields are the user's to make: an unknown one is \
+refused. Only when the user has asked for it.",
     schema: || {
         json!({ "type": "object", "properties": {
             "file_id": { "type": "integer", "minimum": 1 },
@@ -79,10 +81,11 @@ pub(super) async fn get_fields(ctx: &ToolCtx, a: GetArgs) -> Result<ToolOutput, 
         }
         None => {
             let l = outcome(drun(&ctx.services, &ctx.session, ds::lists).await).await?;
+            // With how many files (not in the trash) use each.
             let data = json!({
-                "document_types": l.types.iter().map(|t| &t.name).collect::<Vec<_>>(),
-                "correspondents": l.correspondents.iter().map(|c| &c.name).collect::<Vec<_>>(),
-                "fields": l.fields.iter().map(|f| json!({ "name": f.name, "kind": f.kind, "options": f.options, "currency": f.currency })).collect::<Vec<_>>(),
+                "document_types": l.types.iter().map(|t| json!({ "name": t.name, "files": t.count })).collect::<Vec<_>>(),
+                "correspondents": l.correspondents.iter().map(|c| json!({ "name": c.name, "files": c.count })).collect::<Vec<_>>(),
+                "fields": l.fields.iter().map(|f| json!({ "name": f.name, "kind": f.kind, "options": f.options, "currency": f.currency, "files": f.count })).collect::<Vec<_>>(),
             });
             let n = (l.types.len() + l.correspondents.len() + l.fields.len()) as i64;
             Ok(ToolOutput { text: untrusted("The user's document types, correspondents and custom fields:", &data), count: Some(n), detail: None })
