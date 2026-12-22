@@ -20,7 +20,8 @@ function FolderButton({ id, onPick }: { id: number | null | undefined; onPick: (
   const t = useTranslations("settings.files.docFields");
   const tf = useTranslations("files");
   const [open, setOpen] = useState(false);
-  const { data } = useFileDetail(id ?? null);
+  // 0 is the top of My files (a move action's), not a file to look up.
+  const { data } = useFileDetail(id ? id : null);
   const label = id === undefined ? t("chooseFolder") : id === null || id === 0 ? tf("myFiles") : (data?.file.name ?? "…");
   return (
     <>
