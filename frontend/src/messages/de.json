@@ -3924,7 +3924,10 @@
     "noReplyIn": "Keine Antwort seit {days, plural, one {# Tag} other {# Tagen}}",
     "muted": "Stummgeschaltet",
     "mutedHint": "Stummgeschaltet: Neue Antworten überspringen den Posteingang",
-    "followUpWaiting": "Erinnerung {time}, wenn keine Antwort"
+    "followUpWaiting": "Erinnerung {time}, wenn keine Antwort",
+    "circleHint": "Tippe auf den Kreis, um auszuwählen",
+    "circleHintHold": "Tippe auf den Kreis oder halte gedrückt, um auszuwählen",
+    "circleHintHide": "Tipp ausblenden"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Diese Nachricht endgültig löschen? Das lässt sich nicht rückgängig machen.} other {Diese # Nachrichten endgültig löschen? Das lässt sich nicht rückgängig machen.}}",

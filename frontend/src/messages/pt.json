@@ -3924,7 +3924,10 @@
     "noReplyIn": "Sem resposta em {days, plural, one {# dia} other {# dias}}",
     "muted": "Silenciada",
     "mutedHint": "Silenciada: as novas respostas saltam a caixa de entrada",
-    "followUpWaiting": "Lembrete {time} se não houver resposta"
+    "followUpWaiting": "Lembrete {time} se não houver resposta",
+    "circleHint": "Toque no círculo para selecionar",
+    "circleHintHold": "Toque no círculo ou mantenha premido para selecionar",
+    "circleHintHide": "Ocultar a dica"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Excluir esta mensagem permanentemente? Não é possível desfazer.} other {Excluir estas # mensagens permanentemente? Não é possível desfazer.}}",

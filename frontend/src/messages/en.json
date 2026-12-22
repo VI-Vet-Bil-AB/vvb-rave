@@ -3924,7 +3924,10 @@
     "noReplyIn": "No reply in {days, plural, one {# day} other {# days}}",
     "muted": "Muted",
     "mutedHint": "Muted: new replies skip the inbox",
-    "followUpWaiting": "Reminder {time} if no reply"
+    "followUpWaiting": "Reminder {time} if no reply",
+    "circleHint": "Tap the circle to select",
+    "circleHintHold": "Tap the circle or press and hold to select",
+    "circleHintHide": "Hide this tip"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Delete this message for good? This can't be undone.} other {Delete these # messages for good? This can't be undone.}}",

@@ -125,8 +125,11 @@ The view and pins follow your mailbox across browsers and the Android app.
   flips round to a check, and while anything is selected a tap on a row adds it to the selection
   or takes it out instead of opening it, as in Gmail (a message listed under an expanded
   conversation is not selectable on its own, so a tap on it does nothing then); once the last one
-  is deselected, a tap opens again. Wider layouts keep a click opening the message, with
-  Ctrl/⌘-click to add or take out a row. Back (and Esc) ends the selection. Settings → Mobile →
+  is deselected, a tap opens again. The first time a phone shows a list with sender circles, a
+  line above the rows says *Tap the circle to select* (with *or press and hold* when a long press
+  selects); it goes for good, on every device, with its × or the first selection. Wider layouts
+  keep a click opening the message, with Ctrl/⌘-click to add or take out a row. Back (and Esc)
+  ends the selection. Settings → Mobile →
   *Press and hold* chooses what a long press on a row does: *Menu (more actions)* (the default,
   below) or *Select*, which starts selecting with that row (with a short vibration where the
   device has one) and, during a selection, adds or takes out the row as a tap does; the menu is

@@ -3924,7 +3924,10 @@
     "noReplyIn": "Pas de réponse depuis {days, plural, one {# jour} other {# jours}}",
     "muted": "Ignorée",
     "mutedHint": "Ignorée : les nouvelles réponses évitent la boîte de réception",
-    "followUpWaiting": "Rappel {time} sans réponse"
+    "followUpWaiting": "Rappel {time} sans réponse",
+    "circleHint": "Touchez la pastille pour sélectionner",
+    "circleHintHold": "Touchez la pastille ou appuyez longuement pour sélectionner",
+    "circleHintHide": "Masquer l’astuce"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Supprimer définitivement ce message ? Cette action est irréversible.} other {Supprimer définitivement ces # messages ? Cette action est irréversible.}}",

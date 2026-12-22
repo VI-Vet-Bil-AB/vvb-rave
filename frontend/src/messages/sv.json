@@ -3924,7 +3924,10 @@
     "noReplyIn": "Inget svar på {days, plural, one {# dag} other {# dagar}}",
     "muted": "Tystad",
     "mutedHint": "Tystad: nya svar hoppar över inkorgen",
-    "followUpWaiting": "Påminnelse {time} om inget svar"
+    "followUpWaiting": "Påminnelse {time} om inget svar",
+    "circleHint": "Tryck på cirkeln för att markera",
+    "circleHintHold": "Tryck på cirkeln eller håll inne för att markera",
+    "circleHintHide": "Dölj tipset"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Radera meddelandet för gott? Det går inte att ångra.} other {Radera de # meddelandena för gott? Det går inte att ångra.}}",

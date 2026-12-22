@@ -3924,7 +3924,10 @@
     "noReplyIn": "Intet svar i {days, plural, one {# dag} other {# dage}}",
     "muted": "Lydløs",
     "mutedHint": "Lydløs: nye svar springer indbakken over",
-    "followUpWaiting": "Påmindelse {time}, hvis intet svar"
+    "followUpWaiting": "Påmindelse {time}, hvis intet svar",
+    "circleHint": "Tryk på cirklen for at vælge",
+    "circleHintHold": "Tryk på cirklen eller hold inde for at vælge",
+    "circleHintHide": "Skjul tippet"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Slet denne besked permanent? Det kan ikke fortrydes.} other {Slet disse # beskeder permanent? Det kan ikke fortrydes.}}",

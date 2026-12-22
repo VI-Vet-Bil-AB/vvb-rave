@@ -3924,7 +3924,10 @@
     "noReplyIn": "Geen antwoord in {days, plural, one {# dag} other {# dagen}}",
     "muted": "Gedempt",
     "mutedHint": "Gedempt: nieuwe antwoorden slaan het Postvak IN over",
-    "followUpWaiting": "Herinnering {time} als er geen antwoord is"
+    "followUpWaiting": "Herinnering {time} als er geen antwoord is",
+    "circleHint": "Tik op de cirkel om te selecteren",
+    "circleHintHold": "Tik op de cirkel of houd ingedrukt om te selecteren",
+    "circleHintHide": "Tip verbergen"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Dit bericht definitief verwijderen? Dit kan niet ongedaan worden gemaakt.} other {Deze # berichten definitief verwijderen? Dit kan niet ongedaan worden gemaakt.}}",

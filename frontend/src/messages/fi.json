@@ -3924,7 +3924,10 @@
     "noReplyIn": "Ei vastausta {days, plural, one {# päivään} other {# päivään}}",
     "muted": "Mykistetty",
     "mutedHint": "Mykistetty: uudet vastaukset ohittavat Saapuneet",
-    "followUpWaiting": "Muistutus {time}, jos ei vastausta"
+    "followUpWaiting": "Muistutus {time}, jos ei vastausta",
+    "circleHint": "Valitse napauttamalla palloa",
+    "circleHintHold": "Valitse napauttamalla palloa tai painamalla pitkään",
+    "circleHintHide": "Piilota vinkki"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Poistetaanko viesti pysyvästi? Tätä ei voi perua.} other {Poistetaanko nämä # viestiä pysyvästi? Tätä ei voi perua.}}",

@@ -42,6 +42,7 @@ import { QuickFilterChips } from "@/components/mail/QuickFilterChips";
 import { BulkActionBar } from "./BulkActionBar";
 import { SelectAllCheckbox } from "./SelectAllCheckbox";
 import { SelectAllMatchingBanner } from "./SelectAllMatchingBanner";
+import { SelectHint } from "./SelectHint";
 import { EmptyFolderButton, EmptyFolderDialog } from "./EmptyFolderDialog";
 import { useFolders } from "@/hooks/useFolders";
 import { mixesAccounts, useMailSourcesState } from "@/hooks/useMailSources";
@@ -987,6 +988,10 @@ export function MessageList({ banner }: { banner?: ReactNode } = {}) {
           onOpenChange={setEmptyOpen}
         />
       )}
+
+      {/* Phones, once: a tap on the circle selects (issue #166). Mounted on
+          wider layouts too, where it draws nothing. */}
+      <SelectHint show={showAvatars && !isLoading && !isError && messages.length > 0 && !showingPrevious} />
 
       {/* Non-blocking refetch indicator */}
       <div className="relative h-0">
