@@ -501,7 +501,7 @@ pub struct Env {
 }
 
 impl Env {
-    pub fn of(s: &crate::routes::AppServices) -> Env {
+    pub fn of(s: &crate::app::AppServices) -> Env {
         Env { server_db: s.server_db.clone(), pool: s.db_pool_manager.clone() }
     }
 }
@@ -1370,7 +1370,7 @@ pub async fn member_counts(env: &Env, owner_hash: &str) -> Result<HashMap<String
 /// cannot be shared with answers as one that does not exist, and such
 /// misses are limited (the route is no way to list the server's users).
 pub async fn add_member(env: &Env, bus: &EventBus, owner_hash: &str, owner_login: &str, calendar_id: i64, login: &str, role: Role) -> Result<Member, ShareError> {
-    use crate::routes::files_share::lookup_misses;
+    use crate::sharing::lookup_misses;
     if !role.offered() {
         return Err(ShareError::Invalid("Not a role that can be given".to_string()));
     }

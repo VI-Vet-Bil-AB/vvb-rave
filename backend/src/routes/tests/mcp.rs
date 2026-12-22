@@ -20,7 +20,7 @@ struct Env {
     pool: Arc<crate::db::pool::DbPoolManager>,
     engine: Arc<crate::search::engine::SearchEngine>,
     user_hash: String,
-    draft_locks: Arc<crate::routes::drafts::DraftLocks>,
+    draft_locks: Arc<crate::drafts::DraftLocks>,
     /// The directories, the session and the services the router was built from.
     t: TestEnv,
 }
@@ -567,9 +567,9 @@ async fn agents_neither_read_attachments_of_nor_write_as_a_shared_mailbox() {
         created_at: chrono::Utc::now().timestamp_millis(),
     };
     let agent = session(format!("{}tok", crate::auth::session::AGENT_ACCOUNT_PREFIX));
-    let err = crate::routes::send::refuse_shared_for_agent(&agent, &e.pool, Some(team)).await.unwrap_err();
+    let err = crate::send::refuse_shared_for_agent(&agent, &e.pool, Some(team)).await.unwrap_err();
     assert_eq!(axum::response::IntoResponse::into_response(err).status(), StatusCode::FORBIDDEN);
-    crate::routes::send::refuse_shared_for_agent(&session("acct".into()), &e.pool, Some(team)).await.unwrap();
+    crate::send::refuse_shared_for_agent(&session("acct".into()), &e.pool, Some(team)).await.unwrap();
 }
 
 #[tokio::test]

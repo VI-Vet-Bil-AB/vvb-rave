@@ -41,7 +41,7 @@ pub fn safe_link(url: &str, allow_tel: bool) -> Option<String> {
 /// Tells the user's open Rave (every device) that own calendars changed,
 /// and every member of those of them shared with others: the calendar view
 /// loads again at once.
-pub async fn notify(services: &crate::routes::AppServices, user_hash: &str, changed: Option<i64>, also: Option<i64>) {
+pub async fn notify(services: &crate::app::AppServices, user_hash: &str, changed: Option<i64>, also: Option<i64>) {
     let calendars: Vec<i64> = changed.into_iter().chain(also).collect();
     crate::calendar::sharing::changed(&crate::calendar::sharing::Env::of(services), &services.event_bus, user_hash, &calendars, &[]).await;
 }

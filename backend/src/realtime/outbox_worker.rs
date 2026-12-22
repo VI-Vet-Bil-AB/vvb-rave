@@ -13,7 +13,7 @@ use crate::error::AppError;
 use crate::imap::client::ImapClient;
 use crate::mail_transport::MailTransport;
 use crate::realtime::events::{EventBus, MailEvent};
-use crate::routes::send::{self, SendCredentials, SendJob};
+use crate::send::{self, SendCredentials, SendJob};
 use crate::smtp::client::SmtpClient;
 use crate::smtp::types::PgpSendParams;
 
@@ -309,9 +309,9 @@ async fn process_entry(entry: &OutboxEntry, creds: &SendCredentials, deps: &Outb
         Ok(pgp) => {
             let job = SendJob {
                 // Entries queued before recipients were cleaned at enqueue time.
-                to: entry.to_addrs.iter().map(|a| crate::routes::send::clean_recipient(a)).collect(),
-                cc: entry.cc_addrs.iter().map(|a| crate::routes::send::clean_recipient(a)).collect(),
-                bcc: entry.bcc_addrs.iter().map(|a| crate::routes::send::clean_recipient(a)).collect(),
+                to: entry.to_addrs.iter().map(|a| crate::send::clean_recipient(a)).collect(),
+                cc: entry.cc_addrs.iter().map(|a| crate::send::clean_recipient(a)).collect(),
+                bcc: entry.bcc_addrs.iter().map(|a| crate::send::clean_recipient(a)).collect(),
                 subject: entry.subject.clone(),
                 text_body: entry.text_body.clone(),
                 html_body: entry.html_body.clone(),

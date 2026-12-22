@@ -259,7 +259,7 @@ async fn patch_of(pool: &db::pool::DbPoolManager, session: &SessionState, b: &Ta
     }
     if let Some(m) = &b.mail {
         let folder = FolderCipher::new(&session.folder_key).decrypt(&m.folder_id)?;
-        crate::routes::messages::may_read(session, &folder)?;
+        crate::messages::may_read(session, &folder)?;
         let uid = m.uid;
         let f = folder.clone();
         let msg = db::pool::with_user_db(pool, &session.user_hash, move |c| db::messages::get_single_message(c, &f, uid)).await.map_err(db_err)?;

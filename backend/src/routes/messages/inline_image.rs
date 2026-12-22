@@ -13,6 +13,7 @@ use axum::response::{IntoResponse, Response};
 use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;
+pub(crate) use crate::inline_parts::{content_disposition, disposition, extension_for};
 
 pub async fn inline_image(
     Extension(session): Extension<SessionState>,
@@ -47,55 +48,4 @@ pub async fn inline_image(
         HeaderValue::from_static("default-src 'none'; style-src 'unsafe-inline'; sandbox"),
     );
     Ok(res)
-}
-
-pub(crate) fn extension_for(content_type: &str) -> &'static str {
-    match content_type {
-        "image/jpeg" | "image/jpg" | "image/pjpeg" => "jpg",
-        "image/gif" => "gif",
-        "image/webp" => "webp",
-        "image/svg+xml" => "svg",
-        "image/bmp" => "bmp",
-        "image/avif" => "avif",
-        "image/x-icon" | "image/vnd.microsoft.icon" => "ico",
-        "image/tiff" => "tif",
-        _ => "png",
-    }
-}
-
-/// `inline; filename="ascii fallback"; filename*=UTF-8''percent-encoded` so
-/// names with å/ä/ö survive.
-pub(crate) fn content_disposition(name: &str) -> String {
-    disposition("inline", name)
-}
-
-/// `<kind>; filename="ascii fallback"; filename*=UTF-8''percent-encoded`
-/// (`kind` is `inline` or `attachment`).
-pub(crate) fn disposition(kind: &str, name: &str) -> String {
-    let ascii: String = name
-        .chars()
-        .map(|c| if c.is_ascii() && c != '"' && c != '\\' && !c.is_ascii_control() { c } else { '_' })
-        .collect();
-    let mut encoded = String::new();
-    for b in name.bytes() {
-        if b.is_ascii_alphanumeric() || b"!#$&+-.^_`|~".contains(&b) {
-            encoded.push(b as char);
-        } else {
-            encoded.push_str(&format!("%{b:02X}"));
-        }
-    }
-    format!("{kind}; filename=\"{ascii}\"; filename*=UTF-8''{encoded}")
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn disposition_has_utf8_name() {
-        assert_eq!(
-            content_disposition("bild å.png"),
-            "inline; filename=\"bild _.png\"; filename*=UTF-8''bild%20%C3%A5.png"
-        );
-    }
 }

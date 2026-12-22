@@ -27,8 +27,8 @@ use crate::db::snooze::Snooze;
 use crate::error::AppError;
 use crate::imap::client::{ImapClient, ImapCredentials};
 use crate::realtime::events::{EventBus, MailEvent};
-use crate::routes::AppServices;
-use crate::routes::messages::{build_creds, remove_from_search_index};
+use crate::app::AppServices;
+use crate::messages::{build_creds, remove_from_search_index};
 use crate::search::engine::SearchEngine;
 
 /// Name of the folder snoozed mail waits in, when the user has none yet.
@@ -258,7 +258,7 @@ async fn wake_group(ctx: &Ctx<'_>, snoozed_folder: &str, original_folder: &str, 
         }
     }
     // The moved copies are indexed again when their folder syncs.
-    crate::routes::messages::remove_from_search_index(ctx.search_engine, ctx.user_hash, snoozed_folder, uids.clone()).await;
+    crate::messages::remove_from_search_index(ctx.search_engine, ctx.user_hash, snoozed_folder, uids.clone()).await;
 
     ctx.event_bus.publish(ctx.user_hash, MailEvent::FolderUpdated { folder: Some(snoozed_folder.to_string()) }).await;
     ctx.event_bus.publish(ctx.user_hash, MailEvent::FolderUpdated { folder: Some(dest.clone()) }).await;

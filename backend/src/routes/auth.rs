@@ -7,6 +7,7 @@ use axum::response::{IntoResponse, Response};
 use axum::{Extension, Json};
 use serde::Deserialize;
 
+pub(crate) use crate::error::json_error;
 use crate::auth::imap_auth::{self, AuthResult};
 use crate::auth::password_change;
 use crate::auth::session::{AuthMethod, ServerEndpoint, SessionState, SessionStore};
@@ -1075,7 +1076,7 @@ pub async fn get_session(
     // restarted worker needs a live session to pick them back up).
     if !must_change {
         services.outbox_worker_manager
-            .ensure_worker(crate::routes::send::SendCredentials::for_session(&session))
+            .ensure_worker(crate::send::SendCredentials::for_session(&session))
             .notify_one();
         // Invitations a phone's meetings left waiting for a sign-in go now.
         crate::calendar::scheduling::held::settle_soon(&services, &session);
@@ -1405,22 +1406,6 @@ pub async fn logout(
 pub struct ChangePasswordRequest {
     pub current_password: String,
     pub new_password: String,
-}
-
-pub(crate) fn json_error(status: StatusCode, code: &str, message: &str) -> Response {
-    (
-        status,
-        [("content-type", "application/json")],
-        serde_json::json!({
-            "error": {
-                "code": code,
-                "message": message,
-                "status": status.as_u16()
-            }
-        })
-        .to_string(),
-    )
-        .into_response()
 }
 
 /// How often, and how far apart, the new password is tried over IMAP after

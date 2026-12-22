@@ -128,9 +128,9 @@ async fn standard_folders_and_agents_are_not_counted() {
     };
     assert!(agent.is_agent());
     let uid = env.arrive("news@shop.example");
-    assert!(crate::routes::filter_suggestions::senders_of(&agent, &pool, vec![(uid, "INBOX".into())], None).await.is_empty());
+    assert!(crate::filter_suggest::senders_of(&agent, &pool, vec![(uid, "INBOX".into())], None).await.is_empty());
     for _ in 0..3 {
-        let s = crate::routes::filter_suggestions::after_user_action(
+        let s = crate::filter_suggest::after_user_action(
             &agent,
             &config,
             &pool,

@@ -18,6 +18,7 @@ use matrix_sdk::ruma::{OwnedEventId, UInt};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+pub(crate) use crate::matrix::media::content_name;
 use crate::matrix::chat::joined;
 use crate::auth::session::SessionState;
 use crate::error::AppError;
@@ -131,8 +132,8 @@ pub async fn media(
 /// none, and the list shows the file's icon.
 async fn small_thumbnail(client: &matrix_sdk::Client, msgtype: &str, content: &Value, side: u32) -> Result<Response, AppError> {
     let name = content_name(content);
-    let heic = super::files_chat::is_heic(content["info"]["mimetype"].as_str().unwrap_or_default(), &name);
-    if !super::files_chat::list_thumbnail(msgtype, content, heic) {
+    let heic = crate::files::kinds::is_heic(content["info"]["mimetype"].as_str().unwrap_or_default(), &name);
+    if !crate::search::chat::list_thumbnail(msgtype, content, heic) {
         return Err(no_file());
     }
     let (data, mime) = media::fetch_list_thumbnail(client, msgtype, content, heic, side).await.map_err(fetch_error)?;
@@ -310,16 +311,6 @@ pub(crate) async fn message_content(user: &str, id: &str, event_id: &str) -> Res
         _ => None,
     };
     Ok(MessageContent { client: c, content, msgtype })
-}
-
-/// A media message's file name: `filename`, else `body`, else "file".
-pub(crate) fn content_name(content: &Value) -> String {
-    content["filename"]
-        .as_str()
-        .filter(|f| !f.is_empty())
-        .or_else(|| content["body"].as_str().filter(|b| !b.is_empty()))
-        .unwrap_or("file")
-        .to_string()
 }
 
 /// The file (or its thumbnail) of a media content, decrypted, with its type.

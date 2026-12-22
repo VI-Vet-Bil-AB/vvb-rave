@@ -767,6 +767,25 @@ pub struct FileScan {
 /// and never indexed).
 pub const FILE_MSGTYPES: [&str; 4] = ["m.file", "m.image", "m.video", "m.audio"];
 
+/// Whether a file message has a small thumbnail for a list, one that never
+/// needs the original: a picture's or video's thumbnail from the sender
+/// (`info.thumbnail_url`, or `info.thumbnail_file` in an encrypted room), or
+/// for a plain (unencrypted) picture the homeserver's. A HEIC picture only
+/// with the sender's JPEG thumbnail or the homeserver's (served only when it
+/// is a JPEG).
+pub(crate) fn list_thumbnail(msgtype: &str, content: &serde_json::Value, heic: bool) -> bool {
+    let info = &content["info"];
+    let sender = info["thumbnail_file"]["url"].as_str().is_some_and(|u| u.starts_with("mxc://"))
+        || info["thumbnail_url"].as_str().is_some_and(|u| u.starts_with("mxc://"));
+    let sender_ok = sender && (!heic || info["thumbnail_info"]["mimetype"].as_str() == Some("image/jpeg"));
+    let plain = !content["file"].is_object() && content["url"].as_str().is_some_and(|u| u.starts_with("mxc://"));
+    match msgtype {
+        "m.image" => sender_ok || plain,
+        "m.video" => sender,
+        _ => false,
+    }
+}
+
 /// The longest start of `s` of at most `max` bytes, at a character boundary.
 fn head(s: &str, max: usize) -> &str {
     if s.len() <= max {

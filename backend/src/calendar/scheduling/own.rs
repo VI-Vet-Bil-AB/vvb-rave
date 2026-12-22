@@ -523,7 +523,7 @@ pub(super) struct Change {
 /// agents (through the routes), and later CalDAV clients (P2). Members of
 /// shared calendars go through [`super::shared::schedule_member`].
 pub async fn schedule_own(
-    services: &crate::routes::AppServices,
+    services: &crate::app::AppServices,
     session: &crate::auth::session::SessionState,
     before: Option<OwnEvent>,
     after: &[String],
@@ -539,7 +539,7 @@ pub async fn schedule_own(
 /// there, the mail goes out from the session's user, as `sender` when
 /// given; with [`deliver::Mode::Hold`] it waits for the user's next sign-in.
 pub(super) async fn run(
-    services: &crate::routes::AppServices,
+    services: &crate::app::AppServices,
     session: &crate::auth::session::SessionState,
     (events_of, owner_login): (&str, &str),
     change: Change,

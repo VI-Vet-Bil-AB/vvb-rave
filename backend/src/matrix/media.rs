@@ -609,6 +609,16 @@ pub fn byte_range(header: Option<&str>, len: u64) -> Result<Option<(u64, u64)>, 
     Ok(Some(range))
 }
 
+/// A media message's file name: `filename`, else `body`, else "file".
+pub(crate) fn content_name(content: &Value) -> String {
+    content["filename"]
+        .as_str()
+        .filter(|f| !f.is_empty())
+        .or_else(|| content["body"].as_str().filter(|b| !b.is_empty()))
+        .unwrap_or("file")
+        .to_string()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

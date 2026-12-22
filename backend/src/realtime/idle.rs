@@ -582,7 +582,7 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
     // With a server-side script as the source of truth the server filters new mail;
     // applying rules here too would act on it twice.
     let mut run_rules = (!rules.is_empty() && !crate::sieve::server_mode(config))
-        .then(|| crate::routes::filters::ForwardGuard::new(config, &creds.email, user_hash));
+        .then(|| crate::filters::ForwardGuard::new(config, &creds.email, user_hash));
     // A rule Rave runs itself that looks at the body needs the body: the
     // cached preview is often empty for new mail and at most 200 characters.
     let needs_body = rules.iter().any(|r| {
@@ -809,7 +809,7 @@ pub(crate) async fn process_new_messages(ctx: MessageProcessingCtx<'_>, max_uid_
                                 if let Some(smtp_creds) = smtp_creds
                                     && forward_guard.allows(db_pool_manager, imap_client.as_ref(), creds, msg.uid, &msg.from_address).await
                                 {
-                                    let fwd = crate::routes::filters::forward_message(&creds.email, forward_to, msg);
+                                    let fwd = crate::filters::forward_message(&creds.email, forward_to, msg);
                                     if let Err(e) = smtp_client.send_message(&smtp_creds, &fwd).await {
                                         tracing::warn!(error = %e, uid = msg.uid, to = %forward_to, "filter forward failed");
                                     }

@@ -7,4 +7,5 @@ pub mod new_access;
 pub mod password_change;
 pub mod session;
 pub mod session_persist;
+pub mod sso_policy;
 pub mod user_data;

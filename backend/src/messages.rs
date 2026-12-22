@@ -3,6 +3,11 @@
 //! the reader needs around it (sender trust, remote images, unsubscribe);
 //! moving messages and setting their flags. Here for every caller: the web
 //! (`routes::messages`) and AI agents (`crate::mcp`).
+//!
+//! The mail helpers the routes, agents and other features share are here too:
+//! who may read or change a folder and the IMAP login ([`access`]), the cache
+//! and search index ([`cache`]), an attachment fetched ([`attachment`]),
+//! meeting invitations ([`invite`]) and the API's message types ([`types`]).
 
 use std::sync::Arc;
 
@@ -12,12 +17,19 @@ use crate::db::messages::CacheMessageBodyParams;
 use crate::email_theme;
 use crate::error::AppError;
 use crate::link_proxy::LinkProxySecret;
-use crate::routes::messages::types::{AttachmentMeta, BulkMessageOpResponse, EmailTheme, MessageDetailResponse, ThreadMessage, parse_address_list, parse_flags};
-use crate::routes::AppServices;
-use crate::routes::messages::{
-    PreparedBody, build_creds, cipher_for, may_change, may_read, may_set_flags, prepare_body_for_cache, remove_from_search_index, thread_message, validate_flags,
-};
+use crate::app::AppServices;
 use crate::search::engine::IndexableMessage;
+use types::{AttachmentMeta, BulkMessageOpResponse, EmailTheme, MessageDetailResponse, ThreadMessage, parse_address_list, parse_flags};
+
+pub(crate) mod access;
+pub(crate) mod attachment;
+pub(crate) mod cache;
+pub(crate) mod invite;
+pub(crate) mod types;
+
+pub(crate) use access::{build_creds, cipher_for, may_change, may_read, may_set_flags, validate_flags};
+pub(crate) use attachment::fetch_attachment;
+pub(crate) use cache::{PreparedBody, attachment_content_type, prepare_body_for_cache, remove_from_search_index, thread_message, upsert_and_index_headers};
 
 /// Resolved message body, either read from cache or freshly fetched from IMAP.
 struct BodyData {
@@ -604,7 +616,7 @@ pub(crate) async fn move_messages(
         Vec::new()
     } else {
         let messages = uids.iter().map(|uid| (*uid, from_folder.clone())).collect();
-        crate::routes::filter_suggestions::senders_of(session, db_pool_manager, messages, None).await
+        crate::filter_suggest::senders_of(session, db_pool_manager, messages, None).await
     };
     let filed_into = to_folder.clone();
 
@@ -675,7 +687,7 @@ pub(crate) async fn move_messages(
     .await
     .map_err(|e| AppError::InternalError(format!("Database error: {e}")))?;
 
-    let filter_suggestion = crate::routes::filter_suggestions::after_user_action(
+    let filter_suggestion = crate::filter_suggest::after_user_action(
         session,
         config,
         db_pool_manager,

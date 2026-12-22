@@ -22,9 +22,8 @@ use serde_json::{Value, json};
 use super::mailbox::{message_detail, require_folder};
 use super::{ToolCtx, ToolError};
 use crate::auth::app_tokens::{SCOPE_MAIL_READ, has_scope};
-use crate::routes;
 use crate::drafts::attachments::{MAX_ATTACHMENT_SIZE, NewDraftFile};
-use crate::routes::messages::types::MessageDetailResponse;
+use crate::messages::types::MessageDetailResponse;
 
 /// Most files on one agent's draft.
 pub const MAX_ATTACHMENTS: usize = 20;
@@ -257,7 +256,7 @@ does not have it). Give the files inline (filename, content_type, base64), or cr
                 if !messages.contains_key(&key) {
                     require_folder(ctx, &folder).await?;
                     let detail = message_detail(ctx, &folder, uid).await?;
-                    let creds = routes::messages::build_creds(&ctx.session);
+                    let creds = crate::messages::build_creds(&ctx.session);
                     let body = ctx
                         .services
                         .imap_client
@@ -302,7 +301,7 @@ does not have it). Give the files inline (filename, content_type, base64), or cr
                     ));
                 }
                 let filename = mail_filename(att.filename.as_deref(), index);
-                let content_type = routes::messages::attachment_content_type(&att.content_type, Some(&filename), &att.data);
+                let content_type = crate::messages::attachment_content_type(&att.content_type, Some(&filename), &att.data);
                 NewDraftFile { filename, content_type, data: att.data.clone() }
             }
         };

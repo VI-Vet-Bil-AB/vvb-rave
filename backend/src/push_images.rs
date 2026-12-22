@@ -334,9 +334,9 @@ async fn fetch(state: &State, user: &str, t: &Target) -> Option<Vec<u8>> {
             let found = crate::routes::chat_media::message_content(user, room, event).await.ok()?;
             let msgtype = found.msgtype.as_deref()?;
             let content = &found.content;
-            let name = crate::routes::chat_media::content_name(content);
-            let heic = crate::routes::files_chat::is_heic(content["info"]["mimetype"].as_str().unwrap_or_default(), &name);
-            if !crate::routes::files_chat::list_thumbnail(msgtype, content, heic) {
+            let name = crate::matrix::media::content_name(content);
+            let heic = crate::files::kinds::is_heic(content["info"]["mimetype"].as_str().unwrap_or_default(), &name);
+            if !crate::search::chat::list_thumbnail(msgtype, content, heic) {
                 return None;
             }
             crate::matrix::media::fetch_list_thumbnail(&found.client.client, msgtype, content, heic, THUMB_PX).await.ok().map(|(b, _)| b)

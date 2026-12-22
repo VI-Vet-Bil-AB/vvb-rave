@@ -690,6 +690,25 @@ impl std::fmt::Display for AppError {
     }
 }
 
+/// A JSON error answer (`{error: {code, message, status}}`) for code that
+/// answers with a `Response` rather than an [`AppError`]: the sign-in and
+/// admin routes, MCP and its OAuth endpoints.
+pub(crate) fn json_error(status: StatusCode, code: &str, message: &str) -> Response {
+    (
+        status,
+        [("content-type", "application/json")],
+        serde_json::json!({
+            "error": {
+                "code": code,
+                "message": message,
+                "status": status.as_u16()
+            }
+        })
+        .to_string(),
+    )
+        .into_response()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

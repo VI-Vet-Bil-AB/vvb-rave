@@ -473,6 +473,19 @@ pub async fn verify_token(
     Ok(VerifiedToken { id: stored.id, name: stored.name, user_hash: stored.user_hash, login: stored.login, scope: stored.scope, resource })
 }
 
+/// `last_used_at` is written at most this often (seconds).
+const TOUCH_EVERY: i64 = 300;
+
+/// Note a token's use (`last_used_at`, at most every [`TOUCH_EVERY`]): by
+/// the unread badge, AI agents (`crate::mcp`) and WebDAV. Only logged when
+/// it fails.
+pub(crate) async fn touch(server_db: &std::sync::Arc<crate::db::server::ServerDb>, id: &str) {
+    let (id, now) = (id.to_string(), chrono::Utc::now().timestamp());
+    if let Err(e) = crate::db::server::with_server_db(server_db, move |c| crate::db::app_tokens::touch(c, &id, now, TOUCH_EVERY)).await {
+        tracing::debug!(error = %e, "Could not note the app token's use");
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

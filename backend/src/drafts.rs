@@ -1,6 +1,6 @@
 //! Drafts in the Drafts folder: saving a draft (the new copy appended, the
 //! older ones removed) and discarding it, one at a time per draft
-//! (`routes::drafts::DraftLocks`). Here for every caller: the web's compose
+//! ([`DraftLocks`]). Here for every caller: the web's compose
 //! window (`routes::drafts`) and AI agents (`crate::mcp`).
 
 pub mod attachments;
@@ -8,15 +8,93 @@ pub mod paths;
 
 use std::sync::Arc;
 
+use dashmap::DashMap;
+use serde::Deserialize;
+use tokio::sync::Mutex as AsyncMutex;
+
 use crate::auth::session::SessionState;
 use crate::config::AppConfig;
 use crate::db;
 use crate::error::AppError;
 use crate::imap::client::ImapClient;
 use crate::realtime::events::{EventBus, MailEvent};
-use crate::routes::AppServices;
-use crate::routes::drafts::SaveDraftRequest;
+use crate::app::AppServices;
 use paths as draft_paths;
+
+/// Serializes concurrent save/delete requests for the same draft UUID.
+///
+/// Without this, two overlapping saves (autosave timer racing a manual
+/// save, or a retried request) both read the same stale `imap_uid` from
+/// `draft_staging`, both independently expunge+append against IMAP, and
+/// whichever response writes `draft_staging` last "wins" — the other
+/// request's freshly-appended IMAP message is orphaned forever (nothing
+/// ever points at it to clean it up). Locking per `(user_hash, uuid)`
+/// makes the whole expunge-append-upsert sequence atomic with respect to
+/// itself.
+#[derive(Default)]
+pub struct DraftLocks {
+    locks: DashMap<String, Arc<AsyncMutex<()>>>,
+}
+
+impl DraftLocks {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    pub async fn with_lock<F, Fut, T>(&self, user_hash: &str, uuid: &str, f: F) -> T
+    where
+        F: FnOnce() -> Fut,
+        Fut: std::future::Future<Output = T>,
+    {
+        let key = format!("{user_hash}:{uuid}");
+        let mutex = self
+            .locks
+            .entry(key.clone())
+            .or_insert_with(|| Arc::new(AsyncMutex::new(())))
+            .clone();
+
+        let result = {
+            let _guard = mutex.lock().await;
+            f().await
+        };
+
+        // Best-effort cleanup so the map doesn't grow forever: only remove
+        // the entry if nobody else has claimed a reference to it in the
+        // meantime (e.g. a request that's queued up behind us).
+        drop(mutex);
+        self.locks.remove_if(&key, |_, v| Arc::strong_count(v) <= 1);
+
+        result
+    }
+}
+
+/// A draft as the web's compose window and AI agents save it.
+#[derive(Debug, Deserialize)]
+pub struct SaveDraftRequest {
+    #[serde(default)]
+    pub to: String,
+    #[serde(default)]
+    pub cc: String,
+    #[serde(default)]
+    pub bcc: String,
+    #[serde(default)]
+    pub subject: String,
+    #[serde(default)]
+    pub text_body: String,
+    pub html_body: Option<String>,
+    pub in_reply_to: Option<String>,
+    pub references: Option<String>,
+    /// The identity the draft is from (its From header); absent: the login.
+    /// Kept in the draft so whoever opens it later (the web, or an AI agent's
+    /// `send_draft`, see `crate::mcp`) sends it from the same address.
+    #[serde(default)]
+    pub from_identity_id: Option<i64>,
+    /// OpenPGP picked in compose ("sign" or "encrypt", with " inline" for
+    /// inline PGP), kept in the draft as [`crate::drafts::DRAFT_PGP_HEADER`] so reopening it
+    /// keeps the choice. Anything else is not kept.
+    #[serde(default)]
+    pub pgp: Option<String>,
+}
 
 /// Header of a draft in Drafts with its OpenPGP choice (see
 /// `SaveDraftRequest::pgp`). Only in the draft's own copy: a send builds the
@@ -189,7 +267,7 @@ async fn save_locked(
                 let _ = db::messages::delete_message(conn, &drafts_folder, old_uid);
             }
             let cached_new = !new_headers.is_empty()
-                && crate::routes::messages::upsert_and_index_headers(conn, &drafts_folder, &new_headers, &search_engine, &user_hash).is_ok();
+                && crate::messages::upsert_and_index_headers(conn, &drafts_folder, &new_headers, &search_engine, &user_hash).is_ok();
 
             // Store the mapping so the next save can expunge the right UID.
             // reply_message_id is passed only on first save (COALESCE in the upsert preserves it).

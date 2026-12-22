@@ -11,7 +11,7 @@ use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, untrusted, us
 use crate::auth::app_tokens::SCOPE_MAIL_READ;
 use crate::db;
 use crate::mcp::reply_identity::extract_header;
-use crate::routes::messages::types::{AddressEntry, AttachmentMeta, MessageDetailResponse};
+use crate::messages::types::{AddressEntry, AttachmentMeta, MessageDetailResponse};
 
 pub(super) const SEARCH_MAIL: ToolDef = ToolDef {
     name: "search_mail",

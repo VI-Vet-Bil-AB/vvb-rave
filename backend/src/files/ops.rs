@@ -18,7 +18,7 @@ use crate::files::store::{self, StageError, Store};
 use crate::files::{kinds, names, query};
 use crate::folder_cipher::FolderCipher;
 use crate::realtime::events::MailEvent;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::search::highlight::{Highlighter, Target};
 
 /// Items per page at most.

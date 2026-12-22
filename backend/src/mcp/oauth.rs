@@ -62,7 +62,8 @@ use crate::db::oauth as store;
 use crate::db::server::with_server_db;
 use crate::error::{AppError, codes};
 use crate::routes::admin::AdminState;
-use crate::routes::{AppServices, ClientIp};
+use crate::app::AppServices;
+use crate::client_ip::ClientIp;
 
 /// Access tokens: `rvat_` and 32 random bytes.
 pub const ACCESS_PREFIX: &str = "rvat_";
@@ -385,7 +386,7 @@ pub async fn register(ClientIp(ip): ClientIp, services: AppServices, body: Bytes
         created_at: now,
     };
     let row = client.clone();
-    let from = crate::routes::rate_limit_key(ip).to_string();
+    let from = crate::client_ip::rate_limit_key(ip).to_string();
     let stored = with_server_db(&services.server_db, move |c| store::register_client(c, &row, &from, MAX_CLIENTS, MAX_UNUSED_PER_ADDRESS)).await;
     match stored {
         Ok(store::Registered::Stored) => {}
@@ -517,7 +518,7 @@ async fn offered_for(config: &crate::config::AppConfig, user_hash: &str, offered
     let offered = offered.as_slice();
     #[cfg(feature = "matrix")]
     {
-        if offered.iter().any(|s| s.starts_with("chat.")) && !crate::routes::chat::chat_available(user_hash).await {
+        if offered.iter().any(|s| s.starts_with("chat.")) && !crate::matrix::chat::chat_available(user_hash).await {
             return offered.iter().copied().filter(|s| !s.starts_with("chat.")).collect();
         }
     }
@@ -693,7 +694,7 @@ pub async fn consent(
     if body.scopes.iter().any(|s| SEND_SCOPES.contains(&s.as_str()) || s == app_tokens::SCOPE_FILES_WRITE)
         && !admin.session_recently_authenticated(&session)
     {
-        return Ok(crate::routes::auth::json_error(StatusCode::UNAUTHORIZED, codes::REAUTH_REQUIRED, "Enter your password again to continue"));
+        return Ok(crate::error::json_error(StatusCode::UNAUTHORIZED, codes::REAUTH_REQUIRED, "Enter your password again to continue"));
     }
     let code = random(CODE_PREFIX);
     let row = store::Code {

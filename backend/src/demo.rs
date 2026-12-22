@@ -553,7 +553,7 @@ pub async fn guard(state: Arc<DemoState>, req: Request, next: Next) -> Response 
                 return refused();
             };
             let (mut parts, body) = req.into_parts();
-            let crate::routes::ClientIp(ip) = crate::routes::ClientIp::from_request_parts(&mut parts, &()).await.unwrap_or_else(|e| match e {});
+            let crate::client_ip::ClientIp(ip) = crate::client_ip::ClientIp::from_request_parts(&mut parts, &()).await.unwrap_or_else(|e| match e {});
 
             // The body, read up to the cap (also without a Content-Length).
             let cap = if seed_upload {
@@ -776,9 +776,9 @@ pub struct DemoLoginRequest {
 /// `POST /api/auth/demo`: sign in to the shared demo account (DEMO_USER)
 /// without typing. 404 outside DEMO_MODE.
 pub async fn demo_login(
-    services: crate::routes::AppServices,
+    services: crate::app::AppServices,
     client: crate::routes::sessions::Client,
-    secure: crate::routes::SecureCookies,
+    secure: crate::client_ip::SecureCookies,
     headers: axum::http::HeaderMap,
     body: Option<axum::Json<DemoLoginRequest>>,
 ) -> Response {
@@ -993,7 +993,7 @@ impl SmtpClient for DemoSink {
             && !local.is_empty()
         {
             let copy = self.visitor_copy(message);
-            let bytes = crate::routes::send::build_rfc822_bytes(&copy, &message_id).map_err(SmtpError::SendFailed)?;
+            let bytes = crate::send::build_rfc822_bytes(&copy, &message_id).map_err(SmtpError::SendFailed)?;
             let sender = copy.from.parse::<lettre::message::Mailbox>().map(|m| m.email.to_string()).unwrap_or_else(|_| from.email.to_string());
             for rcpt in &local {
                 match crate::fetch::lmtp::deliver(host, *port, &sender, rcpt, &bytes).await {

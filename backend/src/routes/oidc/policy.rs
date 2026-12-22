@@ -25,6 +25,7 @@ use crate::error::codes;
 use crate::routes::AppServices;
 use crate::routes::admin;
 use crate::routes::auth::json_error;
+pub(crate) use crate::auth::sso_policy::{active, stored};
 
 /// Local sign-ins hold the policy lock shared from their final SSO-only
 /// check until their session exists, so any number of them run at once.
@@ -42,22 +43,6 @@ pub(crate) async fn exclusive(admin: &admin::AdminState) -> tokio::sync::RwLockW
 
 fn now() -> i64 {
     chrono::Utc::now().timestamp()
-}
-
-/// Whether SSO-only is in effect now (stored setting, unless the startup
-/// environment override DISABLE_SSO_ONLY is set).
-pub(crate) async fn active(config: &AppConfig, server_db: &db::server::ServerDb) -> Result<bool, String> {
-    if config.disable_sso_only {
-        return Ok(false);
-    }
-    stored(server_db).await
-}
-
-/// The stored SSO-only setting, ignoring the DISABLE_SSO_ONLY startup
-/// override. Lockout guards use this so the stored policy is still safe when
-/// the override is later removed.
-pub(crate) async fn stored(server_db: &db::server::ServerDb) -> Result<bool, String> {
-    db::server::with_server_db(server_db, db::server::sso_only).await
 }
 
 /// The 403 answer for a local (password/passkey/authenticator/MFA) sign-in

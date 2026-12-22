@@ -47,8 +47,9 @@ use serde_json::{Value, json};
 use crate::auth::app_tokens::{self, AppTokenState, BearerRefusal, VerifiedToken};
 use crate::auth::session::SessionState;
 use crate::imap::client::ImapCredentials;
-use crate::routes::auth::json_error;
-use crate::routes::{AppServices, ClientIp, FromTrustedProxy};
+use crate::error::json_error;
+use crate::app::AppServices;
+use crate::client_ip::{ClientIp, FromTrustedProxy};
 
 /// The protocol version answered unless the client asks for another one we know.
 pub const PROTOCOL_VERSION: &str = "2025-06-18";
@@ -409,7 +410,7 @@ pub async fn post(
     let Some(_in_flight) = services.mcp.enter(&token.id) else {
         return json_error(StatusCode::TOO_MANY_REQUESTS, "RATE_LIMITED", "Too many requests at once for this token; wait for the others to finish");
     };
-    crate::routes::badge::touch(&services.server_db, &token.id).await;
+    crate::auth::app_tokens::touch(&services.server_db, &token.id).await;
     if body.len() > MAX_BODY {
         return rpc_error(StatusCode::PAYLOAD_TOO_LARGE, &Value::Null, -32600, "Request too large");
     }

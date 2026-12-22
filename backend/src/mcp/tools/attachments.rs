@@ -36,8 +36,7 @@ use crate::error::AppError;
 use crate::files::image_edit::EditError;
 use crate::files::thumbs;
 use crate::ocr::{OcrError, render};
-use crate::routes;
-use crate::routes::messages::types::MessageDetailResponse;
+use crate::messages::types::MessageDetailResponse;
 
 /// The long side of a picture an agent gets, pixels (enough to read a
 /// receipt or a screenshot; what vision models scale down to anyway).
@@ -326,14 +325,14 @@ pub(super) async fn get_attachment(ctx: &ToolCtx, a: Args) -> Result<ToolReply, 
         ));
     }
     let s = &ctx.services;
-    let (index, att) = routes::messages::fetch_attachment(&ctx.session, &s.imap_client, &s.db_pool_manager, &fid(ctx, &a.folder), a.uid, &chosen.id)
+    let (index, att) = crate::messages::fetch_attachment(&ctx.session, &s.imap_client, &s.db_pool_manager, &fid(ctx, &a.folder), a.uid, &chosen.id)
         .await
         .map_err(|e| match e {
             AppError::NotFound(_) | AppError::BadRequest(_) => ToolError::from("The attachment is no longer on the message"),
             _ => ToolError::from("Rave could not read the attachment from the mail server"),
         })?;
     let name = mail_filename(att.filename.as_deref(), index);
-    let content_type = routes::messages::attachment_content_type(&att.content_type, Some(&name), &att.data);
+    let content_type = crate::messages::attachment_content_type(&att.content_type, Some(&name), &att.data);
     let content_type = content_type.split(';').next().unwrap_or("").trim().to_ascii_lowercase();
     let mut about = json!({
         "id": chosen.id,

@@ -277,7 +277,7 @@ async fn server_folders(ctx: &JobCtx) -> Result<Vec<crate::imap::client::ImapFol
 /// is synced again.
 pub(crate) async fn moved_in_cache(ctx: &JobCtx, from: &str, to: &str, uids: Vec<u32>) -> Result<(), String> {
     if let Some(search) = &ctx.search {
-        crate::routes::messages::remove_from_search_index(search, &ctx.user_hash, from, uids.clone()).await;
+        crate::messages::remove_from_search_index(search, &ctx.user_hash, from, uids.clone()).await;
     }
     let (from, to, user) = (from.to_string(), to.to_string(), ctx.user_hash.clone());
     db_call(ctx, move |conn| {

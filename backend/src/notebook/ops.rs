@@ -13,7 +13,7 @@ use crate::db::tags::MessageTag;
 use crate::error::AppError;
 use crate::notebook::db::{self as ndb, NoteRow, NotebookError};
 use crate::realtime::events::MailEvent;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::search::highlight::{Highlighter, Target};
 
 pub mod codes {

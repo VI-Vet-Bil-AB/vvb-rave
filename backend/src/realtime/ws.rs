@@ -125,12 +125,12 @@ fn refuse_upgrade(headers: &axum::http::HeaderMap, config: &crate::config::AppCo
 pub async fn ws_handler(
     ws: WebSocketUpgrade,
     headers: axum::http::HeaderMap,
-    services: crate::routes::AppServices,
+    services: crate::app::AppServices,
 ) -> Response {
     if let Some(why) = refuse_upgrade(&headers, &services.config) {
         return (axum::http::StatusCode::FORBIDDEN, why).into_response();
     }
-    let crate::routes::AppServices {
+    let crate::app::AppServices {
         store,
         transport,
         event_bus,

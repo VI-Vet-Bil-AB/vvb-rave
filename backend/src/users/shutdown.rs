@@ -75,7 +75,7 @@ pub struct UserServices {
 }
 
 impl UserServices {
-    pub fn from_app(svc: &crate::routes::AppServices) -> Self {
+    pub fn from_app(svc: &crate::app::AppServices) -> Self {
         Self {
             data_dir: svc.config.data_dir.clone(),
             files_dir: svc.config.files_dir().map(str::to_string),
@@ -577,7 +577,7 @@ pub(crate) mod tests {
     async fn start_everything(ctx: &UserServices, login: &str) {
         let user_hash = hash_email(login);
         ctx.sync_worker_manager.ensure_worker(user_hash.clone(), creds(login));
-        ctx.outbox_worker_manager.ensure_worker(crate::routes::send::SendCredentials::for_login(&user_hash, &creds(login)));
+        ctx.outbox_worker_manager.ensure_worker(crate::send::SendCredentials::for_login(&user_hash, &creds(login)));
         ctx.idle_manager.subscribe((user_hash.clone(), "INBOX".into()), || false, || {
             tokio::spawn(std::future::pending())
         });
@@ -652,7 +652,7 @@ pub(crate) mod tests {
 
         // Nothing starts again for her until she signs in.
         ctx.sync_worker_manager.ensure_worker(anna.clone(), creds(ANNA));
-        ctx.outbox_worker_manager.ensure_worker(crate::routes::send::SendCredentials::for_login(&anna, &creds(ANNA)));
+        ctx.outbox_worker_manager.ensure_worker(crate::send::SendCredentials::for_login(&anna, &creds(ANNA)));
         ctx.fetch.as_ref().unwrap().accounts_changed(&anna).await;
         assert!(!ctx.sync_worker_manager.is_running(&anna));
         assert!(!ctx.outbox_worker_manager.is_running(&anna));

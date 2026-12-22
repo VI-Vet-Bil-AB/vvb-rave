@@ -16,7 +16,7 @@ use crate::calendar::sharing as calendar;
 use crate::db;
 use crate::error::AppError;
 use crate::files::share_views::{self as files, LinkEntry};
-use crate::routes::AppServices;
+use crate::app::AppServices;
 
 /// Someone with access to an item the user shares.
 #[derive(Debug, Clone, Serialize, PartialEq)]

@@ -35,7 +35,9 @@ use rand::Rng;
 use serde::{Deserialize, Serialize};
 
 use crate::auth::imap_auth::AuthResult;
-use crate::auth::password_change::{self, ChangeError};
+use crate::auth::password_change::ChangeError;
+pub(crate) use crate::users::accounts::directory;
+use crate::users::accounts::user_hashes;
 use crate::auth::session::{AuthMethod, SessionState};
 use crate::config::AppConfig;
 use crate::db;
@@ -538,10 +540,6 @@ pub struct AdminUser {
     invite_pending: bool,
 }
 
-fn helper_timeout(config: &AppConfig) -> Duration {
-    Duration::from_secs(config.password_change_timeout_secs)
-}
-
 pub(crate) fn directory_error(e: ChangeError) -> Response {
     match e {
         ChangeError::Rejected => json_error(StatusCode::BAD_REQUEST, codes::INVALID_LOGIN, "The user directory refused the request"),
@@ -552,13 +550,6 @@ pub(crate) fn directory_error(e: ChangeError) -> Response {
             json_error(StatusCode::INTERNAL_SERVER_ERROR, codes::USER_DIRECTORY_FAILED, "The user directory could not be changed")
         }
     }
-}
-
-/// Run one request against the user directory (the command is there: the
-/// admin guard checked, or the purge job's context).
-pub(crate) async fn directory(config: &AppConfig, input: serde_json::Value) -> Result<String, ChangeError> {
-    let command = config.user_directory_command.as_deref().unwrap_or_default();
-    password_change::run_request(command, &input, helper_timeout(config)).await
 }
 
 /// Size of the user's data directory, and whether two-step verification is
@@ -719,14 +710,10 @@ pub(crate) async fn log_action_detail(services: &AppServices, admin: &str, actio
     }
 }
 
-/// The login from a request, as the directory keeps it: trimmed, lower case,
-/// nothing that could break a line of it (the helper checks the rest).
+/// The login from a request as the directory keeps it
+/// ([`crate::users::accounts::clean_login`]), or 400 `INVALID_LOGIN`.
 pub(crate) fn clean_login(raw: &str) -> Result<String, Box<Response>> {
-    let login = raw.trim().to_lowercase();
-    if login.is_empty() || login.len() > 254 || login.chars().any(|c| c == ':' || c == '/' || c.is_whitespace() || c.is_control()) {
-        return Err(Box::new(json_error(StatusCode::BAD_REQUEST, codes::INVALID_LOGIN, "Not a valid login")));
-    }
-    Ok(login)
+    crate::users::accounts::clean_login(raw).ok_or_else(|| Box::new(json_error(StatusCode::BAD_REQUEST, codes::INVALID_LOGIN, "Not a valid login")))
 }
 
 /// Not on a shared mailbox's owner (Administration → Shared mailboxes manages it).
@@ -755,28 +742,6 @@ pub(crate) fn check_target(config: &AppConfig, session: &SessionState, login: &s
 
 fn rate_limited() -> Response {
     json_error(StatusCode::TOO_MANY_REQUESTS, codes::RATE_LIMITED, "Too many users added or reset; wait a few minutes")
-}
-
-/// The user's data directories: the one LOGIN_CASE gives first, then those
-/// of other spellings the server database has seen.
-pub(crate) async fn user_hashes(services: &AppServices, login: &str) -> Vec<String> {
-    hashes_of(&services.config, &services.server_db, login).await
-}
-
-/// [`user_hashes`] with only the configuration and the server database.
-pub(crate) async fn hashes_of(config: &crate::config::AppConfig, server_db: &server::ServerDb, login: &str) -> Vec<String> {
-    let l = login.to_string();
-    let known = server::with_server_db(server_db, move |c| server::hashes_for_login(c, &l)).await.unwrap_or_default();
-    // Every directory on disk that could be the login's (another spelling's
-    // too), so deleting the user leaves none for a later user of the login.
-    let on_disk = crate::users::login_case::existing_dirs(config, server_db, login).await.unwrap_or_default();
-    let mut hashes = vec![config.user_hash(login)];
-    for h in known.into_iter().chain(on_disk) {
-        if !hashes.contains(&h) {
-            hashes.push(h);
-        }
-    }
-    hashes
 }
 
 /// Sign the user out everywhere and stop their work (all spellings of the login).

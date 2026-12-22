@@ -972,7 +972,7 @@ impl MatrixManager {
             client.add_event_handler(move |ev: SyncTypingEvent, room: Room| {
                 let (bus, user, meta) = (bus.clone(), user.clone(), meta.clone());
                 async move {
-                    let ids = crate::routes::chat_typing::typing_users(ev.content.user_ids.iter().map(|u| u.as_str()), |id| meta.is_own(id));
+                    let ids = crate::matrix::chat::typing_users(ev.content.user_ids.iter().map(|u| u.as_str()), |id| meta.is_own(id));
                     let mut users = Vec::with_capacity(ids.len());
                     for id in ids {
                         users.push(crate::realtime::events::ChatTypingUser { user_id: id.to_string(), name: meta.sender_name(&room, id).await });
@@ -1963,12 +1963,12 @@ async fn push_event(
 
 /// Whether a message's content is a picture or video with a small
 /// thumbnail to show in a notification (the sender's, or the homeserver's of
-/// a plain picture; see [`crate::routes::files_chat::list_thumbnail`]).
+/// a plain picture; see [`crate::search::chat::list_thumbnail`]).
 fn has_thumbnail(content: &serde_json::Value) -> bool {
     let Some(msgtype) = content["msgtype"].as_str() else { return false };
-    let name = crate::routes::chat_media::content_name(content);
-    let heic = crate::routes::files_chat::is_heic(content["info"]["mimetype"].as_str().unwrap_or_default(), &name);
-    crate::routes::files_chat::list_thumbnail(msgtype, content, heic)
+    let name = crate::matrix::media::content_name(content);
+    let heic = crate::files::kinds::is_heic(content["info"]["mimetype"].as_str().unwrap_or_default(), &name);
+    crate::search::chat::list_thumbnail(msgtype, content, heic)
 }
 
 /// What a push shows of a message: its text, or for a file what it is

@@ -884,7 +884,7 @@ pub(super) async fn notify_invitation_accepted(
         calendar: None,
     };
     let message_id = format!("<{}@{domain}>", uuid::Uuid::new_v4());
-    let bytes = match crate::routes::send::build_rfc822_bytes(&message, &message_id) {
+    let bytes = match crate::send::build_rfc822_bytes(&message, &message_id) {
         Ok(bytes) => bytes,
         Err(e) => {
             tracing::warn!(error = %e, user = %login, "Could not build the SSO link notification email");

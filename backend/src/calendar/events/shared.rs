@@ -11,7 +11,7 @@ use crate::calendar::sharing;
 use crate::db::calendar::CreateEvent;
 use crate::db::calendar_series::Scope;
 use crate::error::AppError;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::calendar::errors::share_error;
 
 pub(super) async fn create(services: &AppServices, session: &SessionState, share: &str, body: CreateEvent, quiet: bool) -> Result<Value, AppError> {

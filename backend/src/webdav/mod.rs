@@ -51,7 +51,8 @@ use crate::auth::session::SessionState;
 use crate::files::db::{self as fdb, FileRow, FilesError, NewContent, OnExisting};
 use crate::files::ingest::{Ingest, IngestError};
 use crate::files::{kinds, names, store};
-use crate::routes::{AppServices, ClientIp};
+use crate::app::AppServices;
+use crate::client_ip::ClientIp;
 use locks::{List, Lock};
 use xml::{Name, Propfind};
 
@@ -228,7 +229,7 @@ async fn authenticate(services: &AppServices, state: &AppTokenState, ip: IpAddr,
     if !services.db_pool_manager.has_user_db(&token.user_hash) {
         return Err(StatusCode::FORBIDDEN.into_response());
     }
-    crate::routes::badge::touch(&services.server_db, &token.id).await;
+    crate::auth::app_tokens::touch(&services.server_db, &token.id).await;
     Ok(token)
 }
 
@@ -707,7 +708,7 @@ impl Ctx {
             return Err(Fail::new(StatusCode::PRECONDITION_FAILED));
         }
         let not_modified = match header(headers, "if-none-match") {
-            Some(inm) => crate::routes::files::etag_listed(inm, &f.etag, true),
+            Some(inm) => crate::files::etag_listed(inm, &f.etag, true),
             None => header(headers, "if-modified-since").and_then(parse_http_date).is_some_and(|since| f.modified_at <= since),
         };
         if not_modified {
@@ -720,7 +721,7 @@ impl Ctx {
         let v = self.db(move |c| fdb::version(c, id, vid.ok_or(FilesError::NotFound)?)).await?;
         let path = store.blob_path(&v.sha256);
         let range_ok = match header(headers, "if-range") {
-            Some(ir) => ir.starts_with('"') && crate::routes::files::etag_listed(ir, &f.etag, false),
+            Some(ir) => ir.starts_with('"') && crate::files::etag_listed(ir, &f.etag, false),
             None => true,
         };
         let mut inner = Request::builder().method(if head { Method::HEAD } else { Method::GET }).uri("/");
@@ -740,7 +741,7 @@ impl Ctx {
         if let Ok(v) = HeaderValue::from_str(&http_date(f.modified_at)) {
             h.insert(header::LAST_MODIFIED, v);
         }
-        if let Ok(v) = HeaderValue::from_str(&crate::routes::messages::inline_image::disposition("attachment", &f.name)) {
+        if let Ok(v) = HeaderValue::from_str(&crate::inline_parts::disposition("attachment", &f.name)) {
             h.insert(header::CONTENT_DISPOSITION, v);
         }
         set_etag(h, &f.etag);

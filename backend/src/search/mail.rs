@@ -11,7 +11,7 @@ use crate::auth::session::SessionState;
 use crate::db;
 use crate::error::AppError;
 use crate::folder_cipher::FolderId;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::search::engine::{SearchEngine, SearchQuery};
 use crate::search::highlight::{Highlighter, Target};
 
@@ -495,7 +495,7 @@ pub(crate) async fn search(session: &SessionState, services: &AppServices, param
         .transpose()?;
     let folder = ui_folder.or(parsed.folder.clone());
     if let Some(f) = &folder {
-        crate::routes::messages::may_read(session, f)?;
+        crate::messages::may_read(session, f)?;
     }
     let from = params.from.or(parsed.from.clone());
     let to = params.to.or(parsed.to.clone());
@@ -698,7 +698,7 @@ pub(crate) async fn search(session: &SessionState, services: &AppServices, param
             .collect(),
         };
         let started = std::time::Instant::now();
-        let creds = crate::routes::messages::build_creds(session);
+        let creds = crate::messages::build_creds(session);
         let hits = tokio::time::timeout(
             crate::imap::client::SEARCH_TEXT_BUDGET + std::time::Duration::from_secs(4),
             imap_client.search_text(&creds, &folders, &words, 100),
@@ -766,7 +766,7 @@ pub(crate) async fn search(session: &SessionState, services: &AppServices, param
 
     // Only mail the user may read: not a shared mailbox's they left (or an
     // agent's session in any shared mailbox).
-    results.retain(|r| crate::routes::messages::may_read(session, &r.folder_name).is_ok());
+    results.retain(|r| crate::messages::may_read(session, &r.folder_name).is_ok());
 
     // Sort results by date.
     let sort_asc = sort_order == "date_asc";

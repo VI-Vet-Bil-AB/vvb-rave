@@ -10,6 +10,7 @@
 
 use serde::Serialize;
 
+pub mod lookup_misses;
 pub mod overview;
 pub mod people;
 

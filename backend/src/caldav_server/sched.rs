@@ -28,7 +28,7 @@ use crate::auth::app_tokens::VerifiedToken;
 use crate::calendar::ical_edit::Ical;
 use crate::calendar::scheduling::{self, deliver::Mode, held, own::OwnEvent};
 use crate::calendar::sharing;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 
 /// Sent to the outbox.
 const STATUS_SENT: &str = held::SENT;

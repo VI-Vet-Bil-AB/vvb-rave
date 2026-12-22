@@ -89,7 +89,7 @@ pub async fn add_follow_up(
     Extension(db_pool_manager): Extension<Arc<db::pool::DbPoolManager>>,
     Json(body): Json<FollowUpRequest>,
 ) -> Result<Response, AppError> {
-    let days = crate::routes::send::follow_up_days(Some(body.days))?.unwrap_or(1);
+    let days = crate::send::follow_up_days(Some(body.days))?.unwrap_or(1);
     let folder = FolderCipher::new(&session.folder_key).decrypt(&body.folder_id)?;
     crate::shared_mailbox::personal_only(&folder)?;
     let now = chrono::Utc::now().timestamp();

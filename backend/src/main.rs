@@ -1,8 +1,10 @@
 #![forbid(clippy::too_many_arguments)]
 
 mod activity_log;
+mod app;
 mod calendar;
 mod caldav_server;
+mod client_ip;
 mod config;
 mod contacts;
 mod dav;
@@ -54,6 +56,7 @@ mod realtime;
 mod remote_images;
 mod routes;
 mod search;
+mod send;
 mod sender_trust;
 mod secret_box;
 mod snippet;
@@ -92,7 +95,7 @@ use crate::imap::client::RealImapClient;
 use crate::mail_transport::MailTransport;
 use crate::mfa::crypto::MfaCrypto;
 use crate::mfa::passkey::PasskeyService;
-use crate::routes::AppServices;
+use crate::app::AppServices;
 use crate::smtp::client::RealSmtpClient;
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -643,7 +646,7 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         mfa_crypto,
         passkey_service,
         link_proxy_secret,
-        draft_locks: Arc::new(routes::drafts::DraftLocks::new()),
+        draft_locks: Arc::new(drafts::DraftLocks::new()),
         db_pool_manager: Arc::clone(&db_pool_manager),
         server_db: Arc::clone(&server_db),
         fetch: fetch_service,

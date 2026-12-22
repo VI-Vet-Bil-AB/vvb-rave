@@ -261,7 +261,7 @@
             mfa_crypto: test_mfa_crypto(),
             passkey_service: test_passkey_service(),
             link_proxy_secret: None,
-            draft_locks: Arc::new(crate::routes::drafts::DraftLocks::new()),
+            draft_locks: Arc::new(crate::drafts::DraftLocks::new()),
             db_pool_manager,
             server_db: Arc::new(crate::db::server::ServerDb::open_in_memory()),
             fetch: None,

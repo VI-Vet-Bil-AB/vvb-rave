@@ -27,8 +27,8 @@ use crate::db;
 use crate::db::calendar::{CreateEvent, UpdateEvent};
 use crate::db::calendar_series::Scope;
 use crate::error::AppError;
-use crate::routes::AppServices;
-use crate::routes::messages::invite::MailGate;
+use crate::app::AppServices;
+use crate::messages::invite::MailGate;
 
 /// Which calendar an existing event is in (from its id): what a change,
 /// deletion or answer dispatches on.

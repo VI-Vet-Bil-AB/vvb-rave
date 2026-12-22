@@ -11,8 +11,7 @@ use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, user_db, SEND
 use crate::auth::app_tokens::SCOPE_MAIL_SEND;
 use crate::db;
 use crate::mcp::reply_identity::extract_header;
-use crate::routes;
-use crate::routes::messages::types::MessageDetailResponse;
+use crate::messages::types::MessageDetailResponse;
 
 pub(super) const SEND_DRAFT: ToolDef = ToolDef {
     name: "send_draft",
@@ -62,7 +61,7 @@ pub(super) async fn stored_draft(ctx: &ToolCtx, drafts: &str, uid: u32, refusal:
     if ctx.session.imap_host.is_empty() {
         return Err(ToolError::from("The mail server is not configured"));
     }
-    let creds = routes::messages::build_creds(&ctx.session);
+    let creds = crate::messages::build_creds(&ctx.session);
     let stored = ctx
         .services
         .imap_client
@@ -103,7 +102,7 @@ the user sends their own drafts from Rave."
     let (to, cc) = (address_list(&detail.to_addresses), address_list(&detail.cc_addresses));
     let text = stored.text_plain.clone().unwrap_or_else(|| crate::snippet::body_text(None, html));
     let send_at = (chrono::Utc::now() + chrono::Duration::seconds(SEND_DELAY_SECS)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true);
-    let req = routes::send::SendRequest {
+    let req = crate::send::SendRequest {
         to: to.clone(),
         cc: cc.clone(),
         bcc: bcc.clone(),

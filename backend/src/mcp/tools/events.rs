@@ -1,18 +1,15 @@
 //! Calendar events (`calendar.read`, `calendar.write`): listing them, free
 //! time, creating, changing and deleting events, and answering invitations.
 
-use axum::extract::Path;
-use axum::{Extension, Json};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::mailbox::fid;
-use super::{ToolCtx, ToolDef, ToolError, ToolOutput, answer, cut, outcome, untrusted, user_db, AUDIT_NAME_CHARS, MAX_EVENTS};
+use super::{ToolCtx, ToolDef, ToolError, ToolOutput, cut, outcome, untrusted, user_db, AUDIT_NAME_CHARS, MAX_EVENTS};
 use crate::auth::app_tokens::{SCOPE_CALENDAR_READ, SCOPE_CALENDAR_WRITE, SCOPE_MAIL_SEND};
 use crate::calendar::events;
 use crate::db::calendar_series::Scope;
 use crate::db;
-use crate::routes;
 
 pub(super) const LIST_EVENTS: ToolDef = ToolDef {
     name: "list_events",
@@ -386,9 +383,9 @@ struct RespondArgs {
 /// What an answer that goes by mail must pass: it is a send, so it needs
 /// `mail.send` (beyond `calendar.write`) and counts against the send limit.
 /// Answers through a calendar's own API do not.
-fn mail_gate(ctx: &ToolCtx) -> routes::messages::invite::MailGate {
+fn mail_gate(ctx: &ToolCtx) -> crate::messages::invite::MailGate {
     let (scope, token_id, mcp) = (ctx.token.scope.clone(), ctx.token.id.clone(), std::sync::Arc::clone(&ctx.services.mcp));
-    routes::messages::invite::MailGate(std::sync::Arc::new(move || {
+    crate::messages::invite::MailGate(std::sync::Arc::new(move || {
         if !crate::auth::app_tokens::has_scope(&scope, SCOPE_MAIL_SEND) {
             return Err("This invitation is answered by mailing the organizer, which needs the scope mail.send as well \
 (this token does not have it). The user can answer it in Rave, or create a token with mail.send."
@@ -407,18 +404,8 @@ async fn respond(ctx: &ToolCtx, a: RespondArgs) -> Result<ToolOutput, ToolError>
     let v = match (a.event_id, a.folder, a.uid) {
         (Some(id), None, None) => outcome(events::respond(&ctx.services, &ctx.session, Some(&gate), &id, &response).await).await?,
         (None, Some(folder), Some(uid)) => {
-            let body = routes::messages::invite::ReplyBody { response: response.to_uppercase(), calendar: None };
-            answer(
-                routes::messages::invite::reply_invite(
-                    Extension(ctx.session.clone()),
-                    ctx.services.clone(),
-                    Some(Extension(gate)),
-                    Path((fid(ctx, &folder), uid)),
-                    Json(body),
-                )
-                .await,
-            )
-            .await?
+            let body = crate::messages::invite::ReplyBody { response: response.to_uppercase(), calendar: None };
+            outcome(crate::messages::invite::reply(&ctx.services, &ctx.session, Some(&gate), &fid(ctx, &folder), uid, body).await).await?
         }
         _ => return Err("Give either event_id, or folder and uid of the invitation mail".into()),
     };

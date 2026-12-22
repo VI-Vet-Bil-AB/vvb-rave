@@ -170,6 +170,40 @@ pub async fn timeline(user: &str, id: &str, back: u16) -> Result<Value, AppError
     timeline::open(user, c, room, want).await
 }
 
+/// The people in a typing event to show: not the user (`own`: the user or
+/// one of their network accounts), in the order the homeserver gave, each
+/// once.
+pub fn typing_users<'a>(ids: impl IntoIterator<Item = &'a str>, own: impl Fn(&str) -> bool) -> Vec<&'a str> {
+    let mut out: Vec<&str> = Vec::new();
+    for id in ids {
+        if !own(id) && !out.contains(&id) {
+            out.push(id);
+        }
+    }
+    out
+}
+
+/// Which chat a user is offered: `internal` (this server's homeserver),
+/// `external` (their own Matrix account may be connected, or one still is),
+/// or none: then the web app shows no chat at all.
+pub(crate) fn chat_mode(internal: bool, external_allowed: bool, external_connected: bool) -> Option<&'static str> {
+    if internal {
+        Some("internal")
+    } else if external_allowed || external_connected {
+        Some("external")
+    } else {
+        None
+    }
+}
+
+/// Whether chat is offered to the user (see [`chat_mode`]); agent tokens
+/// with chat scopes are made only then.
+pub(crate) async fn chat_available(user: &str) -> bool {
+    let Some(m) = matrix::global() else { return false };
+    let connected = m.get_account(user, Account::External).await.is_some();
+    chat_mode(m.internal().is_some(), m.ext.enabled, connected).is_some()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -184,5 +218,16 @@ mod tests {
         assert!(matches!(joined_room(&client, "not a room"), Err(AppError::BadRequest(_))));
         let resp = joined_room(&client, "!nope:chat.example.com").err().unwrap().into_response();
         assert_eq!(resp.status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn typing_users_leave_out_the_user_and_repeats() {
+        let own = |id: &str| id == "@me:example.org" || id == "@whatsapp_46700000000:example.org";
+        assert_eq!(
+            typing_users(["@a:example.org", "@me:example.org", "@b:example.org", "@a:example.org", "@whatsapp_46700000000:example.org"], own),
+            vec!["@a:example.org", "@b:example.org"]
+        );
+        assert!(typing_users([], own).is_empty(), "nobody typing");
+        assert!(typing_users(["@me:example.org"], own).is_empty(), "only the user");
     }
 }

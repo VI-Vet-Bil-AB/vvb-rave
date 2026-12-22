@@ -8,9 +8,8 @@ use crate::config::AppConfig;
 use crate::db;
 use crate::db::tags::MessageTag;
 use crate::error::AppError;
-use crate::filter_suggest::{FilterSuggestion, Kind};
+use crate::filter_suggest::{self, FilterSuggestion, Kind};
 use crate::imap::client::{ImapClient, ImapCredentials};
-use crate::routes::filter_suggestions;
 
 /// What tagging messages needs: the server and the user's cache.
 #[derive(Clone, Copy)]
@@ -117,19 +116,19 @@ pub(crate) async fn tag_messages(
 ) -> Result<Tagged, AppError> {
     for (_, folder) in &messages {
         // Tags are IMAP keywords on the message: a change to a shared mailbox.
-        crate::routes::messages::may_change(session, folder)?;
+        crate::messages::may_change(session, folder)?;
     }
     let count = messages.len();
     let tag = load_tag(db_pool_manager, &session.user_hash, id).await?;
-    let creds = crate::routes::messages::build_creds(session);
+    let creds = crate::messages::build_creds(session);
     // Tagged by hand: counted for filter suggestions (#89).
     let senders = if add {
-        filter_suggestions::senders_of(session, db_pool_manager, messages.clone(), Some(tag.id.clone())).await
+        filter_suggest::senders_of(session, db_pool_manager, messages.clone(), Some(tag.id.clone())).await
     } else {
         Vec::new()
     };
     let ctx = TagCtx { imap_client, creds: &creds, db_pool_manager, user_hash: &session.user_hash };
     let local_only = by_folder(ctx, &tag, messages, add).await?;
-    let filter_suggestion = filter_suggestions::after_user_action(session, config, db_pool_manager, senders, Kind::Tag, tag.id.clone()).await;
+    let filter_suggestion = filter_suggest::after_user_action(session, config, db_pool_manager, senders, Kind::Tag, tag.id.clone()).await;
     Ok(Tagged { count, local_only, filter_suggestion })
 }

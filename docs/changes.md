@@ -35,7 +35,7 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   login it names can be made (`SETUP_LOGIN_NOT_ADMIN`). Off in `DEMO_MODE`.
 - **`COOKIE_SECURE`** ([configuration.md](configuration.md#cookies-over-http-and-https)): `auto`
   (default), `true`, `false`, in place of `ENVIRONMENT` for the `Secure` flag of every cookie
-  (`routes::SecureCookies`): with `auto` any sign of https (an https `WEBAUTHN_RP_ORIGIN`,
+  (`client_ip::SecureCookies`): with `auto` any sign of https (an https `WEBAUTHN_RP_ORIGIN`,
   `X-Forwarded-Proto`/`Forwarded: proto=https`, an https `Origin` or `Referer`) makes it `Secure`;
   headers only ever add the flag.
 - **Passkeys for two-step verification** ([privacy-security.md](privacy-security.md#two-step-verification-and-passkeys)):

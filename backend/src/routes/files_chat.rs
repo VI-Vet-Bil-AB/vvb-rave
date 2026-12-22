@@ -26,6 +26,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use super::AppServices;
+use crate::files::kinds::is_heic;
+use crate::search::chat::list_thumbnail;
 use crate::auth::session::SessionState;
 use crate::error::AppError;
 use crate::files::{kinds, query};
@@ -158,33 +160,6 @@ fn fallback_name(msgtype: &str, mime: &str) -> String {
     match common.or_else(|| mime_guess::get_mime_extensions_str(mime).and_then(|e| e.first().copied())) {
         Some(ext) => format!("{stem}.{ext}"),
         None => stem.to_string(),
-    }
-}
-
-/// A HEIC/HEIF picture (by its type or name): browsers other than Safari
-/// cannot show one.
-pub(crate) fn is_heic(mime: &str, name: &str) -> bool {
-    let m = mime.to_ascii_lowercase();
-    let n = name.to_ascii_lowercase();
-    m.starts_with("image/heic") || m.starts_with("image/heif") || n.ends_with(".heic") || n.ends_with(".heif")
-}
-
-/// Whether a file message has a small thumbnail for a list, one that never
-/// needs the original: a picture's or video's thumbnail from the sender
-/// (`info.thumbnail_url`, or `info.thumbnail_file` in an encrypted room), or
-/// for a plain (unencrypted) picture the homeserver's. A HEIC picture only
-/// with the sender's JPEG thumbnail or the homeserver's (served only when it
-/// is a JPEG).
-pub(crate) fn list_thumbnail(msgtype: &str, content: &Value, heic: bool) -> bool {
-    let info = &content["info"];
-    let sender = info["thumbnail_file"]["url"].as_str().is_some_and(|u| u.starts_with("mxc://"))
-        || info["thumbnail_url"].as_str().is_some_and(|u| u.starts_with("mxc://"));
-    let sender_ok = sender && (!heic || info["thumbnail_info"]["mimetype"].as_str() == Some("image/jpeg"));
-    let plain = !content["file"].is_object() && content["url"].as_str().is_some_and(|u| u.starts_with("mxc://"));
-    match msgtype {
-        "m.image" => sender_ok || plain,
-        "m.video" => sender,
-        _ => false,
     }
 }
 

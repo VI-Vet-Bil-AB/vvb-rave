@@ -1,5 +1,6 @@
 //! Route-table probes (tests only, see `routes/tests/route_table.rs`): a
-//! request that carries a [`Probe`] passes every route middleware unchecked,
+//! request that carries a [`Probe`] passes every route middleware unchecked
+//! (the routes', `auth`'s and `matrix::timing`'s),
 //! and each one notes its name, so the test sees which layers guard a route
 //! and in what order.
 

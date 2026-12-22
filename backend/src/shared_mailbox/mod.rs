@@ -62,7 +62,7 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    pub fn from_app(svc: &crate::routes::AppServices) -> Self {
+    pub fn from_app(svc: &crate::app::AppServices) -> Self {
         Self { config: svc.config.clone(), users: UserServices::from_app(svc), doveadm: Doveadm::from_config(&svc.config) }
     }
 
@@ -234,7 +234,7 @@ pub fn clean_name(raw: &str) -> Option<String> {
 
 /// The users of the directory, lower case (who can be a member).
 async fn directory_users(ctx: &Ctx) -> Result<Vec<String>, SharedError> {
-    let out = crate::routes::admin::directory(&ctx.config, serde_json::json!({ "op": "list" }))
+    let out = crate::users::accounts::directory(&ctx.config, serde_json::json!({ "op": "list" }))
         .await
         .map_err(SharedError::Directory)?;
     #[derive(serde::Deserialize)]
@@ -275,14 +275,14 @@ pub async fn create(ctx: &Ctx, admin: &str, login: &str, name: &str) -> Result<S
     let password = new_password();
     let sealed = sealer().ok_or(SharedError::Unavailable)?.seal(&aad(&login), password.as_bytes());
     let input = serde_json::json!({ "op": "add", "username": login, "password": password });
-    match crate::routes::admin::directory(&ctx.config, input).await {
+    match crate::users::accounts::directory(&ctx.config, input).await {
         Ok(_) => {}
         Err(crate::auth::password_change::ChangeError::Exists) => return Err(SharedError::Exists),
         Err(e) => return Err(SharedError::Directory(e)),
     }
     let undo_owner = |ctx: Ctx, login: String| async move {
         let input = serde_json::json!({ "op": "delete", "username": login });
-        if let Err(e) = crate::routes::admin::directory(&ctx.config, input).await {
+        if let Err(e) = crate::users::accounts::directory(&ctx.config, input).await {
             tracing::error!(error = ?e, "Shared mailbox: could not remove the half-made owner from the user directory");
         }
     };
@@ -349,7 +349,7 @@ pub async fn get_active(ctx: &Ctx, id: i64) -> Result<SharedMailbox, SharedError
 /// [`remove_member`] does), and the owner into the users' deletion flow
 /// (sign-in off, Rave's data gone now, the mail purged after the grace
 /// period; `users::deletion::purge_user` then forgets the mailbox).
-pub async fn delete(svc: &crate::routes::AppServices, ctx: &Ctx, admin: &str, id: i64) -> Result<i64, SharedError> {
+pub async fn delete(svc: &crate::app::AppServices, ctx: &Ctx, admin: &str, id: i64) -> Result<i64, SharedError> {
     let mailbox = get_active(ctx, id).await?;
     let now = chrono::Utc::now().timestamp();
     server_db(ctx, move |c| store::disable(c, id, now)).await?;
@@ -383,7 +383,7 @@ pub async fn delete(svc: &crate::routes::AppServices, ctx: &Ctx, admin: &str, id
 /// returns; a new member whose rights could not be set is not added.
 pub async fn set_member(ctx: &Ctx, admin: &str, id: i64, login: &str, role: Role) -> Result<(), SharedError> {
     let mailbox = get_active(ctx, id).await?;
-    let login = crate::routes::admin::clean_login(login).map_err(|_| SharedError::InvalidMember("not a login".into()))?;
+    let login = crate::users::accounts::clean_login(login).ok_or_else(|| SharedError::InvalidMember("not a login".into()))?;
     if login == mailbox.login {
         return Err(SharedError::InvalidMember("the mailbox itself".into()));
     }
@@ -503,7 +503,7 @@ async fn close_connections(ctx: &Ctx, login: &str) {
 /// The member's data directories (every spelling of the login, as the
 /// users' deletion finds them); the first is the one they sign in to.
 async fn member_hashes(ctx: &Ctx, login: &str) -> Vec<String> {
-    crate::routes::admin::hashes_of(&ctx.config, &ctx.users.server_db, login).await
+    crate::users::accounts::hashes_of(&ctx.config, &ctx.users.server_db, login).await
 }
 
 /// Remove `login` from every mailbox (their account is deleted or disabled).

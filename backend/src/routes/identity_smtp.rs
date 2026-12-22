@@ -83,7 +83,7 @@ async fn try_settings(
     let mut creds = identity::credentials_from(s, &session.user_hash, fetch).await?;
     identity::pin(&mut creds, addrs.as_deref())?;
     match send_to {
-        None => smtp.test_login(&creds).await.map_err(super::send::send_error),
+        None => smtp.test_login(&creds).await.map_err(crate::send::send_error),
         Some(to) => {
             let message = crate::smtp::types::SendableMessage {
                 from: from.to_string(),
@@ -102,7 +102,7 @@ async fn try_settings(
                 pgp: None,
                 calendar: None,
             };
-            smtp.send_message(&creds, &message).await.map(|_| ()).map_err(super::send::send_error)
+            smtp.send_message(&creds, &message).await.map(|_| ()).map_err(crate::send::send_error)
         }
     }
 }

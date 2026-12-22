@@ -779,7 +779,7 @@ pub struct RespondBody {
 pub async fn respond(
     Extension(session): Extension<SessionState>,
     services: crate::routes::AppServices,
-    gate: Option<Extension<crate::routes::messages::invite::MailGate>>,
+    gate: Option<Extension<crate::messages::invite::MailGate>>,
     Path(id): Path<String>,
     Json(body): Json<RespondBody>,
 ) -> Result<Response, AppError> {

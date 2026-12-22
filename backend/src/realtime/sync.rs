@@ -735,7 +735,7 @@ async fn index_one_body(
         // opened, if the cache policy keeps it (recent mail); of older mail
         // only the preview and the attachment list (`crate::body_cache`).
         {
-            let prepared = crate::routes::messages::prepare_body_for_cache(&body);
+            let prepared = crate::messages::prepare_body_for_cache(&body);
             let att_json = prepared.attachments_json;
             let detected_theme = prepared.email_theme;
             let invite_uid = prepared.invite_uid;
