@@ -84,8 +84,8 @@ a version, for example `ghcr.io/henrikekblad/rave-aio:0.18`.
 Rave and the bridges reach, and a bridge for each network in *Chat bridges*: `whatsapp`, `signal`,
 `telegram`, `gmessages` (Google Messages: SMS and RCS through your Android phone), and with the
 `full` image also `facebook`, `instagram`, `slack`, `linkedin`, `bluesky` and `twitter`. Each user
-then turns chat on under Settings → Chat and signs in to their networks there
-([docs/chat.md](chat.md)). Telegram needs *Telegram API id* and *Telegram API hash* (advanced
+then turns chat on under Settings → Chat and adds their networks with *+ Add* on Settings → Accounts
+([docs/chat.md](chat.md#signing-in-to-a-network)). Telegram needs *Telegram API id* and *Telegram API hash* (advanced
 view) from [my.telegram.org/apps](https://my.telegram.org/apps).
 
 It needs about 110 MB more memory with two bridges, more as chats sync

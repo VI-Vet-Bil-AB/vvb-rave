@@ -42,7 +42,9 @@ author on a 125,000-message archive; expect configuration changes between minor 
 - **Every address, one inbox:** fetch from Gmail, Outlook.com and any IMAP account; each address
   sends through its own account's SMTP server; spam reports go back to the source.
 - **Account import:** a whole account once, from Gmail (All Mail, labels as tags) or any IMAP
-  server (every folder), or just the inbox's last N days.
+  server (every folder), or just the inbox's last N days; or mail from a file (a Google Takeout
+  archive, any mbox, .eml or an Outlook .pst) under Settings → Import & export
+  ([moving to Rave](docs/moving-to-rave.md)).
 - **Calendar:** Rave's own, Google and Outlook calendars two-way, CalDAV servers, ICS
   subscriptions, recurring events and invitations ([calendar](docs/calendar.md)).
 - **Contacts and tasks:** contacts synced both ways with CardDAV servers (iCloud, Fastmail,

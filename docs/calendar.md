@@ -394,7 +394,8 @@ tasks have the same bar in their views. Google calendars are not covered yet.
 
 ## Calendar & contacts accounts (CalDAV/CardDAV: Nextcloud, iCloud, Fastmail, Radicale)
 
-1. Settings → My account → **Accounts** → *Connected accounts* → **Add calendar & contacts account**.
+1. Settings → My account → **Accounts** → **+ Add** → *Calendar & contacts* → **CalDAV / CardDAV**
+   (or *+ Add* in the *Accounts* section of Settings → Calendar or Contacts).
 2. Choose the provider, enter your user name and an **app password** (see below), choose what to
    sync (*Calendars*, *Contacts* or both), and *Connect*.
    Rave looks up the account's calendars first; nothing is saved if that fails, and the dialog

@@ -40,7 +40,7 @@ With a message open (in the reading pane or on its own), the same keys open the 
 message instead, as Gmail does in a conversation.
 
 <p align="center">
-  <img src="screenshots/desktop-shortcuts.webp" alt="The keyboard shortcut reference opened with ? over the inbox: the Gmail set's keys for composing, navigation, actions and selection, with a Change link to the setting" width="100%">
+  <img src="screenshots/desktop-shortcuts.webp" alt="The keyboard shortcut reference opened with ? over the inbox: the Gmail set's keys for composing, navigation, actions and selection, the Advanced shortcuts switch, and a Change link to the setting" width="100%">
 </p>
 
 ## Your own keys

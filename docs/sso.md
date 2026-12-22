@@ -238,7 +238,7 @@ its onboarding page says so instead of offering another provider.
 ## SSO-only mode
 
 An administrator can enable **Only allow SSO for authentication** under
-Settings → Security → SSO administration. It needs a user directory, a public
+Settings → Administration → Single sign-on. It needs a user directory, a public
 URL (`WEBAUTHN_RP_ORIGIN`), the bundled-Dovecot SSO mailbox path, at least one
 enabled SSO provider, and a session that signed in through SSO as an
 administrator whose link has completed a successful SSO sign-in (linking

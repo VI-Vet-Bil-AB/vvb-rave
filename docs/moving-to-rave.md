@@ -6,6 +6,10 @@ over (mail, contacts, calendars, files, notes, keys), each with the way to bring
 are running, wherever they were started, are listed on top with their progress; below the sources
 is everything you can take out again.
 
+<p align="center">
+  <img src="screenshots/desktop-import-export.webp" alt="Settings, Import &amp; export in the dark theme: sources grouped as an account you sign in to (Gmail, Outlook or Microsoft 365, another IMAP server), an export or archive (Google Takeout, Google Drive, Trilium) and a file (mbox, .eml, Outlook .pst, contacts .vcf and .csv, a calendar .ics, a PGP key), and Take your data out below" width="80%">
+</p>
+
 The settings search finds every source and export by name: "gmail", "outlook", "imap", "takeout",
 "drive", "mbox", "eml", "pst", "vcf", "csv", "ics", "trilium", "pgp", "export contacts"… and opens
 the page at it. Settings → Accounts (for mail), Calendar, Contacts and Notes each have a small

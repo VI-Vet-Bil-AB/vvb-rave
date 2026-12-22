@@ -21,6 +21,10 @@ only the permissions you choose, and that you can revoke at any time.
 4. Give your client the endpoint shown on the same page, `https://<your Rave>/api/mcp`, and the
    token as a bearer header. The page has ready-made snippets with the token filled in.
 
+<p align="center">
+  <img src="screenshots/desktop-apps-access.webp" alt="Settings, Apps &amp; access in the dark theme: an AI agent token with its permissions and an end date, an unread-count token, a Files app password that expires in 30 days and a calendar app password, each with Edit and Revoke; the Webhooks section below" width="80%">
+</p>
+
 **Claude Code**
 
 ```bash
@@ -198,8 +202,8 @@ that is only the start of the note's text (what `get_note` shows of a long note,
 unless the agent says it means to cut the end, and every agent write keeps what the note was as a
 revision you can restore. See [Notes](notes.md#ai-agents).
 
-The chat scopes exist only on servers with chat, and Settings → AI
-agents offers them only when chat is set up. Neither is ticked for a new token: chats are
+The chat scopes exist only on servers with chat, and Settings → Apps &
+access offers them only when chat is set up. Neither is ticked for a new token: chats are
 personal (family, friends, work), and *Send chat messages* writes as you on WhatsApp, Slack and
 the other networks, so the form warns when it is ticked.
 

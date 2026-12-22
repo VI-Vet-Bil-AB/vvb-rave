@@ -192,6 +192,10 @@ address's details name the key, say whether it is assigned or matched by its use
 it). A key whose user IDs lack the address can be assigned, with a warning: other mail programs
 may show such a signature as not from the sender.
 
+<p align="center">
+  <img src="screenshots/desktop-address-pgp.webp" alt="Settings, Accounts, the address table: alex@lumenpine.example has a PGP chip, and opened it names its key, Alex Morgan &lt;alex@lumenpine.example&gt;, chosen because the key's user ID carries the address, with Change; the address sends through smtp.sendwell.example" width="80%">
+</p>
+
 **Reading.** Rave reads both kinds of PGP mail:
 
 - *PGP/MIME* (the whole message signed or encrypted as one part, as Thunderbird, Mailvelope,
