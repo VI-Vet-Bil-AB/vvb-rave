@@ -3877,6 +3877,7 @@
       "cc": "Cc:",
       "via": "via <name>{account}</name>",
       "undisclosed": "verborgen ontvangers",
+      "received": "Ontvangen {date}",
       "date": "Datum:",
       "subject": "Onderwerp:"
     },

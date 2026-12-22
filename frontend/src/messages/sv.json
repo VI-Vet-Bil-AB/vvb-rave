@@ -3877,6 +3877,7 @@
       "cc": "Kopia:",
       "via": "via <name>{account}</name>",
       "undisclosed": "dolda mottagare",
+      "received": "Mottaget {date}",
       "date": "Datum:",
       "subject": "Ämne:"
     },

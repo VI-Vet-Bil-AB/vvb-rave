@@ -3877,6 +3877,7 @@
       "cc": "Cc:",
       "via": "tramite <name>{account}</name>",
       "undisclosed": "destinatari nascosti",
+      "received": "Ricevuto {date}",
       "date": "Data:",
       "subject": "Oggetto:"
     },
