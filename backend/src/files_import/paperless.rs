@@ -555,26 +555,34 @@ fn token_needed() -> Fail {
 }
 
 /// Open the job's connection: its address still allowed, its token, the
-/// server taking it (a refused token is forgotten).
-async fn connect(env: &Env, user: &str, job: &db::Job) -> Result<(&'static api::Paperless, Conn, u64), Fail> {
+/// server taking it.
+async fn connect(user: &str, job: &db::Job) -> Result<(&'static api::Paperless, Conn, u64), Fail> {
     let pl: &'static api::Paperless = api::global().map(|a| a.as_ref()).ok_or_else(|| Fail::fatal(pcodes::UNAVAILABLE, "Paperless-ngx import is not offered here"))?;
     let sealed = job.token_enc.clone().ok_or_else(token_needed)?;
     let token = pl.open(user, &job.source, &sealed).ok_or_else(token_needed)?;
     let base = pl.check_url(job.source_url.as_deref().unwrap_or_default()).map_err(|e| e.fail())?;
     match pl.connect(base, &token).await {
         Ok((c, n)) => Ok((pl, c, n)),
-        Err(ApiError::BadToken) => {
-            let id = job.id;
-            dbq(env, user, move |c| db::clear_token(c, id)).await?;
-            Err(ApiError::BadToken.fail())
-        }
+        // A refused token is forgotten ([`run`]).
         Err(ApiError::NotFound) => Err(ApiError::NotPaperless.fail()),
         Err(e) => Err(e.fail()),
     }
 }
 
 pub async fn run(env: &Env, user: &str, job: &db::Job, rs: &mut RunState, stop: &AtomicBool) -> Result<Outcome, Fail> {
-    let (pl, conn, total) = connect(env, user, job).await?;
+    let r = run_connected(env, user, job, rs, stop).await;
+    // Refused while it ran (the token deleted in Paperless): forgotten too.
+    if let Err(f) = &r
+        && f.code == pcodes::BAD_TOKEN
+    {
+        let id = job.id;
+        dbq(env, user, move |c| db::clear_token(c, id)).await?;
+    }
+    r
+}
+
+async fn run_connected(env: &Env, user: &str, job: &db::Job, rs: &mut RunState, stop: &AtomicBool) -> Result<Outcome, Fail> {
+    let (pl, conn, total) = connect(user, job).await?;
     let id = job.id;
     let now = super::now();
     dbq(env, user, move |c| db::set_wait(c, id, None, None, now)).await?;

@@ -55,6 +55,8 @@ struct Mock {
     forbidden: Vec<&'static str>,
     /// The document pages always name a next page (empty past the end).
     endless: bool,
+    /// A document's details answer 401 (the token deleted meanwhile).
+    refuse_details: bool,
 }
 
 type Shared = Arc<Mutex<Mock>>;
@@ -109,6 +111,9 @@ async fn list(State(st): State<Shared>, h: HeaderMap, AxPath(what): AxPath<Strin
 async fn doc(State(st): State<Shared>, h: HeaderMap, AxPath((id, rest)): AxPath<(i64, String)>, AxQuery(q): AxQuery<HashMap<String, String>>) -> Response {
     let mut st = st.lock().unwrap();
     if !authorized(&mut st, &h) {
+        return StatusCode::UNAUTHORIZED.into_response();
+    }
+    if st.refuse_details {
         return StatusCode::UNAUTHORIZED.into_response();
     }
     let Some(d) = st.docs.get(&id).cloned() else { return (StatusCode::NOT_FOUND, Json(json!({"detail": "No Document matches the given query."}))).into_response() };
@@ -665,6 +670,19 @@ async fn a_server_that_always_names_a_next_page_does_not_keep_the_listing_going(
     assert_eq!(fx.view(id).await.counts.done, 3);
     let dry = fx.start_with(pp::PaperlessOptions::default(), true, None, TOKEN).await;
     assert_eq!(tokio::time::timeout(Duration::from_secs(30), fx.run(dry)).await.expect("the dry run ends"), Outcome::Done);
+}
+
+#[tokio::test]
+async fn a_token_refused_while_the_import_runs_is_forgotten_too() {
+    let mut m = paperless();
+    m.refuse_details = true;
+    let fx = fixture(m).await;
+    let id = fx.start().await;
+    assert!(matches!(fx.run(id).await, Outcome::Failed(_)));
+    let v = fx.view(id).await;
+    assert_eq!(v.error_code.as_deref(), Some(pa::codes::BAD_TOKEN));
+    assert!(fx.job(id).await.token_enc.is_none(), "the refused token is not kept");
+    assert!(v.needs_token);
 }
 
 #[tokio::test]
