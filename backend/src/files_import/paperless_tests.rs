@@ -713,6 +713,28 @@ async fn a_token_that_cannot_be_opened_any_more_is_asked_for_again() {
 }
 
 #[tokio::test]
+async fn a_stopped_imports_token_is_forgotten_after_a_week() {
+    let fx = fixture(paperless()).await;
+    let id = fx.start().await;
+    fx.q(move |c| db::stop(c, id, now())).await;
+    let age = |days: i64| {
+        move |c: &Connection| c.execute("UPDATE files_import_jobs SET updated_at = ?2 WHERE id = ?1", rusqlite::params![id, now() - days * 24 * 3600]).map_err(|e| e.to_string())
+    };
+    fx.q(age(6)).await;
+    let v = fx.q(views).await;
+    assert!(!v[0].needs_token, "six days: kept");
+    fx.q(age(8)).await;
+    let v = fx.q(views).await;
+    assert!(v[0].needs_token, "eight days: forgotten");
+    assert!(fx.job(id).await.token_enc.is_none());
+    // A running import keeps it, however old.
+    let other = fx.start_with(pp::PaperlessOptions::default(), true, None, TOKEN).await;
+    fx.q(move |c| c.execute("UPDATE files_import_jobs SET updated_at = 1 WHERE id = ?1", [other]).map_err(|e| e.to_string())).await;
+    fx.q(views).await;
+    assert!(fx.job(other).await.token_enc.is_some());
+}
+
+#[tokio::test]
 async fn lists_the_token_may_not_read_are_reported() {
     let mut m = paperless();
     m.forbidden.push("saved_views");

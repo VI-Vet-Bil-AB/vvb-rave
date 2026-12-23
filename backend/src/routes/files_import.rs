@@ -352,7 +352,13 @@ pub async fn stop(Extension(session): Extension<SessionState>, services: AppServ
 
 pub async fn resume(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<String>) -> Result<Response, AppError> {
     let id = parse_id(&id)?;
-    let job = db(&services, &session, move |c| idb::job(c, id)).await?.ok_or_else(not_found)?;
+    let now = fi::now();
+    let job = db(&services, &session, move |c| {
+        idb::expire_tokens(c, now)?;
+        idb::job(c, id)
+    })
+    .await?
+    .ok_or_else(not_found)?;
     if job.state == idb::state::DONE {
         // A Drive is run again with POST /drive; a Takeout archive is gone once done.
         return Err(status(StatusCode::CONFLICT, codes::FAILED, "This import is done"));
@@ -361,7 +367,6 @@ pub async fn resume(Extension(session): Extension<SessionState>, services: AppSe
         // Start it again (POST /paperless) with the token: it goes on where it stood.
         return Err(status(StatusCode::CONFLICT, fi::paperless_api::codes::TOKEN_NEEDED, "Give the API token again to go on"));
     }
-    let now = fi::now();
     if !db(&services, &session, move |c| idb::resume(c, id, now)).await? {
         return Err(busy());
     }

@@ -277,6 +277,19 @@ pub fn set_report(conn: &Connection, id: i64, report: &str) -> Result<(), String
     Ok(())
 }
 
+/// How long a stopped or failed import keeps its Paperless token (seconds).
+pub const TOKEN_KEEP_SECS: i64 = 7 * 24 * 3600;
+
+/// Forget the Paperless tokens of imports stopped or failed more than
+/// [`TOKEN_KEEP_SECS`] ago: going on then needs the token again.
+pub fn expire_tokens(conn: &Connection, now: i64) -> Result<usize, String> {
+    conn.execute(
+        "UPDATE files_import_jobs SET token_enc = NULL WHERE token_enc IS NOT NULL AND state IN ('stopped', 'error') AND updated_at < ?1",
+        [now - TOKEN_KEEP_SECS],
+    )
+    .map_err(sql)
+}
+
 /// Forget a job's Paperless token (the server refused it).
 pub fn clear_token(conn: &Connection, id: i64) -> Result<(), String> {
     conn.execute("UPDATE files_import_jobs SET token_enc = NULL WHERE id = ?1", [id]).map_err(sql)?;

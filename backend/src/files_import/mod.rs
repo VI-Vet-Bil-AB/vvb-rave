@@ -679,6 +679,8 @@ pub fn view(conn: &Connection, job: &db::Job) -> Result<FilesImportView, String>
 }
 
 pub fn views(conn: &Connection) -> Result<Vec<FilesImportView>, String> {
+    // A Paperless token is not kept for long by an import that does not run.
+    db::expire_tokens(conn, now())?;
     db::jobs(conn)?.iter().map(|j| view(conn, j)).collect()
 }
 

@@ -313,8 +313,9 @@ brings the documents of a [Paperless-ngx](https://docs.paperless-ngx.com) server
 of Files, with their document fields, through Paperless' REST API. Give the server's address
 (with or without `/api`) and an API token (in Paperless under *My profile → API auth token*).
 The token is used only by the Rave server, stored encrypted while the import runs or waits to
-be resumed and forgotten when it is done, when Paperless refuses it and when the import is
-removed; it is never shown again or written to a log. Rave only reads from Paperless.
+be resumed and forgotten when it is done, when Paperless refuses it, when the import is
+removed and a week after the import stopped or failed (going on then asks for the token
+again); it is never shown again or written to a log. Rave only reads from Paperless.
 
 - **Dry run** first, if you like: it reads the whole server and says how many documents and
   how much would come (originals and archive copies), how many are already here, which tags,
