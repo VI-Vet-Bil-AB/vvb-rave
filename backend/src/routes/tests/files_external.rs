@@ -1484,3 +1484,63 @@ async fn a_share_search_finds_its_files_when_unshared_ones_rank_higher() {
     let found: Vec<i64> = v["items"].as_array().unwrap().iter().map(|i| i["id"].as_i64().unwrap()).collect();
     assert_eq!((found, v["total"].as_u64()), (vec![shared], Some(1)), "{v}");
 }
+
+/// A zip reads the share once: a pick inside another pick is in it once,
+/// and folders count towards its limit even without files in them.
+#[tokio::test]
+async fn zip_picks_inside_others_count_once_and_empty_folders_count_too() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Shared").await;
+    let top = e.upload(Some(folder), "top.txt", b"top").await;
+    let (_, v) = e.json(Some(&e.alice), "POST", "/api/files/folders", Some(json!({ "name": "Sub", "parent_id": folder }))).await;
+    let sub = v["id"].as_i64().unwrap();
+    let deep = e.upload(Some(sub), "deep.txt", b"deep").await;
+    let (_, v) = e.json(Some(&e.alice), "POST", "/api/files/folders", Some(json!({ "name": "Many", "parent_id": folder }))).await;
+    let many = v["id"].as_i64().unwrap();
+    for i in 0..45 {
+        let (s, v) = e.json(Some(&e.alice), "POST", "/api/files/folders", Some(json!({ "name": format!("Empty {i}"), "parent_id": many }))).await;
+        assert!(s.is_success(), "{v}");
+    }
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let base = format!("/api/files/shared-with-me/{}", v["items"][0]["id"].as_str().unwrap());
+
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/zip?files={sub},{deep},{top}&check=1"), None).await;
+    assert_eq!((s, v["files"].as_u64()), (StatusCode::OK, Some(2)), "deep.txt once, in Sub: {v}");
+    let (s, _, b) = e.send(Some(&guest), "GET", &format!("{base}/zip?files={deep},{sub},{top}"), &[], Body::empty()).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(zip_names(&b), ["Sub/deep.txt", "top.txt"]);
+
+    // 46 folders and no file: past the rows a zip may look at.
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/zip?folder={many}&check=1"), None).await;
+    assert_eq!((s, code(&v)), (StatusCode::PAYLOAD_TOO_LARGE, codes::FILES_ZIP_TOO_LARGE), "{v}");
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/zip?files={sub},{many}&check=1"), None).await;
+    assert_eq!((s, code(&v)), (StatusCode::PAYLOAD_TOO_LARGE, codes::FILES_ZIP_TOO_LARGE), "{v}");
+}
+
+/// Search, its filters and zips are limited per session: a burst, then a
+/// few a second.
+#[tokio::test]
+async fn heavy_share_reads_are_limited_per_session() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Shared").await;
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let base = format!("/api/files/shared-with-me/{}", v["items"][0]["id"].as_str().unwrap());
+    let mut limited = None;
+    for i in 0..100 {
+        let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/filters"), None).await;
+        if s == StatusCode::TOO_MANY_REQUESTS {
+            assert_eq!(code(&v), codes::RATE_LIMITED);
+            limited = Some(i);
+            break;
+        }
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    assert!(limited.is_some_and(|i| i >= 60), "{limited:?}");
+    // Listing is not limited.
+    let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/items"), None).await;
+    assert_eq!(s, StatusCode::OK);
+}

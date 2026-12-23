@@ -732,10 +732,14 @@ did, and while no mail has gone out, your default sender identity is shown inste
     Files.
   - **Download** a file, **several at once** (tick them, or click and shift-click, or select all)
     or a **whole folder** as one zip, made as it downloads. One zip holds at most 5,000 files
-    and 4 GB, or 500 picked items; past that they pick fewer.
+    and 4 GB, or 500 picked items, and looks at 20,000 items (files and folders) at most; past
+    that they pick fewer. A picked item inside another picked folder is in the zip once.
   - **Search** in the share: names and the text of the files (also text read from scans), with
     the matching words shown; filter on the document date (else the last change), correspondent,
-    document type and the tags they may set. Only ever within the share.
+    document type and the tags they may set. Only ever within the share: the text index is
+    searched among the share's files alone, so every match in it is found however your other
+    files rank, and nothing about those shows. Searches, zips and payment details are limited
+    per session (a burst of 60, then 2 a second; past that *Too many requests*).
   - **Details**, the Files details beside the list (a sheet on phones), with ‹ › to the previous
     and next file: size, where it is, modified, how many versions and when the current one was
     made (with *Download*), the tags they may set, the *Text* your Files search read from the
