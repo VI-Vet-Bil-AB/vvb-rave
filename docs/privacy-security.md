@@ -103,7 +103,7 @@ they are kept away from everything but the files shared with them:
   They have no user database, no IMAP or SMTP connection and no live updates, and Files only
   ever reads the owner's files inside what was shared.
 - **Each request is checked against the server database**: an account blocked, removed or turned
-  off by everyone who shares with it, one whose password changed after the session began, and every outside session when
+  off by everyone who shares with it, one whose inviters' own Rave accounts are all disabled, one whose password changed after the session began, and every outside session when
   `FILES_EXTERNAL_USERS` is `false`, end at the next request, also after a restart.
 - **Mailboxes win**: the normal login never looks at outside accounts, and the outside sign-in,
   invitations and the password link refuse any address Rave knows has a mailbox (signed in

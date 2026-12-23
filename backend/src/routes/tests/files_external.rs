@@ -866,6 +866,23 @@ fn the_slowdown_grows_to_its_cap_and_is_forgotten() {
 }
 
 #[tokio::test]
+async fn a_guest_whose_inviters_accounts_are_all_disabled_cannot_sign_in() {
+    let e = env(|_| {}).await;
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+    let id = e.invite(file).await;
+    let guest = e.onboard(&id).await;
+    let alice = e.alice_hash.clone();
+    e.server(move |c| c.execute("UPDATE users SET disabled_at = 1 WHERE user_hash = ?1", [alice]).map(|_| ()).map_err(|e| e.to_string())).await;
+    assert_eq!(e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await.0, StatusCode::UNAUTHORIZED, "the session ends");
+    let (s, v, _) = e.login(PASSWORD, "10.7.0.1").await;
+    let (_, wrong, _) = e.login("wrong password", "10.7.0.2").await;
+    assert_eq!((s, &v), (StatusCode::UNAUTHORIZED, &wrong), "the same 401 as a wrong password");
+    let alice = e.alice_hash.clone();
+    e.server(move |c| c.execute("UPDATE users SET disabled_at = NULL WHERE user_hash = ?1", [alice]).map(|_| ()).map_err(|e| e.to_string())).await;
+    assert_eq!(e.login(PASSWORD, "10.7.0.1").await.0, StatusCode::CREATED);
+}
+
+#[tokio::test]
 async fn another_inviter_sees_only_what_happened_since_they_invited() {
     let e = env(|_| {}).await;
     let file = e.upload(None, "a.pdf", b"%PDF").await;

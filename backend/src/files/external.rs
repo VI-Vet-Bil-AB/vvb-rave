@@ -431,13 +431,16 @@ pub enum Refusal {
     NoPassword,
     /// No inviter is left who has not turned them off.
     NoInviter,
+    /// Every inviter who has them on has a Rave account that is disabled
+    /// (or being deleted): nothing of theirs can be seen.
+    NoActiveInviter,
     /// The address is a mailbox user's now: the mailbox wins.
     Mailbox,
 }
 
 /// The account when it may be used now: there, not disabled, with a
-/// password, at least one inviter who has not turned it off, and an address
-/// that no mailbox user of this server has.
+/// password, at least one inviter who has not turned it off and whose Rave
+/// account is active, and an address that no mailbox user of this server has.
 pub fn usable(conn: &Connection, id: &str) -> Result<Result<ExternalUser, Refusal>, String> {
     let Some(user) = by_id(conn, id)? else { return Ok(Err(Refusal::Unknown)) };
     if user.disabled_at.is_some() {
@@ -451,6 +454,17 @@ pub fn usable(conn: &Connection, id: &str) -> Result<Result<ExternalUser, Refusa
         .map_err(sql)?;
     if !live {
         return Ok(Err(Refusal::NoInviter));
+    }
+    let active: bool = conn
+        .query_row(
+            "SELECT EXISTS(SELECT 1 FROM external_user_inviters i WHERE i.user_id = ?1 AND i.disabled_at IS NULL
+               AND EXISTS(SELECT 1 FROM users u WHERE u.user_hash = i.inviter_hash AND u.disabled_at IS NULL AND u.deletion_pending_at IS NULL))",
+            [id],
+            |r| r.get(0),
+        )
+        .map_err(sql)?;
+    if !active {
+        return Ok(Err(Refusal::NoActiveInviter));
     }
     if is_known_login(conn, &user.email)? {
         return Ok(Err(Refusal::Mailbox));
@@ -633,7 +647,12 @@ mod tests {
         let Invited::Ok { user, .. } = invite(&c, "p@example.com", "P", "aa", "a@example.com", 1).unwrap() else { panic!() };
         assert_eq!(usable(&c, &user.id).unwrap(), Err(Refusal::NoPassword));
         set_password(&c, &user.id, "hash", 2).unwrap();
+        assert_eq!(usable(&c, &user.id).unwrap(), Err(Refusal::NoActiveInviter), "the inviter has no active Rave account");
+        crate::db::server::record_login(&c, "a@example.com", "aa", 2).unwrap();
         assert!(usable(&c, &user.id).unwrap().is_ok());
+        c.execute("UPDATE users SET disabled_at = 3 WHERE user_hash = 'aa'", []).unwrap();
+        assert_eq!(usable(&c, &user.id).unwrap(), Err(Refusal::NoActiveInviter), "the inviter's account is disabled");
+        c.execute("UPDATE users SET disabled_at = NULL WHERE user_hash = 'aa'", []).unwrap();
         set_inviter_disabled(&c, &user.id, "aa", Some(3)).unwrap();
         assert_eq!(usable(&c, &user.id).unwrap(), Err(Refusal::NoInviter));
         set_inviter_disabled(&c, &user.id, "aa", None).unwrap();
