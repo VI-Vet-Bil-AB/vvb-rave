@@ -313,6 +313,8 @@ pub struct PersonShare {
     pub item: Option<SharedEntry>,
     /// The tags they may set on it.
     pub tag_ids: Vec<String>,
+    /// They see its files' document fields (*Show document fields*).
+    pub show_fields: bool,
 }
 
 /// One line of what happened, from the inviter's sharing log.
@@ -387,13 +389,18 @@ async fn people_of(services: &AppServices, session: &SessionState) -> Result<Vec
         let rows = ext::of_inviter(c, &me)?;
         let shares: Vec<Share> = sh::shares_of_owner(c, &me, None)?.into_iter().filter(|s| ext::is_external_hash(&s.recipient_hash)).collect();
         let mut tags = HashMap::new();
+        let mut hidden = HashSet::new();
         for s in &shares {
             tags.insert(s.id.clone(), ext::share_tags(c, &s.id)?);
+            if !ext::fields_shown(c, &s.id)? {
+                hidden.insert(s.id.clone());
+            }
         }
         let log = activity_log(c, &me)?;
-        Ok((rows, shares, tags, log))
+        Ok((rows, shares, (tags, hidden), log))
     })
     .await?;
+    let (tags, hidden) = tags;
     let mut ids: Vec<i64> = shares.iter().map(|s| s.file_id).collect();
     ids.sort_unstable();
     ids.dedup();
@@ -435,6 +442,7 @@ async fn people_of(services: &AppServices, session: &SessionState) -> Result<Vec
                         last_access_at: s.last_access_at,
                         item: items.get(&s.file_id).cloned(),
                         tag_ids: tags.get(&s.id).cloned().unwrap_or_default(),
+                        show_fields: !hidden.contains(&s.id),
                     })
                     .collect(),
                 activity,
@@ -643,13 +651,40 @@ pub async fn put_share_tags(
     Ok(Json(serde_json::json!({ "tag_ids": ids })).into_response())
 }
 
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ShareFieldsBody {
+    pub show: bool,
+}
+
+/// `PUT /api/files/shares/{share}/fields`: whether the share's recipient
+/// sees the document fields of its files (date, correspondent, type, ASN,
+/// custom fields; never notes). On unless turned off.
+pub async fn put_share_fields(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(share): Path<String>,
+    Json(body): Json<ShareFieldsBody>,
+) -> Result<Response, AppError> {
+    if session.is_external() {
+        return Err(status(StatusCode::FORBIDDEN, codes::EXTERNAL_NOT_ALLOWED, "Not available to people outside Rave"));
+    }
+    let me = session.user_hash.clone();
+    let sid = share.clone();
+    let s = server(&services, move |c| Ok(sh::shares_of_owner(c, &me, None)?.into_iter().find(|s| s.id == sid))).await?.ok_or_else(share_not_found)?;
+    let (sid, show) = (s.id.clone(), body.show);
+    server(&services, move |c| ext::set_fields_shown(c, &sid, show)).await?;
+    log_to(&services, vec![session.user_hash.clone()], Some(s.id.clone()), "share_fields", format!("show={show}")).await;
+    Ok(Json(serde_json::json!({ "show": show })).into_response())
+}
+
 // ---------------------------------------------------------------------------
 // The recipient's side of a share: tags, new, seen
 // ---------------------------------------------------------------------------
 
 /// The recipient's share by id with its live root item (as
 /// `files_share::my_share`).
-async fn recipient_share(services: &AppServices, session: &SessionState, id: String) -> Result<(Share, FileRow), AppError> {
+pub(crate) async fn recipient_share(services: &AppServices, session: &SessionState, id: String) -> Result<(Share, FileRow), AppError> {
     if !services.config.files_sharing_on() {
         return Err(share_not_found());
     }
@@ -700,7 +735,7 @@ pub struct MarksResponse {
 }
 
 /// The person outside Rave behind a session, if it is one.
-async fn external_user(services: &AppServices, session: &SessionState) -> Result<Option<ExternalUser>, AppError> {
+pub(crate) async fn external_user(services: &AppServices, session: &SessionState) -> Result<Option<ExternalUser>, AppError> {
     let Some(id) = ext::id_of(&session.user_hash).map(str::to_string) else { return Ok(None) };
     if !session.is_external() {
         return Ok(None);
@@ -973,7 +1008,7 @@ async fn live_inviters(services: &AppServices, id: &str) -> Vec<String> {
 /// The cookies last as long as they may stay signed in
 /// (`FILES_EXTERNAL_MAX_HOURS`); being idle ends the session sooner
 /// (`FILES_EXTERNAL_IDLE_MINUTES`, kept by the server).
-fn signed_in(services: &AppServices, browser: Option<String>, u: &ExternalUser, on_listener: bool, secure: bool, code: StatusCode) -> Response {
+pub(crate) fn signed_in(services: &AppServices, browser: Option<String>, u: &ExternalUser, on_listener: bool, secure: bool, code: StatusCode) -> Response {
     let store = &services.store;
     let browser_id = browser.unwrap_or_else(|| store.create_browser());
     let (token, account_id) = store.add_external_account(&browser_id, u.email.clone(), u.user_hash(), on_listener);
@@ -1474,6 +1509,7 @@ pub(crate) fn routes(limits: &crate::routes::RateLimits) -> crate::routes::Route
         .route("/files/external-people/{id}/enable", post(enable))
         .route("/files/external-people/{id}/resend", post(resend))
         .route("/files/shares/{share}/tags", put(put_share_tags))
+        .route("/files/shares/{share}/fields", put(put_share_fields))
         .route("/files/shared-with-me/{share}/marks", get(marks))
         .route("/files/shared-with-me/{share}/new", get(new_files))
         .route("/files/shared-with-me/{share}/seen", post(set_seen))

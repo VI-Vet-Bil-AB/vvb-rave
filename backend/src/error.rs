@@ -189,6 +189,9 @@ pub mod codes {
     pub const EXTERNAL_IS_USER: &str = "FILES_EXTERNAL_IS_USER";
     /// Not an email address, or no name.
     pub const EXTERNAL_BAD_INPUT: &str = "FILES_EXTERNAL_BAD_INPUT";
+    /// A zip of a share's files would hold too many files or bytes
+    /// (`routes::files_guest`).
+    pub const FILES_ZIP_TOO_LARGE: &str = "FILES_ZIP_TOO_LARGE";
     /// The inviter has invited as many people as one may.
     pub const EXTERNAL_LIMIT: &str = "FILES_EXTERNAL_LIMIT";
     /// No such person among the user's (or, for administrators, any).

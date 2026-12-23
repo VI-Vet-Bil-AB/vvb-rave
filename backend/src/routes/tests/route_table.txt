@@ -282,6 +282,9 @@ POST /api/export/mbox | restore_sessions csrf auth | rate - | demo refused
 GET /api/export/mbox/{token} | restore_sessions csrf auth | rate - | demo refused
 GET /api/external/me | restore_sessions csrf auth | rate - | demo read
 POST /api/external/password | restore_sessions csrf auth | rate 4 | demo refused
+GET /api/external/sessions | restore_sessions csrf auth | rate - | demo read
+POST /api/external/sessions/sign-out-others | restore_sessions csrf auth | rate - | demo refused
+DELETE /api/external/sessions/{id} | restore_sessions csrf auth | rate - | demo refused
 GET /api/fetch-accounts | restore_sessions csrf auth | rate - | demo read
 POST /api/fetch-accounts | restore_sessions csrf auth | rate - | demo refused
 GET /api/fetch-accounts/autoconfig | restore_sessions csrf auth | rate - | demo refused
@@ -350,12 +353,22 @@ PUT /api/files/settings | restore_sessions csrf auth files | rate - | demo refus
 GET /api/files/shared-with-me | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share} | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/content | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/details | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/filters | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/items | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/marks | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/new | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/preview.jpg | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/preview.pdf | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/search | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/shared-with-me/{share}/seen | restore_sessions csrf auth files | rate - | demo refused
 DELETE /api/files/shared-with-me/{share}/tags/{tag} | restore_sessions csrf auth files | rate - | demo refused
 PUT /api/files/shared-with-me/{share}/tags/{tag} | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/shared-with-me/{share}/thumb | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/video.mp4 | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/zip | restore_sessions csrf auth files | rate - | demo read
 DELETE /api/files/shares/{share} | restore_sessions csrf auth files | rate - | demo refused
+PUT /api/files/shares/{share}/fields | restore_sessions csrf auth files | rate - | demo refused
 PUT /api/files/shares/{share}/tags | restore_sessions csrf auth files | rate - | demo refused
 GET /api/files/sharing | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/sources/chat-files | restore_sessions csrf auth files | rate - | demo read

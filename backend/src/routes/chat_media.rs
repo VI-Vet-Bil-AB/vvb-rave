@@ -381,7 +381,7 @@ pub async fn preview_pdf(
         return Err(preview_status(StatusCode::UNSUPPORTED_MEDIA_TYPE, "PREVIEW_UNSUPPORTED_TYPE", "Not an office document"));
     }
     let stem = Some(pdf_stem(&file.name)).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "file".to_string());
-    converted_pdf(&session, &services.db_pool_manager, &converter, ext, &file.data, &stem).await
+    converted_pdf(&session.user_hash, &services.db_pool_manager, &converter, ext, &file.data, &stem).await
 }
 
 /// The largest HTML file shown as an email (#191); a larger one is only

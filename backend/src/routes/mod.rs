@@ -65,6 +65,7 @@ pub mod files_searchable;
 pub mod files_share;
 pub mod files_text;
 pub mod files_external;
+pub mod files_guest;
 pub mod external_listener;
 pub mod filter_suggestions;
 pub mod filters;
@@ -236,6 +237,7 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(files_share::routes())
         .merge(files_text::routes())
         .merge(files_external::routes(&limits))
+        .merge(files_guest::routes())
         .merge(sharing::routes())
         .merge(notebook::routes())
         .merge(notebook_capture::routes());

@@ -58,7 +58,7 @@ fn db_err(e: String) -> AppError {
 }
 
 /// The owner's store, when their data is there and where `FILES_DIR` says.
-async fn owner_store(services: &AppServices, owner: &str) -> Option<Store> {
+pub(crate) async fn owner_store(services: &AppServices, owner: &str) -> Option<Store> {
     if services.db_pool_manager.gate().is_deleted(owner) {
         return None;
     }
@@ -375,7 +375,16 @@ pub struct SharedListQuery {
     pub folder: Option<i64>,
     #[serde(default)]
     pub file: Option<i64>,
+    /// `1`: shown in the preview (`routes::files_guest`), not saved: noted
+    /// as a view for a person outside Rave, at most once in
+    /// [`VIEW_LOG_SECS`] per file.
+    #[serde(default)]
+    pub view: Option<u8>,
 }
+
+/// How long a view of a file by a person outside Rave is not noted again
+/// (the preview loads a file again as they step back and forth).
+pub(crate) const VIEW_LOG_SECS: i64 = 600;
 
 #[derive(Debug, Serialize)]
 pub struct SharedFolderResponse {
@@ -461,12 +470,17 @@ pub async fn shared_content(
     // took which file when); a ranged request that goes on from the middle
     // is the same download.
     let first = !continues_download(headers.get(header::RANGE));
+    let viewed = q.view == Some(1);
     let download = (session.is_external() && first && res.status().is_success())
         .then(|| (share.owner_hash.clone(), format!("{} file={} \"{}\"", session.email, f.id, f.name.replace('"', "'"))));
     let _ = server(&services, move |c| {
         sh::touch_share(c, &sid, now())?;
         if let Some((owner, detail)) = download {
-            sh::log(c, &owner, None, Some(&sid), "external_download", Some(&detail), now());
+            if !viewed {
+                sh::log(c, &owner, None, Some(&sid), "external_download", Some(&detail), now());
+            } else if !sh::logged_since(c, &owner, &sid, "external_preview", &detail, now() - VIEW_LOG_SECS)? {
+                sh::log(c, &owner, None, Some(&sid), "external_preview", Some(&detail), now());
+            }
         }
         Ok(())
     })

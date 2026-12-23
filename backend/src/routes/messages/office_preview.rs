@@ -57,7 +57,7 @@ pub async fn preview_pdf(
     }
 
     let stem = attachment.filename.as_deref().map(pdf_stem).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| format!("attachment_{index}"));
-    converted_pdf(&session, &db_pool_manager, &converter, ext, &attachment.data, &stem).await
+    converted_pdf(&session.user_hash, &db_pool_manager, &converter, ext, &attachment.data, &stem).await
 }
 
 /// The file name's stem, safe in a `Content-Disposition` header.
@@ -75,7 +75,7 @@ pub(crate) fn pdf_stem(filename: &str) -> String {
 /// pdf.js, or the error the client shows its download fallback for. Shared
 /// by mail attachments and Files (`/api/files/{id}/preview.pdf`).
 pub(crate) async fn converted_pdf(
-    session: &SessionState,
+    user_hash: &str,
     db_pool_manager: &crate::db::pool::DbPoolManager,
     converter: &OfficePreview,
     ext: &'static str,
@@ -83,9 +83,9 @@ pub(crate) async fn converted_pdf(
     stem: &str,
 ) -> Result<Response, AppError> {
     let gate = db_pool_manager.gate().clone();
-    let user_hash = session.user_hash.clone();
+    let owner = user_hash.to_string();
     let converted = converter
-        .pdf(&session.user_hash, ext, data, || crate::db::pool::valid_user_hash(&user_hash) && !gate.is_deleted(&user_hash))
+        .pdf(user_hash, ext, data, || crate::db::pool::valid_user_hash(&owner) && !gate.is_deleted(&owner))
         .await;
     let pdf = match converted {
         Ok(pdf) => pdf,

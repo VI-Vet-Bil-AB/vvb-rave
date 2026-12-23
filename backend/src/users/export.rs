@@ -507,7 +507,7 @@ pub fn write_archive<W: Write>(plan: &ExportPlan, out: W) -> io::Result<(Manifes
 
 /// Hands what is written to the response in chunks; the bounded channel
 /// makes the writer wait for a slow download instead of buffering it.
-struct ChannelWriter {
+pub(crate) struct ChannelWriter {
     tx: tokio::sync::mpsc::Sender<io::Result<Bytes>>,
     buf: Vec<u8>,
 }
@@ -540,15 +540,29 @@ impl Write for ChannelWriter {
 
 /// The archive as a response body, made while it is sent.
 pub fn body(plan: ExportPlan) -> Body {
+    streamed(move |w| {
+        let (m, mut w) = write_archive(&plan, w)?;
+        w.flush()?;
+        tracing::info!(messages = m.messages, skipped = m.skipped, files = m.rave_data_files, "Export sent");
+        Ok(())
+    })
+}
+
+/// What `make` writes, as a response body sent while it is made (in a
+/// blocking task: the bounded channel makes it wait for a slow download,
+/// and a cancelled download stops it with a broken pipe). An error ends
+/// the body with it. The export, and the zips of a share's recipient
+/// (`routes::files_guest`).
+pub(crate) fn streamed<F>(make: F) -> Body
+where
+    F: FnOnce(ChannelWriter) -> io::Result<()> + Send + 'static,
+{
     let (tx, rx) = tokio::sync::mpsc::channel::<io::Result<Bytes>>(4);
     tokio::task::spawn_blocking(move || {
         let writer = ChannelWriter { tx: tx.clone(), buf: Vec::with_capacity(CHUNK) };
-        match write_archive(&plan, writer).and_then(|(m, mut w)| w.flush().map(|_| m)) {
-            Ok(m) => tracing::info!(messages = m.messages, skipped = m.skipped, files = m.rave_data_files, "Export sent"),
-            Err(e) => {
-                tracing::warn!(error = %e, "Export stopped");
-                let _ = tx.blocking_send(Err(e));
-            }
+        if let Err(e) = make(writer) {
+            tracing::warn!(error = %e, "A streamed download stopped");
+            let _ = tx.blocking_send(Err(e));
         }
     });
     Body::from_stream(futures::stream::unfold(rx, |mut rx| async move { rx.recv().await.map(|item| (item, rx)) }))

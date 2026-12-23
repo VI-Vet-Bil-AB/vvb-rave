@@ -248,8 +248,31 @@ pub async fn file(
         return Err(not_a_video());
     }
     let store = crate::files::ops::store_for(&services, &session).await?;
+    file_of(&services.config, &session.user_hash, &store, &f, &v, &headers).await
+}
+
+/// Version `v` of the video `f` in `store`, converted for `user` (the
+/// files' owner): the owner's own, and a share's recipient's
+/// (`routes::files_guest`).
+pub(crate) async fn file_of(
+    config: &AppConfig,
+    user: &str,
+    store: &crate::files::store::Store,
+    f: &crate::files::db::FileRow,
+    v: &crate::files::db::VersionRow,
+    headers: &HeaderMap,
+) -> Result<Response, AppError> {
+    if !video_transcode::available() {
+        return Err(unavailable());
+    }
+    if f.is_folder() {
+        return Err(AppError::NotFound("Not a file".into()));
+    }
+    if !crate::ocr::video::is_video(&f.mime, Some(&f.name)) {
+        return Err(not_a_video());
+    }
     // A blob's name is the SHA-256 of its content: the cache key.
-    respond(&services.config, &session.user_hash, &v.sha256, Input::File(store.blob_path(&v.sha256)), &f.name, &headers, None).await
+    respond(config, user, &v.sha256, Input::File(store.blob_path(&v.sha256)), &f.name, headers, None).await
 }
 
 /// `GET /api/chat/rooms/{id}/media/{event_id}/video.mp4`: a video message's

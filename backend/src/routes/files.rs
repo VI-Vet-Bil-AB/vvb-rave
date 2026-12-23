@@ -679,8 +679,6 @@ pub async fn preview_pdf(
     Path(id): Path<String>,
     Query(q): Query<FileContentQuery>,
 ) -> Result<Response, AppError> {
-    use super::messages::office_preview::{busy, converted_pdf, pdf_stem, status as preview_status};
-    use crate::office_preview::{looks_like, office_extension};
     let Some(converter) = services.office_preview.clone() else {
         return Err(AppError::NotFound("Office previews are not enabled on this server".into()));
     };
@@ -691,6 +689,24 @@ pub async fn preview_pdf(
         Ok((f.clone(), fdb::version(c, id, vid)?))
     })
     .await?;
+    let store = store_for(&services, &session).await?;
+    preview_pdf_of(&services, &converter, &session.user_hash, &store, &f, &v).await
+}
+
+/// The office preview (PDF) of version `v` of `f` in `store`, converted (and
+/// cached) for `user` (the files' owner): the owner's own preview, and that
+/// of a share's recipient (`routes::files_guest`).
+pub(crate) async fn preview_pdf_of(
+    services: &AppServices,
+    converter: &crate::office_preview::OfficePreview,
+    user: &str,
+    store: &Store,
+    f: &FileRow,
+    v: &VersionRow,
+) -> Result<Response, AppError> {
+    use super::messages::office_preview::{busy, converted_pdf, pdf_stem, status as preview_status};
+    use crate::office_preview::{looks_like, office_extension};
+    let id = f.id;
     let Some(ext) = office_extension(&f.mime, Some(&f.name)).filter(|e| converter.handles(e)) else {
         return Err(preview_status(StatusCode::UNSUPPORTED_MEDIA_TYPE, "PREVIEW_UNSUPPORTED_TYPE", "Not an office document"));
     };
@@ -700,10 +716,9 @@ pub async fn preview_pdf(
     if v.size as u64 > converter.max_bytes {
         return Err(preview_status(StatusCode::PAYLOAD_TOO_LARGE, "PREVIEW_TOO_LARGE", "The file is too large to preview"));
     }
-    let Some(_slot) = converter.begin(&session.user_hash) else {
+    let Some(_slot) = converter.begin(user) else {
         return Ok(busy(StatusCode::TOO_MANY_REQUESTS, "Other previews are still being converted", "5"));
     };
-    let store = store_for(&services, &session).await?;
     let data = tokio::fs::read(store.blob_path(&v.sha256)).await.map_err(|e| {
         tracing::error!(file = id, error = %e, "Files: a version's blob could not be read");
         AppError::InternalError("The file's content is missing".into())
@@ -713,7 +728,7 @@ pub async fn preview_pdf(
         return Err(preview_status(StatusCode::UNSUPPORTED_MEDIA_TYPE, "PREVIEW_UNSUPPORTED_TYPE", "Not an office document"));
     }
     let stem = Some(pdf_stem(&f.name)).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| format!("file_{id}"));
-    converted_pdf(&session, &services.db_pool_manager, &converter, ext, &data, &stem).await
+    converted_pdf(user, &services.db_pool_manager, converter, ext, &data, &stem).await
 }
 
 /// `GET /api/files/{id}/preview.jpg[?version=]`: a HEIC/HEIF picture as
@@ -727,8 +742,6 @@ pub async fn preview_jpg(
     Query(q): Query<FileContentQuery>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    use super::messages::heic_preview::heic_jpeg;
-    use super::messages::office_preview::pdf_stem;
     let id = parse_id(&id)?;
     let (f, v) = run(&services, &session, move |c| {
         let f = fdb::get(c, id)?;
@@ -739,6 +752,17 @@ pub async fn preview_jpg(
     if f.is_folder() {
         return Err(AppError::NotFound("Not a file".into()));
     }
+    let store = store_for(&services, &session).await?;
+    preview_jpg_of(&session.user_hash, &store, &f, &v, &headers).await
+}
+
+/// The JPEG preview of a HEIC, PSD or JPEG 2000 picture (version `v` of
+/// `f` in `store`) for `user` (the files' owner): the owner's own preview,
+/// and that of a share's recipient (`routes::files_guest`).
+pub(crate) async fn preview_jpg_of(user: &str, store: &Store, f: &FileRow, v: &VersionRow, headers: &HeaderMap) -> Result<Response, AppError> {
+    use super::messages::heic_preview::heic_jpeg;
+    use super::messages::office_preview::pdf_stem;
+    let id = f.id;
     let etag = format!("p-{}", v.sha256);
     if let Some(inm) = headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok())
         && etag_listed(inm, &etag, true)
@@ -752,7 +776,6 @@ pub async fn preview_jpg(
         return Ok(res);
     }
     let too_large = || super::messages::office_preview::status(StatusCode::PAYLOAD_TOO_LARGE, "PREVIEW_TOO_LARGE", "The picture is too large to preview");
-    let store = store_for(&services, &session).await?;
     let blob = store.blob_path(&v.sha256);
     let missing = |e: std::io::Error| {
         tracing::error!(file = id, error = %e, "Files: a version's blob could not be read");
@@ -774,7 +797,7 @@ pub async fn preview_jpg(
         tokio::fs::read(&blob).await.map_err(missing)?
     };
     let stem = Some(pdf_stem(&f.name)).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| format!("file_{id}"));
-    heic_jpeg(&session.user_hash, &data, &stem, quoted(&etag)).await
+    heic_jpeg(user, &data, &stem, quoted(&etag)).await
 }
 
 #[derive(Debug, Deserialize, Default)]
@@ -807,7 +830,6 @@ pub async fn thumb(
     Query(q): Query<FileThumbQuery>,
     headers: HeaderMap,
 ) -> Result<Response, AppError> {
-    use crate::files::thumbs;
     let id = parse_id(&id)?;
     let version = q.version;
     let (f, v) = run(&services, &session, move |c| {
@@ -818,13 +840,24 @@ pub async fn thumb(
         Ok((f, v))
     })
     .await?;
+    let lasting = q.version.is_none() && q.v.as_deref() == Some(f.etag.as_str());
+    let store = store_for(&services, &session).await?;
+    thumb_of(&services, &session.user_hash, &store, &f, &v, lasting, &headers).await
+}
+
+/// The thumbnail of version `v` of `f` in `store`, made (and kept) for
+/// `user` (the files' owner); `lasting`: the answer may be cached for good
+/// (the address names the current version). The owner's own thumbnails,
+/// and those of a share's recipient (`routes::files_guest`).
+pub(crate) async fn thumb_of(services: &AppServices, user: &str, store: &Store, f: &FileRow, v: &VersionRow, lasting: bool, headers: &HeaderMap) -> Result<Response, AppError> {
+    use crate::files::thumbs;
+    let id = f.id;
     let no_thumb = || status(StatusCode::UNSUPPORTED_MEDIA_TYPE, codes::NO_THUMBNAIL, "This file has no thumbnail");
     let office = services.office_preview.clone();
     if f.is_folder() || !thumbs::may_have(kinds::kind_of(&f.name, &f.mime), &f.mime, &f.name, office.as_deref()) {
         return Err(no_thumb());
     }
     let etag = format!("t-{}", v.sha256);
-    let lasting = q.version.is_none() && q.v.as_deref() == Some(f.etag.as_str());
     let cache = HeaderValue::from_static(if lasting { "private, max-age=31536000, immutable" } else { "private, no-cache" });
     if let Some(inm) = headers.get(header::IF_NONE_MATCH).and_then(|v| v.to_str().ok())
         && etag_listed(inm, &etag, true)
@@ -837,11 +870,10 @@ pub async fn thumb(
         h.insert(header::CACHE_CONTROL, cache);
         return Ok(res);
     }
-    let store = store_for(&services, &session).await?;
     let gate = services.db_pool_manager.gate().clone();
-    let user_hash = session.user_hash.clone();
+    let user_hash = user.to_string();
     let may_cache = move || crate::db::pool::valid_user_hash(&user_hash) && !gate.is_deleted(&user_hash);
-    let maker = thumbs::Maker { user: &session.user_hash, office: office.as_deref(), may_cache: &may_cache };
+    let maker = thumbs::Maker { user, office: office.as_deref(), may_cache: &may_cache };
     let made = match thumbs::thumbnail(&maker, thumbs::Source::File(&store.blob_path(&v.sha256)), &f.mime, &f.name, &store.thumb_path(&v.sha256)).await {
         Ok(made) => made,
         Err(e) if thumbs::is_busy(&e) => return Ok(thumb_busy()),
