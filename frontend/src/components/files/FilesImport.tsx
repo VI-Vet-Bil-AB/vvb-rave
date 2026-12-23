@@ -189,9 +189,12 @@ function JobError({ job }: { job: FilesImportView }) {
     case "FILES_IMPORT_NOT_PAPERLESS":
       text = t("paperless.errNotPaperless");
       break;
-    case "FILES_IMPORT_UNREACHABLE":
-      text = t("paperless.errUnreachable", { reason: job.error ?? "" });
+    case "FILES_IMPORT_UNREACHABLE": {
+      // The server says "… could not be reached (why)": only the why goes in the sentence.
+      const why = /\(([^()]*)\)\s*$/.exec(job.error ?? "")?.[1] ?? job.error ?? "";
+      text = why === "redirect" ? t("paperless.errRedirect") : t("paperless.errUnreachable", { reason: why });
       break;
+    }
     default:
       text = t("errOther", { reason: job.error ?? "" });
   }

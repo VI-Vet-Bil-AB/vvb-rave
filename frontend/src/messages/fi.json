@@ -7580,8 +7580,14 @@
           "unsupportedFilter": "suodatin, jota Tiedostojen haku ei pysty ilmaisemaan",
           "exists": "samanniminen sääntö on jo olemassa",
           "invalid": "ei voitu luoda",
-          "caseInsensitiveHere": "täällä kirjainkoosta riippumatta"
-        }
+          "caseInsensitiveHere": "täällä kirjainkoosta riippumatta",
+          "deleted": "aiemman tuonnin luoma ja sittemmin täällä poistettu"
+        },
+        "errTooMany": "Liian monta tuontia aloitettu lyhyessä ajassa. Odota muutama minuutti ja yritä uudelleen.",
+        "errRedirect": "Palvelin vastasi uudelleenohjauksella: anna osoite, jossa Paperless-ngx toimii (ehkä https).",
+        "lastFolder": "aiemman tuonnin kansio, {name}",
+        "nestedTags": "Tunnisteet, joiden nimessä on ”/”, ovat täällä sisäkkäisiä (A/B on A:n alla)",
+        "matchedExisting": "{count, plural, one {# asiakirja oli jo tiedostona täällä: siltä puuttuneet tiedot täydennettiin Paperless-ngx:stä} other {# asiakirjaa oli jo tiedostoina täällä: niiltä puuttuneet tiedot täydennettiin Paperless-ngx:stä}}"
       }
     },
     "saveEditedImageHint": "Muokattu kuva tallennetaan uutena tiedostona, jossa on linkki sen viestiin.",

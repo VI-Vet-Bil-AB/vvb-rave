@@ -6,7 +6,8 @@
 export type PaperlessLeftOut = { name: string, 
 /**
  * documentlink | unsupported_type | kind_conflict | no_options | fuzzy | auto |
- * too_many_words | regex_unsupported | limit | unsupported_filter | exists | invalid
+ * too_many_words | regex_unsupported | limit | unsupported_filter | exists | invalid |
+ * deleted (made by an earlier run, deleted here since)
  */
 reason: string, 
 /**

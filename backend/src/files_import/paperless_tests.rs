@@ -319,6 +319,7 @@ impl Fx {
             root_id: root,
             root_name: TOP.to_string(),
             dry_run: dry,
+            keep_root: root.is_none(),
         };
         self.q(move |c| db::start_paperless(c, &start, now())).await.unwrap().id
     }
@@ -561,6 +562,113 @@ async fn running_again_brings_only_new_documents() {
 }
 
 #[tokio::test]
+async fn running_again_goes_into_the_earlier_folder_unless_another_is_asked_for() {
+    let fx = fixture(paperless()).await;
+    let target = fx.q(|c| fdb::create_folder(c, None, "Archive", now()).map(|f| f.id).map_err(|e| format!("{e:?}"))).await;
+    let id = fx.start_with(pp::PaperlessOptions::default(), false, Some(target), TOKEN).await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let again = |keep_root: bool, name: &str| {
+        let pl = pa::global().unwrap();
+        let base = pl.check_url(&fx.url).unwrap();
+        let source = pa::source_of(&base);
+        db::PaperlessStart {
+            token_enc: pl.seal(USER, &source, TOKEN),
+            source,
+            url: base.as_str().trim_end_matches('/').to_string(),
+            options: "{}".into(),
+            root_id: None,
+            root_name: name.to_string(),
+            dry_run: false,
+            keep_root,
+        }
+    };
+    // No folder chosen: the one of the first run, not a new dated one.
+    let s = again(true, "Paperless-ngx (imported 2027-01-05)");
+    fx.q(move |c| db::start_paperless(c, &s, now())).await.unwrap();
+    let j = fx.job(id).await;
+    assert_eq!((j.root_id, j.root_name.as_deref()), (Some(target), Some(TOP)));
+    {
+        let mut m = fx.mock.lock().unwrap();
+        let mut d = m.docs[&3].clone();
+        d.meta["id"] = json!(4);
+        d.meta["title"] = json!("Later letter");
+        d.original = b"a later letter".to_vec();
+        m.docs.insert(4, d);
+    }
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    assert!(fx.tree().await.contains_key("Archive/Later letter.txt"));
+    // A new folder asked for.
+    let s = again(false, "Paperless-ngx (imported 2027-01-05)");
+    fx.q(move |c| db::start_paperless(c, &s, now())).await.unwrap();
+    let j = fx.job(id).await;
+    assert_eq!((j.root_id, j.root_name.as_deref()), (None, Some("Paperless-ngx (imported 2027-01-05)")));
+}
+
+#[tokio::test]
+async fn rules_and_views_deleted_after_an_import_are_not_made_again() {
+    let fx = fixture(paperless()).await;
+    let id = fx.start().await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    // The user deletes a rule and the saved view the import made.
+    fx.q(|c| {
+        let bills = rules_of(c)?.into_iter().find(|r| r.name == "Paperless tag: Bills").unwrap();
+        crate::files::docs::rules::delete(c, bills.id).map_err(|e| format!("{e:?}"))?;
+        c.execute("DELETE FROM saved_searches WHERE kind = 'files'", []).map_err(|e| e.to_string())
+    })
+    .await;
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let names: Vec<String> = fx.q(rules_of).await.into_iter().map(|r| r.name).collect();
+    assert!(!names.contains(&"Paperless tag: Bills".to_string()), "{names:?}");
+    assert_eq!(names.len(), 2);
+    let views: i64 = fx.q(|c| c.query_row("SELECT COUNT(*) FROM saved_searches WHERE kind = 'files'", [], |r| r.get(0)).map_err(|e| e.to_string())).await;
+    assert_eq!(views, 0);
+    let r = fx.view(id).await.report.unwrap();
+    assert!(r.rules.iter().any(|x| x.name == "Paperless tag: Bills" && x.reason.as_deref() == Some("deleted")));
+    assert!(r.saved_views.iter().any(|x| x.name == "Power bills" && x.reason.as_deref() == Some("deleted")));
+    // A dry run says so too.
+    let dry = fx.start_with(pp::PaperlessOptions::default(), true, None, TOKEN).await;
+    assert_eq!(fx.run(dry).await, Outcome::Done);
+    let r = fx.view(dry).await.report.unwrap();
+    assert!(r.rules.iter().any(|x| x.name == "Paperless tag: Bills" && x.reason.as_deref() == Some("deleted")));
+    // The choices still read as they were.
+    assert_eq!(fx.view(id).await.options, Some(pp::PaperlessOptions::default()));
+}
+
+#[tokio::test]
+async fn a_document_already_here_fills_in_what_the_file_lacks() {
+    let fx = fixture(paperless()).await;
+    // The receipt's original is a file here already, with a correspondent of its own and a note.
+    let existing = fx
+        .q(|c| {
+            let sha = crate::files::filter_save::sha256_hex(b"\xff\xd8\xff jpeg receipt");
+            let content = fdb::NewContent { sha256: sha, size: 16, mime: "image/jpeg".into(), created_by: "web".into(), note: None, source: "upload".into() };
+            let (f, _) = fdb::add_file(c, None, "receipt.jpg", &content, fdb::OnExisting::Rename, None, now()).map_err(|e| format!("{e:?}"))?;
+            let mine = ds::find_or_add(c, ds::List::Correspondents, "Corner Cafe", now()).map_err(|e| format!("{e:?}"))?;
+            ds::apply(c, f.id, &ds::DocChange { correspondent_id: Some(Some(mine)), ..Default::default() }, now()).map_err(|e| format!("{e:?}"))?;
+            Ok(f.id)
+        })
+        .await;
+    fx.mock.lock().unwrap().docs.get_mut(&2).unwrap().meta["correspondent"] = json!(5);
+    let id = fx.start().await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let tree = fx.tree().await;
+    assert!(!tree.contains_key(&p("Coffee receipt.pdf")), "not brought again");
+    let d = fx.q(move |c| ds::document(c, existing).map_err(|e| format!("{e:?}"))).await;
+    assert_eq!(d.summary.correspondent.as_deref(), Some("Corner Cafe"), "what was set stays");
+    assert_eq!(d.summary.doc_type.as_deref(), Some("Receipt"), "what was empty is filled in");
+    assert_eq!(d.summary.date.as_deref(), Some("2026-02-01"));
+    let processed: Option<i64> =
+        fx.q(move |c| c.query_row("SELECT processed_at FROM file_documents WHERE file_id = ?1", [existing], |r| r.get(0)).map_err(|e| e.to_string())).await;
+    assert_eq!(processed, None, "whether the rules ran stays as it was");
+    let v = fx.view(id).await;
+    assert_eq!(v.report.unwrap().matched_existing, 1);
+    assert_eq!(v.reasons.get(super::DUPLICATE), Some(&1));
+    let it = fx.q(move |c| db::get_item(c, id, "doc:2")).await.unwrap();
+    assert_eq!(it.local_id, Some(existing));
+}
+
+#[tokio::test]
 async fn stop_and_resume_also_between_the_two_downloads() {
     let fx = fixture(paperless()).await;
     // The archive copy of the first document fails once: the job waits.
@@ -618,6 +726,7 @@ async fn a_dry_run_reports_and_writes_nothing() {
     assert_eq!(r.bytes, bytes);
     assert_eq!(r.notes, 1, "the notes the listing names");
     assert_eq!(r.tags.new, ["Bills", "Home", "Guess"]);
+    assert!(r.nested_tags.is_empty());
     assert_eq!(r.types.new, ["Invoice", "Receipt"]);
     assert_eq!(r.fields.new.len(), 9);
     assert!(r.rules.iter().any(|x| x.name == "Paperless tag: Bills" && !x.created && x.reason.is_none()));
@@ -713,6 +822,44 @@ async fn a_token_that_cannot_be_opened_any_more_is_asked_for_again() {
 }
 
 #[tokio::test]
+async fn a_stopped_imports_token_is_forgotten_after_a_week() {
+    let fx = fixture(paperless()).await;
+    let id = fx.start().await;
+    fx.q(move |c| db::stop(c, id, now())).await;
+    let age = |days: i64| {
+        move |c: &Connection| c.execute("UPDATE files_import_jobs SET updated_at = ?2 WHERE id = ?1", rusqlite::params![id, now() - days * 24 * 3600]).map_err(|e| e.to_string())
+    };
+    fx.q(age(6)).await;
+    let v = fx.q(views).await;
+    assert!(!v[0].needs_token, "six days: kept");
+    fx.q(age(8)).await;
+    let v = fx.q(views).await;
+    assert!(v[0].needs_token, "eight days: forgotten");
+    assert!(fx.job(id).await.token_enc.is_none());
+    // A running import keeps it, however old.
+    let other = fx.start_with(pp::PaperlessOptions::default(), true, None, TOKEN).await;
+    fx.q(move |c| c.execute("UPDATE files_import_jobs SET updated_at = 1 WHERE id = ?1", [other]).map_err(|e| e.to_string())).await;
+    fx.q(views).await;
+    assert!(fx.job(other).await.token_enc.is_some());
+}
+
+#[tokio::test]
+async fn tags_with_a_slash_become_nested_tags_and_the_dry_run_says_so() {
+    let mut m = paperless();
+    m.lists.get_mut("tags").unwrap().push(json!({"id": 4, "name": "Home/Insurance", "color": "#33a02c", "match": "", "matching_algorithm": 0}));
+    m.docs.get_mut(&2).unwrap().meta["tags"] = json!([4]);
+    let fx = fixture(m).await;
+    let dry = fx.start_with(pp::PaperlessOptions::default(), true, None, TOKEN).await;
+    assert_eq!(fx.run(dry).await, Outcome::Done);
+    assert_eq!(fx.view(dry).await.report.unwrap().nested_tags, ["Home/Insurance"]);
+    let id = fx.start().await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    assert_eq!(fx.view(id).await.report.unwrap().nested_tags, ["Home/Insurance"]);
+    let names: Vec<String> = fx.q(crate::db::tags::all_tags).await.into_iter().map(|t| t.name).collect();
+    assert!(names.contains(&"Home/Insurance".to_string()) && names.contains(&"Home".to_string()));
+}
+
+#[tokio::test]
 async fn lists_the_token_may_not_read_are_reported() {
     let mut m = paperless();
     m.forbidden.push("saved_views");
@@ -723,6 +870,38 @@ async fn lists_the_token_may_not_read_are_reported() {
     let v = fx.view(id).await;
     assert_eq!(v.report.unwrap().not_readable, ["custom_fields", "saved_views"]);
     assert_eq!(v.counts.done, 3);
+}
+
+#[tokio::test]
+async fn a_download_that_takes_too_long_in_all_breaks_off() {
+    use futures::StreamExt;
+    // A byte, then a long pause (shorter than the wait for each next bytes).
+    let slow = || async {
+        let s = futures::stream::unfold(0u8, |n| async move {
+            if n > 0 {
+                tokio::time::sleep(Duration::from_secs(20)).await;
+            }
+            Some((Ok::<_, std::io::Error>(axum::body::Bytes::from_static(b"x")), n + 1))
+        });
+        axum::body::Body::from_stream(s)
+    };
+    let app = axum::Router::new().route("/slow", get(slow));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let resp = reqwest::get(format!("http://{addr}/slow")).await.unwrap();
+    let mut body = pa::body_stream(resp, Duration::from_millis(400));
+    assert!(body.next().await.unwrap().is_ok());
+    let started = std::time::Instant::now();
+    let e = body.next().await.unwrap().unwrap_err();
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(e.to_string().contains("too long"), "{e}");
+    assert!(body.next().await.is_none());
+    assert_eq!(pa::DOWNLOAD_TIMEOUT, Duration::from_secs(600));
+    // Every unreachable reason reads alike, the redirect too.
+    assert_eq!(pa::ApiError::Unreachable("redirect".into()).fail().message, "Paperless-ngx could not be reached (redirect)");
 }
 
 #[test]

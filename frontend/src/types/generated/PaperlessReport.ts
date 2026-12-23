@@ -49,4 +49,13 @@ storage_paths: Array<string>,
 /**
  * Lists the token may not read (`tags`, `saved_views`, ...).
  */
-not_readable: Array<string>, };
+not_readable: Array<string>, 
+/**
+ * Tags whose name has a `/`: nested tags here (`A/B` below `A`).
+ */
+nested_tags: Array<string>, 
+/**
+ * Import: documents whose original was a file here already; what that
+ * file had no value for was filled in from Paperless.
+ */
+matched_existing: number, };

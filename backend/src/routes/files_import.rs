@@ -9,7 +9,8 @@
 //! - `POST   /api/files/import/takeout?name=&folder=` a Takeout archive as the raw body
 //!   (at most `FILES_MAX_UPLOAD_MB`), unpacked in the background
 //! - `POST   /api/files/import/paperless`     import (or dry-run, or run again) a Paperless-ngx
-//!   server's documents (`url`, `token`, `folder_id` or `folder`, `archive_current`,
+//!   server's documents (`url`, `token`, `folder_id` or `folder` (run again: the earlier
+//!   folder unless `new_folder`), `archive_current`,
 //!   `per_type`, `dry_run`); the token is checked with the server first
 //! - `POST   /api/files/import/{id}/stop`     stop (what was imported stays)
 //! - `POST   /api/files/import/{id}/resume`   go on where it stood
@@ -245,6 +246,11 @@ pub struct PaperlessImportBody {
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub folder: Option<String>,
+    /// With no `folder_id`: a new folder even when the server was imported
+    /// before (default: the earlier import's folder).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub new_folder: Option<bool>,
     /// The archive copy as the current version (default on).
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(optional))]
@@ -269,6 +275,31 @@ impl std::fmt::Debug for PaperlessImportBody {
 fn paperless_root_name(now: i64) -> String {
     let day = chrono::DateTime::from_timestamp(now, 0).unwrap_or_default().format("%Y-%m-%d");
     format!("Paperless-ngx (imported {day})")
+}
+
+/// Starts of a Paperless import (each sends the token to the address given)
+/// per user, per window: Rave must not be a relay for probing hosts or
+/// guessing tokens.
+const PAPERLESS_WINDOW: std::time::Duration = std::time::Duration::from_secs(600);
+const MAX_PAPERLESS_TRIES: usize = 20;
+
+static PAPERLESS_TRIES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, std::collections::VecDeque<std::time::Instant>>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Counts a start for `user`: refused (429) past [`MAX_PAPERLESS_TRIES`] in [`PAPERLESS_WINDOW`].
+fn paperless_try(user: &str) -> Result<(), AppError> {
+    let now = std::time::Instant::now();
+    let mut tries = PAPERLESS_TRIES.lock().unwrap_or_else(|e| e.into_inner());
+    tries.retain(|_, t| t.back().is_some_and(|last| now.duration_since(*last) < PAPERLESS_WINDOW));
+    let mine = tries.entry(user.to_string()).or_default();
+    while mine.front().is_some_and(|t| now.duration_since(*t) >= PAPERLESS_WINDOW) {
+        mine.pop_front();
+    }
+    if mine.len() >= MAX_PAPERLESS_TRIES {
+        return Err(status(StatusCode::TOO_MANY_REQUESTS, fi::paperless_api::codes::TOO_MANY, "Too many imports started; wait a few minutes"));
+    }
+    mine.push_back(now);
+    Ok(())
 }
 
 /// `POST /api/files/import/paperless`: check the address and the token
@@ -307,6 +338,7 @@ pub async fn start_paperless(Extension(session): Extension<SessionState>, servic
         }
     };
     let base = pl.check_url(&body.url).map_err(refused)?;
+    paperless_try(&session.user_hash)?;
     let (conn, _) = tokio::time::timeout(pa::CHECK_TIMEOUT, pl.connect(base, &token))
         .await
         .map_err(|_| refused(ApiError::Unreachable("timeout".into())))?
@@ -330,6 +362,8 @@ pub async fn start_paperless(Extension(session): Extension<SessionState>, servic
         root_id: root.0,
         root_name: root.1,
         dry_run: body.dry_run.unwrap_or(false),
+        // Run again: into the earlier runs' folder unless another is chosen.
+        keep_root: body.folder_id.is_none() && !body.new_folder.unwrap_or(false),
     };
     ensure_import_dir(&services, &session).await;
     let job = db(&services, &session, move |c| idb::start_paperless(c, &start, now)).await?.ok_or_else(busy)?;
@@ -352,7 +386,13 @@ pub async fn stop(Extension(session): Extension<SessionState>, services: AppServ
 
 pub async fn resume(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<String>) -> Result<Response, AppError> {
     let id = parse_id(&id)?;
-    let job = db(&services, &session, move |c| idb::job(c, id)).await?.ok_or_else(not_found)?;
+    let now = fi::now();
+    let job = db(&services, &session, move |c| {
+        idb::expire_tokens(c, now)?;
+        idb::job(c, id)
+    })
+    .await?
+    .ok_or_else(not_found)?;
     if job.state == idb::state::DONE {
         // A Drive is run again with POST /drive; a Takeout archive is gone once done.
         return Err(status(StatusCode::CONFLICT, codes::FAILED, "This import is done"));
@@ -361,7 +401,6 @@ pub async fn resume(Extension(session): Extension<SessionState>, services: AppSe
         // Start it again (POST /paperless) with the token: it goes on where it stood.
         return Err(status(StatusCode::CONFLICT, fi::paperless_api::codes::TOKEN_NEEDED, "Give the API token again to go on"));
     }
-    let now = fi::now();
     if !db(&services, &session, move |c| idb::resume(c, id, now)).await? {
         return Err(busy());
     }

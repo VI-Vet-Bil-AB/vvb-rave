@@ -225,6 +225,9 @@ pub struct PaperlessStart {
     pub root_id: Option<i64>,
     pub root_name: String,
     pub dry_run: bool,
+    /// An import run again without a folder chosen: its folder stays the
+    /// one of the earlier runs (`root_id`/`root_name` above are then not used).
+    pub keep_root: bool,
 }
 
 /// The (not dry run) import of a Paperless server, if any.
@@ -249,10 +252,12 @@ pub fn start_paperless(conn: &Connection, p: &PaperlessStart, now: i64) -> Resul
             Some(j) => {
                 c.execute(
                     "UPDATE files_import_jobs SET state = 'running', phase = 'list', page_token = NULL, run = run + 1, source_url = ?2,
-                       token_enc = ?3, options = ?4, root_id = ?5, root_name = ?6, report = NULL, started_at = ?7, finished_at = NULL,
+                       token_enc = ?3, options = ?4, root_id = CASE WHEN ?8 THEN root_id ELSE ?5 END,
+                       root_name = CASE WHEN ?8 AND root_name IS NOT NULL THEN root_name ELSE ?6 END, report = NULL, started_at = ?7, finished_at = NULL,
                        wait_until = NULL, wait_reason = NULL, last_error = NULL, last_error_code = NULL, updated_at = ?7
                      WHERE id = ?1",
-                    params![j.id, p.url, p.token_enc, p.options, p.root_id, p.root_name, now],
+                    // What earlier runs made stays known (`paperless::Made`).
+                    params![j.id, p.url, p.token_enc, super::paperless::with_made(&p.options, &super::paperless::made_of(&j.options)), p.root_id, p.root_name, now, p.keep_root],
                 )
                 .map_err(sql)?;
                 j.id
@@ -272,9 +277,27 @@ pub fn start_paperless(conn: &Connection, p: &PaperlessStart, now: i64) -> Resul
     })
 }
 
+pub fn set_options(conn: &Connection, id: i64, options: &str) -> Result<(), String> {
+    conn.execute("UPDATE files_import_jobs SET options = ?2 WHERE id = ?1", params![id, options]).map_err(sql)?;
+    Ok(())
+}
+
 pub fn set_report(conn: &Connection, id: i64, report: &str) -> Result<(), String> {
     conn.execute("UPDATE files_import_jobs SET report = ?2 WHERE id = ?1", params![id, report]).map_err(sql)?;
     Ok(())
+}
+
+/// How long a stopped or failed import keeps its Paperless token (seconds).
+pub const TOKEN_KEEP_SECS: i64 = 7 * 24 * 3600;
+
+/// Forget the Paperless tokens of imports stopped or failed more than
+/// [`TOKEN_KEEP_SECS`] ago: going on then needs the token again.
+pub fn expire_tokens(conn: &Connection, now: i64) -> Result<usize, String> {
+    conn.execute(
+        "UPDATE files_import_jobs SET token_enc = NULL WHERE token_enc IS NOT NULL AND state IN ('stopped', 'error') AND updated_at < ?1",
+        [now - TOKEN_KEEP_SECS],
+    )
+    .map_err(sql)
 }
 
 /// Forget a job's Paperless token (the server refused it).

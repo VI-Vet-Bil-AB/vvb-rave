@@ -7580,8 +7580,14 @@
           "unsupportedFilter": "un filtro che la ricerca di File non può esprimere",
           "exists": "esiste già una regola con quel nome",
           "invalid": "non è stato possibile crearla",
-          "caseInsensitiveHere": "qui senza distinguere maiuscole e minuscole"
-        }
+          "caseInsensitiveHere": "qui senza distinguere maiuscole e minuscole",
+          "deleted": "creato da un'importazione precedente e poi eliminato qui"
+        },
+        "errTooMany": "Troppe importazioni avviate in poco tempo. Attendi qualche minuto e riprova.",
+        "errRedirect": "Il server ha risposto con un reindirizzamento: indica l'indirizzo a cui è servito Paperless-ngx (forse https).",
+        "lastFolder": "la cartella dell'importazione precedente, {name}",
+        "nestedTags": "Tag con «/» nel nome, annidati qui (A/B sta sotto A)",
+        "matchedExisting": "{count, plural, one {# documento era già un file qui: ciò che gli mancava è stato completato da Paperless-ngx} other {# documenti erano già file qui: ciò che mancava loro è stato completato da Paperless-ngx}}"
       }
     },
     "saveEditedImageHint": "L’immagine modificata viene salvata come nuovo file con un collegamento al suo messaggio.",

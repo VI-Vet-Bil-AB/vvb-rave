@@ -314,8 +314,9 @@ brings the documents of a [Paperless-ngx](https://docs.paperless-ngx.com) server
 of Files, with their document fields, through Paperless' REST API. Give the server's address
 (with or without `/api`) and an API token (in Paperless under *My profile → API auth token*).
 The token is used only by the Rave server, stored encrypted while the import runs or waits to
-be resumed and forgotten when it is done, when Paperless refuses it and when the import is
-removed; it is never shown again or written to a log. Rave only reads from Paperless.
+be resumed and forgotten when it is done, when Paperless refuses it, when the import is
+removed and a week after the import stopped or failed (going on then asks for the token
+again); it is never shown again or written to a log. Rave only reads from Paperless.
 
 - **Dry run** first, if you like: it reads the whole server and says how many documents and
   how much would come (originals and archive copies), how many are already here, which tags,
@@ -326,9 +327,12 @@ removed; it is never shown again or written to a log. Rave only reads from Paper
   the background with progress, Stop and Resume (also after a restart). One import runs at a
   time; a folder under a retention lock or a scan folder is a target like any other, and
   nothing in it is removed or replaced.
-- **Import again** (start it again with the same address) brings only what is new: each
+- **Import again** (start it again with the same address) brings only what is new, into the
+  folder of the earlier import unless you choose another or *Use a new folder*: each
   Paperless document is remembered by its id, and a document whose original is already in My
-  files is skipped as *already in Files*.
+  files is skipped as *already in Files*: what that file has no value for (date,
+  correspondent, type, ASN, a custom field; notes when it has none) is filled in from Paperless
+  and its tags are added, never changing what is set; the summary counts these.
 
 What comes over:
 
@@ -340,11 +344,11 @@ What comes over:
 | Created | The document date (set by hand) |
 | Modified | The file's modification time |
 | Correspondent, document type | Correspondent, document type (made when missing) |
-| Tags | Tags, with their colours (made when missing) |
+| Tags | Tags, with their colours (made when missing); a name with `/` becomes a nested tag (`Home/Insurance` below `Home`), which the dry run lists |
 | ASN | ASN; if another file here has the number, that file keeps it and the import lists the conflict |
 | Custom fields: string, integer, float, monetary, date, boolean, url, select | Text, number, amount with currency (`SEK123.45`), date, yes/no, web address, choice; a text over 2,000 characters becomes a note |
 | Notes | Notes, with their author and time in the text |
-| Matching rules (Any, All, Exact, Regular expression) on tags, correspondents and types | [Document rules](#document-fields), made **turned off**, for you to check and turn on |
+| Matching rules (Any, All, Exact, Regular expression) on tags, correspondents and types | [Document rules](#document-fields), made **turned off**, for you to check and turn on; one you delete is not made again by a later import of the server (saved views alike) |
 | Saved views | Saved views of Files, when Rave's search can say the same (title, content, tags, correspondent, type, ASN, dates) |
 
 Not imported, and listed in the summary: storage paths (all documents go into the target
@@ -358,8 +362,11 @@ them once, when Rave reads text from it (OCR), as any file without text does.
 
 The server must be reachable from the Rave server: public servers over https, servers on your
 network only when the administrator lists them in `FILES_IMPORT_ALLOWED_PRIVATE_HOSTS` (see
-[configuration](configuration.md)). Redirects are not followed. Needs `FILES_ENABLED`; not in
-the demo. Tested with Paperless-ngx 2.x (API version 9 and older).
+[configuration](configuration.md)). Redirects are not followed. A document's download may take at most 10 minutes (and 2 without
+any bytes); one that takes longer is tried again at the next runs. Needs `FILES_ENABLED`; not in
+the demo. Tested against a running Paperless-ngx (the `latest` image of December 2026) and an
+in-process imitation of its REST API (the shapes of API version 9, and the older ones for tag
+colours, select options and notes).
 
 ## Document fields
 

@@ -201,7 +201,47 @@ describe("Files → Import", () => {
     fireEvent.change(within(again).getByLabelText("API token"), { target: { value: "0123456789abcdef" } });
     fireEvent.click(within(again).getByRole("button", { name: "Import" }));
     await waitFor(() => expect(toasts.error).toHaveBeenLastCalledWith(expect.stringMatching(/^This address is not allowed/)));
+    cleanup();
+    stub({ jobs: [], paperlessError: { status: 429, code: "FILES_IMPORT_TOO_MANY", message: "Too many imports started; wait a few minutes" } });
+    renderDialog();
+    const third = await screen.findByTestId("paperless-form");
+    fireEvent.change(within(third).getByLabelText("Server address"), { target: { value: "https://paperless.example.com" } });
+    fireEvent.change(within(third).getByLabelText("API token"), { target: { value: "0123456789abcdef" } });
+    fireEvent.click(within(third).getByRole("button", { name: "Dry run" }));
+    await waitFor(() => expect(toasts.error).toHaveBeenLastCalledWith("Too many imports started in a short time. Wait a few minutes and try again."));
     Object.values(toasts).forEach((f) => f.mockClear());
+  });
+
+  it("says once why a Paperless-ngx server could not be reached", async () => {
+    stub({
+      jobs: [
+        job({ id: 21, kind: "paperless", state: "error", source_url: "https://p.example.com", error_code: "FILES_IMPORT_UNREACHABLE", error: "Paperless-ngx could not be reached (status 502)" }),
+        job({ id: 22, kind: "paperless", state: "error", source_url: "https://q.example.com", error_code: "FILES_IMPORT_UNREACHABLE", error: "Paperless-ngx could not be reached (redirect)" }),
+      ],
+    });
+    renderDialog();
+    const first = await screen.findByTestId("files-import-21");
+    expect(within(first).getByText("Paperless-ngx could not be reached: status 502")).toBeTruthy();
+    expect(within(screen.getByTestId("files-import-22")).getByText(/answered with a redirect/)).toBeTruthy();
+  });
+
+  it("imports a server again into the earlier import's folder, or a new one when asked", async () => {
+    const calls = stub({
+      jobs: [job({ id: 30, kind: "paperless", state: "done", source_url: "https://paperless.example.com", root_id: 77, root_name: "Paperless-ngx (imported 2026-12-01)" })],
+    });
+    renderDialog();
+    const form = await screen.findByTestId("paperless-form");
+    fireEvent.change(within(form).getByLabelText("API token"), { target: { value: "0123456789abcdef" } });
+    expect(within(form).getByTestId("paperless-target").textContent).toBe("the folder of the earlier import, Paperless-ngx (imported 2026-12-01)");
+    fireEvent.click(within(form).getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(calls.some((c) => c.url === "/files/import/paperless")).toBe(true));
+    expect((calls.filter((c) => c.url === "/files/import/paperless").at(-1)?.body as { new_folder?: boolean }).new_folder).toBeUndefined();
+    fireEvent.change(within(form).getByLabelText("API token"), { target: { value: "0123456789abcdef" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Use a new folder" }));
+    expect(within(form).getByTestId("paperless-target").textContent).toMatch(/^a new folder, Paperless-ngx \(imported /);
+    fireEvent.click(within(form).getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(calls.filter((c) => c.url === "/files/import/paperless").length).toBe(2));
+    expect((calls.filter((c) => c.url === "/files/import/paperless").at(-1)?.body as { new_folder?: boolean }).new_folder).toBe(true);
   });
 
   it("shows a dry run's findings and asks for the token again to go on", async () => {
@@ -211,14 +251,14 @@ describe("Files → Import", () => {
       fields_left_out: [{ name: "Related", reason: "documentlink", detail: "" }],
       asn_conflicts: [{ asn: 7, title: "Power bill", other: "binder.pdf" }],
       values_skipped: [], archive_skipped: [],
-      rules: [{ name: "Paperless tag: Bills", created: false, reason: null }, { name: "Paperless tag: Guess", created: false, reason: "auto" }],
+      rules: [{ name: "Paperless tag: Bills", created: false, reason: null }, { name: "Paperless tag: Guess", created: false, reason: "auto" }, { name: "Paperless tag: Old", created: false, reason: "deleted" }],
       saved_views: [{ name: "Power bills", created: false, query: "tag:Bills", reason: null, detail: "" }, { name: "Inbox", created: false, query: null, reason: "unsupported_filter", detail: "rule 7" }],
-      storage_paths: ["By year"], not_readable: [],
+      storage_paths: ["By year"], not_readable: [], nested_tags: ["Home/Insurance"], matched_existing: 0,
     };
     stub({
       jobs: [
         job({ id: 12, kind: "paperless", state: "done", dry_run: true, source_url: "https://paperless.example.com", root_name: null, report }),
-        job({ id: 13, kind: "paperless", state: "stopped", source_url: "https://paperless.example.com", needs_token: true, report: { ...report, documents: 3, listed: 3 } }),
+        job({ id: 13, kind: "paperless", state: "stopped", source_url: "https://paperless.example.com", needs_token: true, report: { ...report, documents: 3, listed: 3, matched_existing: 2 } }),
       ],
     });
     renderDialog();
@@ -228,9 +268,13 @@ describe("Files → Import", () => {
     expect(within(dry).getByText("Related — document links are not supported")).toBeTruthy();
     expect(within(dry).getByText("ASN 7: Power bill (kept by binder.pdf)")).toBeTruthy();
     expect(within(dry).getByText("Paperless tag: Guess — automatic (learned) matching has no counterpart")).toBeTruthy();
+    expect(within(dry).getByText("Paperless tag: Old — made by an earlier import and deleted here since")).toBeTruthy();
     expect(within(dry).getByText("Power bills: tag:Bills")).toBeTruthy();
     expect(within(dry).getByText("By year")).toBeTruthy();
+    expect(within(dry).getByText("Tags with “/” in their name, nested here (A/B is below A)")).toBeTruthy();
+    expect(within(dry).getByText("Home/Insurance")).toBeTruthy();
     const stopped = screen.getByTestId("files-import-13");
+    expect(within(stopped).getByText("2 documents were already files here: what those files lacked was filled in from Paperless-ngx")).toBeTruthy();
     expect(within(stopped).queryByRole("button", { name: "Resume" })).toBeNull();
     expect(within(stopped).getByText("Enter the API token and choose Import to go on where it stopped.")).toBeTruthy();
     expect((screen.getByLabelText("Server address") as HTMLInputElement).value).toBe("https://paperless.example.com");

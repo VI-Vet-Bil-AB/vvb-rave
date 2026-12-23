@@ -49,12 +49,20 @@ function startError(t: PaperlessT, e: unknown): string {
       case "FILES_IMPORT_NOT_PAPERLESS":
         return t("errNotPaperless");
       case "FILES_IMPORT_UNREACHABLE":
-        return t("errUnreachable", { reason: e.detail ?? e.serverMessage ?? "" });
+        return e.detail === "redirect" ? t("errRedirect") : t("errUnreachable", { reason: e.detail ?? e.serverMessage ?? "" });
       case "FILES_IMPORT_UNAVAILABLE":
         return t("notOffered");
+      case "FILES_IMPORT_TOO_MANY":
+        return t("errTooMany");
     }
   }
   return errorMessage(e);
+}
+
+/** Whether two addresses name the same server (as the server compares them, roughly). */
+function sameServer(a: string, b: string | null | undefined): boolean {
+  const norm = (u: string) => u.trim().replace(/\/+$/, "").replace(/\/api$/i, "").replace(/\/+$/, "").toLowerCase();
+  return !!b && norm(a) === norm(b);
 }
 
 /** The form: address, token, folder, choices, Dry run and Import. */
@@ -64,10 +72,14 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
   const [url, setUrl] = useState(last?.source_url ?? "");
   const [token, setToken] = useState("");
   const [folder, setFolder] = useState<number | null>(null);
+  // A new folder asked for, though the server was imported before.
+  const [fresh, setFresh] = useState(false);
   const [picking, setPicking] = useState(false);
   const [archive, setArchive] = useState(last?.options?.archive_current ?? true);
   const [perType, setPerType] = useState(last?.options?.per_type ?? false);
   const ready = url.trim() !== "" && token.trim() !== "";
+  // The server imported before: by default its import's folder again.
+  const again = folder === null && !fresh && !!last?.root_name && sameServer(url, last.source_url);
   const go = (dry: boolean) =>
     start.mutate(
       {
@@ -75,6 +87,7 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
         token: token.trim(),
         folder_id: folder,
         folder: folder === null ? t("folderName", { date: today() }) : undefined,
+        new_folder: folder === null && !again ? true : undefined,
         archive_current: archive,
         per_type: perType,
         dry_run: dry,
@@ -109,14 +122,28 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>{t("target")}</span>
         <span className="font-medium" data-testid="paperless-target">
-          {folder === null ? t("newFolder", { name: t("folderName", { date: today() }) }) : <FolderName id={folder} />}
+          {folder !== null ? (
+            <FolderName id={folder} />
+          ) : again ? (
+            t("lastFolder", { name: last?.root_name ?? "" })
+          ) : (
+            t("newFolder", { name: t("folderName", { date: today() }) })
+          )}
         </span>
         <Button type="button" size="sm" variant="outline" onClick={() => setPicking(true)}>
           <FolderOpen className="size-4" />
           {t("chooseFolder")}
         </Button>
-        {folder !== null && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => setFolder(null)}>
+        {(folder !== null || again) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setFolder(null);
+              setFresh(true);
+            }}
+          >
             {t("useNewFolder")}
           </Button>
         )}
@@ -168,6 +195,7 @@ const LEFT_OUT = [
   "unsupported_filter",
   "exists",
   "invalid",
+  "deleted",
   "case_insensitive_here",
 ] as const;
 type LeftOutCode = (typeof LEFT_OUT)[number];
@@ -219,6 +247,7 @@ export function PaperlessReportView({ job, report }: { job: FilesImportView; rep
           {t("dryDocuments", { count: report.documents, already: report.already_imported, size: fileSize(report.bytes), archive: report.with_archive, notes: report.notes })}
         </p>
       )}
+      {!dry && (report.matched_existing ?? 0) > 0 && <p>{t("matchedExisting", { count: report.matched_existing })}</p>}
       <button type="button" className="inline-flex items-center gap-1 underline underline-offset-2" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         {t("details")}
@@ -242,6 +271,7 @@ export function PaperlessReportView({ job, report }: { job: FilesImportView; rep
           <Names label={t("viewsLeftOut")} items={viewsLeft.map((v) => `${v.name} — ${why(t, v.reason)}${v.detail ? ` (${v.detail})` : ""}`)} />
           <Names label={t("storagePaths")} items={report.storage_paths} />
           <Names label={t("notReadable")} items={report.not_readable} />
+          <Names label={t("nestedTags")} items={report.nested_tags ?? []} />
           {!dry && rulesMade.length > 0 && <p>{t("rulesOff")}</p>}
         </div>
       )}

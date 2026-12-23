@@ -113,7 +113,8 @@ pub struct Named {
 pub struct LeftOut {
     pub name: String,
     /// documentlink | unsupported_type | kind_conflict | no_options | fuzzy | auto |
-    /// too_many_words | regex_unsupported | limit | unsupported_filter | exists | invalid
+    /// too_many_words | regex_unsupported | limit | unsupported_filter | exists | invalid |
+    /// deleted (made by an earlier run, deleted here since)
     pub reason: String,
     /// More about it (Paperless' type, the filter, the value).
     #[serde(default)]
@@ -226,6 +227,14 @@ pub struct PaperlessReport {
     /// Lists the token may not read (`tags`, `saved_views`, ...).
     #[serde(default)]
     pub not_readable: Vec<String>,
+    /// Tags whose name has a `/`: nested tags here (`A/B` below `A`).
+    #[serde(default)]
+    pub nested_tags: Vec<String>,
+    /// Import: documents whose original was a file here already; what that
+    /// file had no value for was filled in from Paperless.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(type = "number"))]
+    pub matched_existing: u64,
 }
 
 fn push_capped<T>(v: &mut Vec<T>, x: T) {
@@ -240,6 +249,32 @@ pub fn parse_report(raw: Option<&str>) -> Option<PaperlessReport> {
 
 pub fn parse_options(raw: &str) -> PaperlessOptions {
     serde_json::from_str(raw).unwrap_or_default()
+}
+
+/// The rules and saved views (lower-case names) an import of a server made
+/// in its runs: one deleted here since is not made again. Kept in the job's
+/// options JSON (`made`), carried over when the import is started again.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Made {
+    #[serde(default)]
+    pub rules: std::collections::BTreeSet<String>,
+    #[serde(default)]
+    pub views: std::collections::BTreeSet<String>,
+}
+
+/// The `made` of a job's options JSON.
+pub fn made_of(options: &str) -> Made {
+    serde_json::from_str::<Value>(options).ok().and_then(|v| serde_json::from_value(v["made"].clone()).ok()).unwrap_or_default()
+}
+
+/// Options JSON `options` with `made` in it.
+pub fn with_made(options: &str, made: &Made) -> String {
+    let mut v: Value = serde_json::from_str(options).unwrap_or_else(|_| serde_json::json!({}));
+    if !v.is_object() {
+        v = serde_json::json!({});
+    }
+    v["made"] = serde_json::to_value(made).unwrap_or_default();
+    v.to_string()
 }
 
 /// Change the job's report in place (in the caller's transaction).
@@ -598,7 +633,10 @@ async fn run_connected(env: &Env, user: &str, job: &db::Job, rs: &mut RunState, 
         dbq(env, user, move |c| {
             crate::db::write_atomic(c, |c| {
                 let mut report = PaperlessReport { documents: total, ..PaperlessReport::default() };
-                setup(c, &l2, &o2, &mut report, false, super::now()).map_err(|e| format!("{e:?}"))?;
+                let raw = db::job(c, id)?.map(|j| j.options).unwrap_or_default();
+                let mut made = made_of(&raw);
+                setup(c, &l2, &o2, &mut made, &mut report, false, super::now()).map_err(|e| format!("{e:?}"))?;
+                db::set_options(c, id, &with_made(&raw, &made))?;
                 db::set_report(c, id, &serde_json::to_string(&report).unwrap_or_default())
             })
         })
@@ -663,11 +701,14 @@ async fn list_documents(env: &Env, user: &str, job: &db::Job, pl: &api::Paperles
 /// The tags, types, correspondents, fields, rules and saved views (made
 /// here unless `dry`), recorded in `report`. Every step is idempotent: a
 /// run again finds what the last one made.
-pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, report: &mut PaperlessReport, dry: bool, now: i64) -> Result<(), DocError> {
+pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, made: &mut Made, report: &mut PaperlessReport, dry: bool, now: i64) -> Result<(), DocError> {
     report.not_readable = lists.not_readable.clone();
     report.storage_paths = lists.storage_paths.iter().take(REPORT_MAX).cloned().collect();
     // Tags.
     report.tags.total = lists.tags.len() as u64;
+    for t in lists.tags.values().filter(|t| t.name.contains('/')) {
+        push_capped(&mut report.nested_tags, t.name.clone());
+    }
     for t in lists.tags.values() {
         if crate::db::tags::tag_named(c, &t.name, None).map_err(DocError::Db)?.is_some() {
             continue;
@@ -769,6 +810,11 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, report:
             push_capped(&mut report.rules, PaperlessRule { name, created: false, reason: Some("exists".into()) });
             continue;
         }
+        // Made by an earlier run and deleted here since: not made again.
+        if made.rules.contains(&name.to_lowercase()) {
+            push_capped(&mut report.rules, PaperlessRule { name, created: false, reason: Some("deleted".into()) });
+            continue;
+        }
         let note = (!m.insensitive).then(|| "case_insensitive_here".to_string());
         let action = match what {
             "tag" => crate::db::tags::tag_named(c, &n.name, None).map_err(DocError::Db)?.map(|t| DocRuleAction { kind: "tag".into(), id: None, tag_id: Some(t.id), value: None }),
@@ -791,7 +837,10 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, report:
         };
         let body = DocRuleBody { name: name.clone(), enabled: false, match_all, stop: false, conditions, actions: vec![action] };
         match rules::create(c, &body, now) {
-            Ok(_) => push_capped(&mut report.rules, PaperlessRule { name, created: true, reason: note }),
+            Ok(_) => {
+                made.rules.insert(name.to_lowercase());
+                push_capped(&mut report.rules, PaperlessRule { name, created: true, reason: note });
+            }
             Err(DocError::Invalid(why)) => {
                 let reason = if why.contains("regular expression") { "regex_unsupported" } else if why.contains("At most") { "limit" } else { "invalid" };
                 push_capped(&mut report.rules, PaperlessRule { name, created: false, reason: Some(reason.into()) });
@@ -807,9 +856,19 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, report:
         }
         match view_query(v, lists) {
             Ok(q) => {
+                let here: bool = c
+                    .query_row("SELECT EXISTS(SELECT 1 FROM saved_searches WHERE kind = 'files' AND query = ?1)", [&q], |r| r.get(0))
+                    .map_err(|e| DocError::Db(e.to_string()))?;
+                if !here && made.views.contains(&name.to_lowercase()) {
+                    push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: Some(q), reason: Some("deleted".into()), detail: String::new() });
+                    continue;
+                }
                 if !dry && let Err(e) = crate::routes::saved_searches::insert(c, &name, &q, "files") {
                     push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: Some(q), reason: Some("limit".into()), detail: e });
                     continue;
+                }
+                if !dry {
+                    made.views.insert(name.to_lowercase());
                 }
                 push_capped(&mut report.saved_views, PaperlessView { name, created: !dry, query: Some(q), reason: None, detail: String::new() });
             }
@@ -829,8 +888,10 @@ async fn dry_run(env: &Env, user: &str, job: &db::Job, src: &Source<'_>, total: 
     // What an import of this server brought already, and the ASNs here that are not its.
     let (mut report, done, asns) = dbq(env, user, move |c| {
         let mut report = PaperlessReport { documents: total, ..PaperlessReport::default() };
-        setup(c, &l2, &o2, &mut report, true, super::now()).map_err(|e| format!("{e:?}"))?;
-        let done: HashSet<String> = match db::paperless_job(c, &source)? {
+        let real = db::paperless_job(c, &source)?;
+        let mut made = real.as_ref().map(|j| made_of(&j.options)).unwrap_or_default();
+        setup(c, &l2, &o2, &mut made, &mut report, true, super::now()).map_err(|e| format!("{e:?}"))?;
+        let done: HashSet<String> = match real {
             Some(j) => {
                 let mut st = c.prepare("SELECT item_id FROM files_import_items WHERE job_id = ?1 AND state = 'done'").map_err(|e| e.to_string())?;
                 st.query_map([j.id], |r| r.get(0)).map_err(|e| e.to_string())?.collect::<rusqlite::Result<_>>().map_err(|e| e.to_string())?
@@ -997,7 +1058,7 @@ struct Applied {
 }
 
 /// Set a document's fields, tags and notes on file `fid` (in the write's transaction).
-fn apply_doc(c: &Connection, fid: i64, doc: &Value, notes: &[Value], lists: &Lists, now: i64) -> Result<Applied, FilesError> {
+fn apply_doc(c: &Connection, fid: i64, doc: &Value, notes: &[Value], lists: &Lists, mark: bool, now: i64) -> Result<Applied, FilesError> {
     let title = text_of(&doc["title"]);
     let mut out = Applied::default();
     let mut skipped_values: Vec<PaperlessSkippedValue> = Vec::new();
@@ -1099,13 +1160,49 @@ fn apply_doc(c: &Connection, fid: i64, doc: &Value, notes: &[Value], lists: &Lis
     // Paperless classified it: with its text, Rave's date reading and rules
     // leave it be; without (nothing read there), they run once when Rave
     // reads text from it (OCR), as for any file processed without text.
-    let has_text = doc["content"].as_str().is_some_and(|t| !t.trim().is_empty());
-    let marked = if has_text { ds::mark_processed(c, fid, now) } else { ds::mark_processed_without_text(c, fid, now) };
-    if let Err(e) = marked {
-        db_err(e)?;
+    if mark {
+        let has_text = doc["content"].as_str().is_some_and(|t| !t.trim().is_empty());
+        let marked = if has_text { ds::mark_processed(c, fid, now) } else { ds::mark_processed_without_text(c, fid, now) };
+        if let Err(e) = marked {
+            db_err(e)?;
+        }
     }
     out.skipped = skipped_values;
     Ok(out)
+}
+
+/// A document's fields on a file that was here already (its content is the
+/// document's original): only what the file has no value for is set (date,
+/// correspondent, type, ASN, each custom field, notes when it has none);
+/// tags are added. Whether Rave's rules ran on it stays as it was.
+fn fill_doc(c: &Connection, fid: i64, doc: &Value, notes: &[Value], lists: &Lists, now: i64) -> Result<Applied, FilesError> {
+    let have = match ds::document(c, fid) {
+        Ok(d) => d,
+        Err(DocError::Db(e)) => return Err(FilesError::Db(e)),
+        Err(_) => return Ok(Applied::default()),
+    };
+    let mut doc = doc.clone();
+    let s = &have.summary;
+    if s.date.is_some() {
+        doc["created"] = Value::Null;
+    }
+    if s.correspondent.is_some() {
+        doc["correspondent"] = Value::Null;
+    }
+    if s.doc_type.is_some() {
+        doc["document_type"] = Value::Null;
+    }
+    if s.asn.is_some() {
+        doc["archive_serial_number"] = Value::Null;
+    }
+    let set: HashSet<String> = have.fields.iter().filter(|f| !f.value.trim().is_empty()).map(|f| f.name.to_lowercase()).collect();
+    if let Some(cfs) = doc["custom_fields"].as_array().cloned() {
+        let keep: Vec<Value> =
+            cfs.into_iter().filter(|cf| id_of(&cf["field"]).and_then(|i| lists.fields.get(&i)).is_none_or(|f| !set.contains(&f.name.to_lowercase()))).collect();
+        doc["custom_fields"] = Value::Array(keep);
+    }
+    let notes: &[Value] = if have.notes.is_empty() { notes } else { &[] };
+    apply_doc(c, fid, &doc, notes, lists, false, now)
 }
 
 fn note_applied(c: &Connection, job: i64, a: Applied) -> Result<(), FilesError> {
@@ -1212,10 +1309,15 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
         let (lists, root, quota, iid) = (ctx.lists.clone(), ctx.root, sink.quota, it.item_id.clone());
         let doc2 = doc.clone();
         let written = sink
-            .write(api::body_stream(resp), mime, format!("paperless:{doc_id}"), move |c, content| {
+            .write(api::body_stream(resp, api::DOWNLOAD_TIMEOUT), mime, format!("paperless:{doc_id}"), move |c, content| {
                 let now = super::now();
-                if live_with_any_version(c, &content.sha256)?.is_some() {
-                    db::settle(c, job, &iid, &skipped(super::DUPLICATE), now).map_err(FilesError::Db)?;
+                if let Some(existing) = live_with_any_version(c, &content.sha256)? {
+                    // Already here: what it lacks of the document's fields is filled in.
+                    let applied = fill_doc(c, existing, &doc2, &notes, &lists, now)?;
+                    note_applied(c, job, applied)?;
+                    update_report(c, job, |r| r.matched_existing += 1).map_err(FilesError::Db)?;
+                    let s = Settle { local_id: Some(existing), ..skipped(super::DUPLICATE) };
+                    db::settle(c, job, &iid, &s, now).map_err(FilesError::Db)?;
                     return Ok(None);
                 }
                 let parent = match &type_name {
@@ -1223,7 +1325,7 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
                     None => root,
                 };
                 let (f, _) = fdb::add_file(c, Some(parent), &name, content, OnExisting::Rename, quota, now)?;
-                let applied = apply_doc(c, f.id, &doc2, &notes, &lists, now)?;
+                let applied = apply_doc(c, f.id, &doc2, &notes, &lists, true, now)?;
                 note_applied(c, job, applied)?;
                 super::keep_modified(c, f.id, modified_at)?;
                 let v = f.current_version_id;
@@ -1280,7 +1382,7 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
     let (quota, iid) = (sink.quota, it.item_id.clone());
     let name_now = dbq(env, user, move |c| fdb::get(c, fid).map(|f| f.name).map_err(|e| format!("{e:?}"))).await?;
     let written = sink
-        .write(api::body_stream(resp), "application/pdf".into(), String::new(), move |c, content| {
+        .write(api::body_stream(resp, api::DOWNLOAD_TIMEOUT), "application/pdf".into(), String::new(), move |c, content| {
             let now = super::now();
             let cand = crate::files::searchable::Candidate { id: fid, name: name_now, version };
             let f = crate::files::searchable::record(c, &cand, &content.sha256, content.size, quota, now)?;
