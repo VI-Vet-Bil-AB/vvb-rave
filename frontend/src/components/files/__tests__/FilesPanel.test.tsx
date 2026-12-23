@@ -152,6 +152,20 @@ describe("the Files view", () => {
     await closesOnEscape(await screen.findByRole("dialog", { name: "Rename Archive" }));
   });
 
+  it("has Select all in the selection bar while not all are selected", async () => {
+    stubFilesServer({ items: ITEMS });
+    renderPanel();
+    await waitFor(() => expect(names()).toHaveLength(3));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select budget.xlsx" }));
+    const bar = screen.getByTestId("files-selection-bar");
+    expect(within(bar).getByText("1 selected")).toBeTruthy();
+    fireEvent.click(within(bar).getByTestId("selection-select-all"));
+    expect(within(bar).getByText("3 selected")).toBeTruthy();
+    expect(within(bar).queryByTestId("selection-select-all")).toBeNull();
+    // The owner's actions are still there.
+    expect(within(bar).getByRole("button", { name: "Move to…" })).toBeTruthy();
+  });
+
   it("moves the selection into a folder picked in the folder dialog", async () => {
     const { fetchMock } = stubFilesServer({ items: ITEMS });
     renderPanel();

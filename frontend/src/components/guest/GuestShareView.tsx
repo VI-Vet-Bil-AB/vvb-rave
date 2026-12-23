@@ -13,6 +13,7 @@ import { FilePreviewPane } from "@/components/files/FilePreviewPane";
 import { FileViewer } from "@/components/files/FilePreview";
 import { useFileNav } from "@/components/files/DetailsNav";
 import { DetailsButton, PreviewPaneButton, useFilesPanes } from "@/components/files/panes";
+import { SelectionBar } from "@/components/files/SelectionBar";
 import { SortMenu } from "@/components/files/SortMenu";
 import { sharedContentUrl } from "@/hooks/useFileSharing";
 import { useNewInShare, useSetSeen, useShareMarks, useToggleShareTag } from "@/hooks/useExternalPeople";
@@ -429,21 +430,14 @@ export function GuestShareView({
             />
           )}
           {selected.size > 0 && (
-            <div
-              className="absolute inset-0 z-10 flex items-center gap-1 overflow-hidden bg-[color-mix(in_oklab,var(--primary)_5%,var(--background))] px-2 sm:px-4"
-              role="toolbar"
-              aria-label={tf("selectionActions")}
-              data-testid="guest-selection-bar"
+            <SelectionBar
+              testId="guest-selection-bar"
+              count={selected.size}
+              total={items.length}
+              narrow={narrowBar}
+              onClear={() => setSelected(new Set())}
+              onSelectAll={() => setSelected(new Set(items.map((i) => i.id)))}
             >
-              <Button variant="ghost" size="icon-sm" aria-label={tf("clearSelection")} onClick={() => setSelected(new Set())}>
-                <X className="size-4" />
-              </Button>
-              <span className="mr-auto text-sm font-medium">{tf("selected", { count: selected.size })}</span>
-              {selected.size < items.length && (
-                <Button variant="ghost" size="sm" onClick={() => setSelected(new Set(items.map((i) => i.id)))}>
-                  {tf("selectAll")}
-                </Button>
-              )}
               {selectedFiles().length > 0 && (
                 <Button variant="ghost" size={narrowBar ? "icon-sm" : "sm"} aria-label={t("markSeen")} title={narrowBar ? t("markSeen") : undefined} onClick={() => markSeen(selectedFiles())}>
                   <Check className="size-4" />
@@ -462,7 +456,7 @@ export function GuestShareView({
                 {zipping ? <Loader2 className="size-4 animate-spin" /> : <Download className="size-4" />}
                 {!narrowBar && tv("downloadZip")}
               </Button>
-            </div>
+            </SelectionBar>
           )}
         </div>
 

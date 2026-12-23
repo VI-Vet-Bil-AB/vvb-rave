@@ -237,8 +237,14 @@ describe("The page of people outside Rave", () => {
     window.history.replaceState(null, "", "/guest?share=s1");
     wrap(<GuestApp />);
     await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(2));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+    // The Files selection bar: one selected, Select all for the rest; only the guest's actions.
+    fireEvent.click(within(row("january.pdf")).getByRole("checkbox"));
+    const one = await screen.findByTestId("guest-selection-bar");
+    expect(within(one).getByText("1 selected")).toBeDefined();
+    expect(within(one).queryByRole("button", { name: /Move|trash|Tag/i })).toBeNull();
+    fireEvent.click(within(one).getByTestId("selection-select-all"));
     const bar = await screen.findByTestId("guest-selection-bar");
+    expect(within(bar).getByText("2 selected")).toBeDefined();
     fireEvent.click(within(bar).getByTestId("guest-download-zip"));
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/files/shared-with-me/s1/zip?files=6,7&check=1"));
     await waitFor(() => expect((clicks.mock.contexts.at(-1) as HTMLAnchorElement).getAttribute("href")).toBe("/api/files/shared-with-me/s1/zip?files=6,7"));

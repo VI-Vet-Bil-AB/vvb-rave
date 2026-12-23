@@ -74,6 +74,7 @@ import { announceDriveConnectReturn, driveConnectReturn, FilesImportDialog } fro
 import { FilePreview } from "./FilePreview";
 import { FilePreviewPane } from "./FilePreviewPane";
 import { DetailsButton, PreviewPaneButton, clampPane, useFilesPanes } from "./panes";
+import { SelectionBar } from "./SelectionBar";
 import { SortMenu } from "./SortMenu";
 import { focusNameField } from "./NameField";
 import { FilesSearchBar } from "./FilesSearchBar";
@@ -835,11 +836,14 @@ export function FilesPanel() {
           }}
         />
         {selected.size > 0 && !virtual && (
-          <div className="absolute inset-0 z-10 flex items-center gap-1 overflow-hidden border-b border-border bg-[color-mix(in_oklab,var(--primary)_5%,var(--background))] px-2 sm:px-4" role="toolbar" aria-label={t("selectionActions")} data-testid="files-selection-bar">
-            <Button variant="ghost" size="icon-sm" aria-label={t("clearSelection")} onClick={() => (setSelected(new Set()), setSelecting(false))}>
-              <X className="size-4" />
-            </Button>
-            <span className="mr-auto text-sm font-medium">{t("selected", { count: selected.size })}</span>
+          <SelectionBar
+            className="border-b border-border"
+            count={selected.size}
+            total={items.length}
+            narrow={narrowBar}
+            onClear={() => (setSelected(new Set()), setSelecting(false))}
+            onSelectAll={() => setSelected(new Set(items.map((i) => i.id)))}
+          >
             {inTrash ? (
               <>
                 <Button variant="ghost" size={narrowBar ? "icon-sm" : "sm"} aria-label={tc("restore")} title={narrowBar ? tc("restore") : undefined} onClick={() => restoreIds([...selected])}>
@@ -901,7 +905,7 @@ export function FilesPanel() {
                 </Button>
               </>
             )}
-          </div>
+          </SelectionBar>
         )}
         </div>
         {!virtual && <SearchableJobs />}
