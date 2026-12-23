@@ -140,3 +140,18 @@ async fn the_drive_import_needs_google_set_up() {
     let (_, v) = e.json("GET", "/api/files/import", None).await;
     assert_eq!(v["google_configured"], false);
 }
+
+#[tokio::test]
+async fn a_paperless_import_refuses_private_hosts_and_never_echoes_the_token() {
+    crate::files_import::paperless_api::install_for_tests();
+    let e = env(|_| {});
+    let token = "0123456789abcdef0123456789abcdef01234567";
+    let (status, v) = e.json("POST", "/api/files/import/paperless", Some(json!({ "url": "http://10.0.0.5:8000", "token": token }))).await;
+    assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("FILES_IMPORT_URL_REFUSED")));
+    assert!(!v.to_string().contains(token));
+    let (status, v) = e.json("POST", "/api/files/import/paperless", Some(json!({ "url": "https://paperless.example.com", "token": "two words" }))).await;
+    assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::BAD_REQUEST, Some("FILES_IMPORT_BAD_TOKEN")));
+    let (_, v) = e.json("GET", "/api/files/import", None).await;
+    assert_eq!(v["jobs"].as_array().map(Vec::len), Some(0));
+    assert_eq!(v["paperless"], true);
+}

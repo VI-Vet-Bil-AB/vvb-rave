@@ -327,6 +327,7 @@ POST /api/files/external-people/{id}/resend | restore_sessions csrf auth files |
 POST /api/files/folders | restore_sessions csrf auth files | rate - | demo write cap files 300
 GET /api/files/import | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/import/drive | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/import/paperless | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/import/takeout | restore_sessions csrf auth files | rate - | demo refused
 DELETE /api/files/import/{id} | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/import/{id}/resume | restore_sessions csrf auth files | rate - | demo refused

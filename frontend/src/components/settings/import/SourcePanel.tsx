@@ -4,6 +4,7 @@ import { Fragment, type ReactNode } from "react";
 import { ArrowRight, CalendarDays, Contact, FolderOpen, KeyRound, Mail, NotebookPen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ImportJobCard, TakeoutUpload } from "@/components/files/FilesImport";
+import { PaperlessImportForm } from "@/components/files/PaperlessImport";
 import { DemoNote, useDemo } from "@/components/shared/DemoLocked";
 import { useFilesImports } from "@/hooks/useFilesImport";
 import { useImportRequirements } from "@/hooks/useSettingsRequirements";
@@ -68,6 +69,26 @@ function FilesTakeout() {
   return (
     <div className="space-y-2">
       <TakeoutUpload maxBytes={imports.data?.max_archive_bytes ?? 2 * 1024 * 1024 * 1024} />
+      {jobs.map((j) => (
+        <ImportJobCard key={j.id} job={j} />
+      ))}
+    </div>
+  );
+}
+
+/** A Paperless-ngx server's documents into Files: the same form as Files → Import, with its imports. */
+function FilesPaperless() {
+  const demo = useDemo();
+  const t = useTranslations("files.import.paperless");
+  const imports = useFilesImports(!demo);
+  if (demo) return <DemoNote text={translate("demo")("lockedServers")} />;
+  // Mounted once the imports are known, so the last address fills it.
+  if (!imports.data) return null;
+  if (!imports.data.paperless) return <p className="text-xs text-muted-foreground">{t("notOffered")}</p>;
+  const jobs = imports.data.jobs.filter((j) => j.kind === "paperless");
+  return (
+    <div className="space-y-2">
+      <PaperlessImportForm privateHosts={imports.data.paperless_private_hosts} last={jobs.find((j) => !j.dry_run)} />
       {jobs.map((j) => (
         <ImportJobCard key={j.id} job={j} />
       ))}
@@ -198,6 +219,13 @@ export function SourcePanel({ source }: { source: ImportSource }) {
       rows.files = (
         <Part part="files">
           <DriveImports />
+        </Part>
+      );
+      break;
+    case "paperless":
+      rows.files = (
+        <Part part="files" note={t("note.paperless")}>
+          <FilesPaperless />
         </Part>
       );
       break;

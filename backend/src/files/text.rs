@@ -113,6 +113,34 @@ pub async fn read_again(engine: &Arc<SearchEngine>, user: &str, shas: Vec<String
     Ok(n)
 }
 
+/// Texts known for new contents (`(sha256, text)`: an import brought the
+/// text with the file, as Paperless-ngx does): the user's index is brought
+/// up to date and they are recorded as read, so the readers (and the OCR)
+/// do not read them again. A content read meanwhile keeps what was read.
+/// Nothing without `FILES_ENABLED`.
+pub async fn known_texts(user: &str, texts: Vec<(String, String)>) {
+    let Some(ix) = GLOBAL.get().cloned() else { return };
+    if texts.is_empty() {
+        return;
+    }
+    if let Err(e) = ix.sync(user, PRIO_CHANGE).await {
+        tracing::debug!(error = %e, "Files search: could not update the index");
+        return;
+    }
+    let (engine, u) = (ix.engine.clone(), user.to_string());
+    let done = tokio::task::spawn_blocking(move || -> Result<(), String> {
+        let index = engine.open_files_index(&u)?;
+        for (sha, text) in texts {
+            index.set_result(&sha, &Outcome::Text(text))?;
+        }
+        Ok(())
+    })
+    .await;
+    if let Ok(Err(e)) = done {
+        tracing::debug!(error = %e, "Files search: could not record an imported text");
+    }
+}
+
 /// The users' Files indexes, with the backfill and the reader. Only with
 /// `FILES_ENABLED`.
 pub fn spawn(config: Arc<AppConfig>, engine: Arc<SearchEngine>, pools: Arc<DbPoolManager>) {

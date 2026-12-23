@@ -489,6 +489,13 @@ pub struct AppConfig {
     #[serde(default)]
     pub immich_allowed_private_hosts: String,
 
+    /// `FILES_IMPORT_ALLOWED_PRIVATE_HOSTS`: private hosts imports into
+    /// Files may read from (a Paperless-ngx server, usually on the LAN), in
+    /// the format of `CALENDAR_ALLOWED_PRIVATE_HOSTS`. Empty (the default):
+    /// public hosts over https only. Listed hosts may also use plain http.
+    #[serde(default)]
+    pub files_import_allowed_private_hosts: String,
+
     /// `OIDC_ALLOWED_PRIVATE_HOSTS`: private hosts OpenID Connect providers
     /// (Keycloak, Authentik, ...) may be on, in the format of
     /// `CALENDAR_ALLOWED_PRIVATE_HOSTS`. Empty (the default): public hosts

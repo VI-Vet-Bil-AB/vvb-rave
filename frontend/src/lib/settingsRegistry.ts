@@ -374,6 +374,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "import", id: "setting-import-imap", key: "importImap", requires: "fetch_accounts" },
   { tab: "import", id: "setting-import-takeout", key: "importTakeout", requires: "takeout" },
   { tab: "import", id: "setting-import-drive", key: "importDrive", requires: "files" },
+  { tab: "import", id: "setting-import-paperless", key: "importPaperless", requires: "files" },
   { tab: "import", id: "setting-import-mbox", key: "importMbox", requires: "mail_files" },
   { tab: "import", id: "setting-import-eml", key: "importEml", requires: "mail_files" },
   { tab: "import", id: "setting-import-pst", key: "importPst", requires: "mail_files" },

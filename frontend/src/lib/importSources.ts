@@ -10,7 +10,7 @@ import { useUiStore } from "@/stores/useUiStore";
  * or "takeout" opens the page at that source; the tests check none is
  * missing.
  */
-export const IMPORT_SOURCES = ["gmail", "outlook", "imap", "takeout", "drive", "mbox", "eml", "pst", "vcf", "csv", "ics", "trilium", "pgp"] as const;
+export const IMPORT_SOURCES = ["gmail", "outlook", "imap", "takeout", "drive", "paperless", "mbox", "eml", "pst", "vcf", "csv", "ics", "trilium", "pgp"] as const;
 export type ImportSource = (typeof IMPORT_SOURCES)[number];
 
 export const EXPORT_KINDS = ["mail", "contacts", "calendars", "files", "notes", "pgp"] as const;
@@ -37,6 +37,7 @@ export const SOURCES: Record<ImportSource, SourceDef> = {
   imap: { id: "imap", group: "accounts", parts: ["mail", "contacts", "calendars"], requires: "fetch_accounts" },
   takeout: { id: "takeout", group: "archives", parts: ["mail", "files", "contacts", "calendars"], requires: "takeout" },
   drive: { id: "drive", group: "archives", parts: ["files"], requires: "files" },
+  paperless: { id: "paperless", group: "accounts", parts: ["files"], requires: "files" },
   trilium: { id: "trilium", group: "archives", parts: ["notes"], requires: "notebook" },
   mbox: { id: "mbox", group: "files", parts: ["mail"], requires: "mail_files" },
   eml: { id: "eml", group: "files", parts: ["mail"], requires: "mail_files" },
@@ -60,7 +61,7 @@ export const FEATURE_IMPORTS: Record<ImportFeature, { sources: ImportSource[]; e
   mail: { sources: ["gmail", "outlook", "imap", "takeout", "mbox", "eml", "pst"], exports: ["mail"] },
   calendar: { sources: ["ics", "gmail", "outlook", "takeout"], exports: ["calendars"] },
   contacts: { sources: ["vcf", "csv", "gmail", "takeout"], exports: ["contacts"] },
-  files: { sources: ["drive", "takeout"], exports: ["files"] },
+  files: { sources: ["drive", "takeout", "paperless"], exports: ["files"] },
   notes: { sources: ["trilium"], exports: ["notes"] },
 };
 

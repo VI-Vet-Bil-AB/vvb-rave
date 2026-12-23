@@ -12,6 +12,7 @@ fn sql(e: rusqlite::Error) -> String {
 pub mod kind {
     pub const DRIVE: &str = "drive";
     pub const TAKEOUT: &str = "takeout";
+    pub const PAPERLESS: &str = "paperless";
 }
 
 pub mod state {
@@ -69,11 +70,20 @@ pub struct Job {
     pub last_error: Option<String>,
     pub last_error_code: Option<String>,
     pub shared_left_out: i64,
+    /// paperless: the server's address.
+    pub source_url: Option<String>,
+    /// paperless: the choices (JSON).
+    pub options: String,
+    /// paperless: the sealed API token (never shown).
+    pub token_enc: Option<Vec<u8>>,
+    /// paperless: the report (JSON).
+    pub report: Option<String>,
+    pub dry_run: bool,
 }
 
 const JOB_COLS: &str = "id, kind, source, google_account_id, account_email, archive_name, archive_size, shared, state, phase,
     page_token, drive_root, run, root_id, shared_root_id, root_name, shared_name, created_at, started_at, finished_at, updated_at, wait_until,
-    wait_reason, last_error, last_error_code, shared_left_out";
+    wait_reason, last_error, last_error_code, shared_left_out, source_url, options, token_enc, report, dry_run";
 
 fn job_row(r: &rusqlite::Row) -> rusqlite::Result<Job> {
     Ok(Job {
@@ -103,6 +113,11 @@ fn job_row(r: &rusqlite::Row) -> rusqlite::Result<Job> {
         last_error: r.get(23)?,
         last_error_code: r.get(24)?,
         shared_left_out: r.get(25)?,
+        source_url: r.get(26)?,
+        options: r.get(27)?,
+        token_enc: r.get(28)?,
+        report: r.get(29)?,
+        dry_run: r.get::<_, i64>(30)? != 0,
     })
 }
 
@@ -197,6 +212,77 @@ pub fn create_takeout(conn: &Connection, name: &str, root_name: &str, now: i64) 
     })
 }
 
+/// A Paperless-ngx import as the browser starts it.
+#[derive(Debug, Clone)]
+pub struct PaperlessStart {
+    /// `paperless:<address>`.
+    pub source: String,
+    pub url: String,
+    pub token_enc: Vec<u8>,
+    /// JSON of the choices.
+    pub options: String,
+    /// The folder the user chose (`None`: a new one named `root_name` at the top).
+    pub root_id: Option<i64>,
+    pub root_name: String,
+    pub dry_run: bool,
+}
+
+/// The (not dry run) import of a Paperless server, if any.
+pub fn paperless_job(conn: &Connection, source: &str) -> Result<Option<Job>, String> {
+    conn.query_row(&format!("SELECT {JOB_COLS} FROM files_import_jobs WHERE kind = 'paperless' AND dry_run = 0 AND source = ?1"), [source], job_row)
+        .optional()
+        .map_err(sql)
+}
+
+/// Start a Paperless import, or a dry run (`None` when another import
+/// runs). An import of a server imported before is that job run again: it
+/// lists the documents again and brings those it has not brought (its
+/// ledger stays). Earlier dry runs of the server go.
+pub fn start_paperless(conn: &Connection, p: &PaperlessStart, now: i64) -> Result<Option<Job>, String> {
+    crate::db::write_atomic(conn, |c| {
+        if running(c)?.is_some() {
+            return Ok(None);
+        }
+        c.execute("DELETE FROM files_import_jobs WHERE kind = 'paperless' AND dry_run = 1 AND source = ?1", [&p.source]).map_err(sql)?;
+        let existing = if p.dry_run { None } else { paperless_job(c, &p.source)? };
+        let id = match existing {
+            Some(j) => {
+                c.execute(
+                    "UPDATE files_import_jobs SET state = 'running', phase = 'list', page_token = NULL, run = run + 1, source_url = ?2,
+                       token_enc = ?3, options = ?4, root_id = ?5, root_name = ?6, report = NULL, started_at = ?7, finished_at = NULL,
+                       wait_until = NULL, wait_reason = NULL, last_error = NULL, last_error_code = NULL, updated_at = ?7
+                     WHERE id = ?1",
+                    params![j.id, p.url, p.token_enc, p.options, p.root_id, p.root_name, now],
+                )
+                .map_err(sql)?;
+                j.id
+            }
+            None => {
+                c.execute(
+                    "INSERT INTO files_import_jobs (kind, source, source_url, token_enc, options, root_id, root_name, dry_run, state, phase, run,
+                       created_at, started_at, updated_at)
+                     VALUES ('paperless', ?1, ?2, ?3, ?4, ?5, ?6, ?7, 'running', 'list', 1, ?8, ?8, ?8)",
+                    params![p.source, p.url, p.token_enc, p.options, p.root_id, p.root_name, p.dry_run, now],
+                )
+                .map_err(sql)?;
+                c.last_insert_rowid()
+            }
+        };
+        job(c, id)
+    })
+}
+
+pub fn set_report(conn: &Connection, id: i64, report: &str) -> Result<(), String> {
+    conn.execute("UPDATE files_import_jobs SET report = ?2 WHERE id = ?1", params![id, report]).map_err(sql)?;
+    Ok(())
+}
+
+/// Forget a job's Paperless token (the server refused it).
+pub fn clear_token(conn: &Connection, id: i64) -> Result<(), String> {
+    conn.execute("UPDATE files_import_jobs SET token_enc = NULL WHERE id = ?1", [id]).map_err(sql)?;
+    Ok(())
+}
+
 /// Resume a stopped (or failed) job; `false` when another one runs.
 pub fn resume(conn: &Connection, id: i64, now: i64) -> Result<bool, String> {
     crate::db::write_atomic(conn, |c| {
@@ -215,9 +301,10 @@ pub fn resume(conn: &Connection, id: i64, now: i64) -> Result<bool, String> {
 
 pub fn set_state(conn: &Connection, id: i64, st: &str, now: i64) -> Result<(), String> {
     let finished = matches!(st, state::DONE | state::ERROR);
+    // A Paperless token is not kept once the job is done.
     conn.execute(
         "UPDATE files_import_jobs SET state = ?2, updated_at = ?3, finished_at = CASE WHEN ?4 THEN ?3 ELSE finished_at END,
-           wait_until = NULL, wait_reason = NULL WHERE id = ?1",
+           wait_until = NULL, wait_reason = NULL, token_enc = CASE WHEN ?2 = 'done' THEN NULL ELSE token_enc END WHERE id = ?1",
         params![id, st, now, finished],
     )
     .map_err(sql)?;

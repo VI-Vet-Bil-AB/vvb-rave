@@ -304,6 +304,61 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   - When it is done, a summary stays: files imported, how much, and what was not imported and
     why (a file whose content is already in My files is skipped as *already in Files*). One
     import runs at a time.
+- **Import from Paperless-ngx**: see [below](#import-from-paperless-ngx).
+
+### Import from Paperless-ngx
+
+*Import* in the sidebar → *Paperless-ngx* (or Settings → Import & export → *Paperless-ngx*)
+brings the documents of a [Paperless-ngx](https://docs.paperless-ngx.com) server into a folder
+of Files, with their document fields, through Paperless' REST API. Give the server's address
+(with or without `/api`) and an API token (in Paperless under *My profile → API auth token*).
+The token is used only by the Rave server, stored encrypted while the import runs or waits to
+be resumed and forgotten when it is done, when Paperless refuses it and when the import is
+removed; it is never shown again or written to a log. Rave only reads from Paperless.
+
+- **Dry run** first, if you like: it reads the whole server and says how many documents and
+  how much would come (originals and archive copies), how many are already here, which tags,
+  correspondents, types and fields would be made, which rules and saved views would be made or
+  left out, and what is not supported. Nothing is written.
+- **Import** puts everything in a new folder, *Paperless-ngx (imported YYYY-MM-DD)*, or a
+  folder you pick; with *A folder per document type* each type gets a subfolder. It runs in
+  the background with progress, Stop and Resume (also after a restart). One import runs at a
+  time; a folder under a retention lock or a scan folder is a target like any other, and
+  nothing in it is removed or replaced.
+- **Import again** (start it again with the same address) brings only what is new: each
+  Paperless document is remembered by its id, and a document whose original is already in My
+  files is skipped as *already in Files*.
+
+What comes over:
+
+| Paperless-ngx | In Rave |
+|---|---|
+| Document (original file) | A file named after its title, the original as its first version |
+| Archive copy (searchable PDF) | The current version, the original kept (pinned) before it, as [*Make scans searchable*](#working-with-files) does; *Originals only* leaves it out |
+| Content (the text Paperless read) | The file's text for search, so it is not read again |
+| Created | The document date (set by hand) |
+| Modified | The file's modification time |
+| Correspondent, document type | Correspondent, document type (made when missing) |
+| Tags | Tags, with their colours (made when missing) |
+| ASN | ASN; if another file here has the number, that file keeps it and the import lists the conflict |
+| Custom fields: string, integer, float, monetary, date, boolean, url, select | Text, number, amount with currency (`SEK123.45`), date, yes/no, web address, choice; a text over 2,000 characters becomes a note |
+| Notes | Notes, with their author and time in the text |
+| Matching rules (Any, All, Exact, Regular expression) on tags, correspondents and types | [Document rules](#document-fields), made **turned off**, for you to check and turn on |
+| Saved views | Saved views of Files, when Rave's search can say the same (title, content, tags, correspondent, type, ASN, dates) |
+
+Not imported, and listed in the summary: storage paths (all documents go into the target
+folder), *Fuzzy* and *Auto* matching (and rules Rave cannot express), custom fields of type
+*document link* (and types Rave does not know), saved views with other filters, values that do
+not fit their field, workflows, mail rules, users, groups, permissions, share links and
+Paperless' history. Lists the token may not read (for example custom fields) are named in the
+summary too. A document that comes with Paperless' text counts as already processed, so
+Rave's own document rules and date reading do not run on it; one Paperless had no text for gets
+them once, when Rave reads text from it (OCR), as any file without text does.
+
+The server must be reachable from the Rave server: public servers over https, servers on your
+network only when the administrator lists them in `FILES_IMPORT_ALLOWED_PRIVATE_HOSTS` (see
+[configuration](configuration.md)). Redirects are not followed. Needs `FILES_ENABLED`; not in
+the demo. Tested with Paperless-ngx 2.x (API version 9 and older).
 
 ## Document fields
 
