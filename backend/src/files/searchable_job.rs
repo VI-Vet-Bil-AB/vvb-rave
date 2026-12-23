@@ -530,8 +530,8 @@ pub fn job(c: &Connection, id: &str) -> Result<Option<JobView>, String> {
 }
 
 /// The live files of `scope`, in a stable order (at most [`MAX_FILES`]): a
-/// folder's or all of them only of the types the OCR reads; files picked
-/// whatever they are.
+/// folder's (a folder picked too) or all of them only of the types the OCR
+/// reads; files picked whatever they are.
 pub fn files_of(c: &Connection, scope: &Scope) -> rusqlite::Result<Vec<i64>> {
     let mut out: Vec<i64> = Vec::new();
     let subtree = |root: Option<i64>, deep: bool, out: &mut Vec<i64>| -> rusqlite::Result<()> {
@@ -560,7 +560,12 @@ pub fn files_of(c: &Connection, scope: &Scope) -> rusqlite::Result<Vec<i64>> {
                 let kind: Option<(String, bool)> =
                     c.query_row("SELECT kind, trashed_at IS NOT NULL FROM files WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
                 match kind {
-                    Some((k, false)) if k == "folder" => subtree(Some(*id), true, &mut out)?,
+                    // A folder picked: its scans, as *Make searchable* on the folder.
+                    Some((k, false)) if k == "folder" => {
+                        let mut inside = Vec::new();
+                        subtree(Some(*id), true, &mut inside)?;
+                        out.extend(ocr_types(c, inside)?);
+                    }
                     // Files as picked, whatever they are: the job says what became of them.
                     Some((_, false)) => out.push(*id),
                     _ => {}
@@ -570,21 +575,25 @@ pub fn files_of(c: &Connection, scope: &Scope) -> rusqlite::Result<Vec<i64>> {
     }
     let mut seen = std::collections::HashSet::new();
     out.retain(|id| seen.insert(*id));
-    // A folder, or all: only the files of types the OCR reads (a folder of
-    // documents does not end as so many "not readable").
     if !matches!(scope, Scope::Files { .. }) {
-        let mut st = c.prepare("SELECT name, mime FROM files WHERE id = ?1")?;
-        let mut keep = Vec::with_capacity(out.len());
-        for id in out {
-            let (name, mime): (String, String) = st.query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            if crate::ocr::kind_of(&crate::search::mime::effective_type(&mime, Some(&name))).is_some() {
-                keep.push(id);
-            }
-        }
-        out = keep;
+        out = ocr_types(c, out)?;
     }
     out.truncate(MAX_FILES);
     Ok(out)
+}
+
+/// The files of `ids` of types the OCR reads (a folder of documents does
+/// not end as so many "not readable").
+fn ocr_types(c: &Connection, ids: Vec<i64>) -> rusqlite::Result<Vec<i64>> {
+    let mut st = c.prepare("SELECT name, mime FROM files WHERE id = ?1")?;
+    let mut keep = Vec::with_capacity(ids.len());
+    for id in ids {
+        let (name, mime): (String, String) = st.query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        if crate::ocr::kind_of(&crate::search::mime::effective_type(&mime, Some(&name))).is_some() {
+            keep.push(id);
+        }
+    }
+    Ok(keep)
 }
 
 /// Start a job on `files` (`title`: what it was started on), or, while one

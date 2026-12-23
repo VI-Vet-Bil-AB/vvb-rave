@@ -269,3 +269,17 @@ async fn files_added_while_stopping_are_made() {
     let v = run_to_end(&fx, &first).await;
     assert_eq!((v.state.as_str(), v.done, v.counts.made), ("done", 2, 2));
 }
+
+/// A folder in a selection counts its scans only, as *Make searchable* on
+/// the folder does; a file picked counts whatever it is.
+#[tokio::test]
+async fn a_folder_picked_with_files_counts_its_scans_only() {
+    let fx = fixture(0, WORKER);
+    let dir = fx.folder(None, "Receipts").await;
+    let a = fx.add(Some(dir), "a.jpg", b"photo a").await;
+    let _letter = fx.add(Some(dir), "letter.txt", b"a letter").await;
+    let notes = fx.add(None, "notes.txt", b"notes").await;
+    let scope = Scope::Files { ids: vec![dir, notes] };
+    let files = fx.q(move |c| files_of(c, &scope).map_err(|e| e.to_string())).await;
+    assert_eq!(files, vec![a, notes]);
+}
