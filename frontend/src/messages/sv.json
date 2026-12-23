@@ -7582,7 +7582,8 @@
           "caseInsensitiveHere": "matchas här oavsett versaler"
         },
         "errTooMany": "För många importer startade på kort tid. Vänta några minuter och försök igen.",
-        "errRedirect": "Servern svarade med en omdirigering: ange adressen som Paperless-ngx nås på (kanske https)."
+        "errRedirect": "Servern svarade med en omdirigering: ange adressen som Paperless-ngx nås på (kanske https).",
+        "lastFolder": "mappen från den tidigare importen, {name}"
       }
     },
     "saveEditedImageHint": "Den redigerade bilden sparas som en ny fil med en länk till sitt meddelande.",

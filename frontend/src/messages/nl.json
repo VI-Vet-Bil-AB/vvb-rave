@@ -7582,7 +7582,8 @@
           "caseInsensitiveHere": "hier zonder onderscheid tussen hoofd- en kleine letters"
         },
         "errTooMany": "Te veel imports in korte tijd gestart. Wacht een paar minuten en probeer het opnieuw.",
-        "errRedirect": "De server antwoordde met een doorverwijzing: geef het adres waarop Paperless-ngx draait (misschien https)."
+        "errRedirect": "De server antwoordde met een doorverwijzing: geef het adres waarop Paperless-ngx draait (misschien https).",
+        "lastFolder": "de map van de eerdere import, {name}"
       }
     },
     "saveEditedImageHint": "De bewerkte afbeelding wordt opgeslagen als nieuw bestand met een link naar het bericht.",

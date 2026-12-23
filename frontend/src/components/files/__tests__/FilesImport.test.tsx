@@ -225,6 +225,25 @@ describe("Files → Import", () => {
     expect(within(screen.getByTestId("files-import-22")).getByText(/answered with a redirect/)).toBeTruthy();
   });
 
+  it("imports a server again into the earlier import's folder, or a new one when asked", async () => {
+    const calls = stub({
+      jobs: [job({ id: 30, kind: "paperless", state: "done", source_url: "https://paperless.example.com", root_id: 77, root_name: "Paperless-ngx (imported 2026-12-01)" })],
+    });
+    renderDialog();
+    const form = await screen.findByTestId("paperless-form");
+    fireEvent.change(within(form).getByLabelText("API token"), { target: { value: "0123456789abcdef" } });
+    expect(within(form).getByTestId("paperless-target").textContent).toBe("the folder of the earlier import, Paperless-ngx (imported 2026-12-01)");
+    fireEvent.click(within(form).getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(calls.some((c) => c.url === "/files/import/paperless")).toBe(true));
+    expect((calls.filter((c) => c.url === "/files/import/paperless").at(-1)?.body as { new_folder?: boolean }).new_folder).toBeUndefined();
+    fireEvent.change(within(form).getByLabelText("API token"), { target: { value: "0123456789abcdef" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Use a new folder" }));
+    expect(within(form).getByTestId("paperless-target").textContent).toMatch(/^a new folder, Paperless-ngx \(imported /);
+    fireEvent.click(within(form).getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(calls.filter((c) => c.url === "/files/import/paperless").length).toBe(2));
+    expect((calls.filter((c) => c.url === "/files/import/paperless").at(-1)?.body as { new_folder?: boolean }).new_folder).toBe(true);
+  });
+
   it("shows a dry run's findings and asks for the token again to go on", async () => {
     const report = {
       documents: 3, listed: 3, already_imported: 1, with_archive: 2, bytes: 4096, notes: 2,

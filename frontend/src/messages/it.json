@@ -7582,7 +7582,8 @@
           "caseInsensitiveHere": "qui senza distinguere maiuscole e minuscole"
         },
         "errTooMany": "Troppe importazioni avviate in poco tempo. Attendi qualche minuto e riprova.",
-        "errRedirect": "Il server ha risposto con un reindirizzamento: indica l'indirizzo a cui è servito Paperless-ngx (forse https)."
+        "errRedirect": "Il server ha risposto con un reindirizzamento: indica l'indirizzo a cui è servito Paperless-ngx (forse https).",
+        "lastFolder": "la cartella dell'importazione precedente, {name}"
       }
     },
     "saveEditedImageHint": "L’immagine modificata viene salvata come nuovo file con un collegamento al suo messaggio.",

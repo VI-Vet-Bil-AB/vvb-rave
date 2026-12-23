@@ -319,6 +319,7 @@ impl Fx {
             root_id: root,
             root_name: TOP.to_string(),
             dry_run: dry,
+            keep_root: root.is_none(),
         };
         self.q(move |c| db::start_paperless(c, &start, now())).await.unwrap().id
     }
@@ -558,6 +559,49 @@ async fn running_again_brings_only_new_documents() {
     assert_eq!(fx.run(id2).await, Outcome::Done);
     assert_eq!(fx.tree().await.len(), files + 1);
     assert_eq!(fx.view(id2).await.reasons.get(super::DUPLICATE), Some(&4));
+}
+
+#[tokio::test]
+async fn running_again_goes_into_the_earlier_folder_unless_another_is_asked_for() {
+    let fx = fixture(paperless()).await;
+    let target = fx.q(|c| fdb::create_folder(c, None, "Archive", now()).map(|f| f.id).map_err(|e| format!("{e:?}"))).await;
+    let id = fx.start_with(pp::PaperlessOptions::default(), false, Some(target), TOKEN).await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let again = |keep_root: bool, name: &str| {
+        let pl = pa::global().unwrap();
+        let base = pl.check_url(&fx.url).unwrap();
+        let source = pa::source_of(&base);
+        db::PaperlessStart {
+            token_enc: pl.seal(USER, &source, TOKEN),
+            source,
+            url: base.as_str().trim_end_matches('/').to_string(),
+            options: "{}".into(),
+            root_id: None,
+            root_name: name.to_string(),
+            dry_run: false,
+            keep_root,
+        }
+    };
+    // No folder chosen: the one of the first run, not a new dated one.
+    let s = again(true, "Paperless-ngx (imported 2027-01-05)");
+    fx.q(move |c| db::start_paperless(c, &s, now())).await.unwrap();
+    let j = fx.job(id).await;
+    assert_eq!((j.root_id, j.root_name.as_deref()), (Some(target), Some(TOP)));
+    {
+        let mut m = fx.mock.lock().unwrap();
+        let mut d = m.docs[&3].clone();
+        d.meta["id"] = json!(4);
+        d.meta["title"] = json!("Later letter");
+        d.original = b"a later letter".to_vec();
+        m.docs.insert(4, d);
+    }
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    assert!(fx.tree().await.contains_key("Archive/Later letter.txt"));
+    // A new folder asked for.
+    let s = again(false, "Paperless-ngx (imported 2027-01-05)");
+    fx.q(move |c| db::start_paperless(c, &s, now())).await.unwrap();
+    let j = fx.job(id).await;
+    assert_eq!((j.root_id, j.root_name.as_deref()), (None, Some("Paperless-ngx (imported 2027-01-05)")));
 }
 
 #[tokio::test]

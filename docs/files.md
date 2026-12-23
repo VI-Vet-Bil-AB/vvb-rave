@@ -326,7 +326,8 @@ again); it is never shown again or written to a log. Rave only reads from Paperl
   the background with progress, Stop and Resume (also after a restart). One import runs at a
   time; a folder under a retention lock or a scan folder is a target like any other, and
   nothing in it is removed or replaced.
-- **Import again** (start it again with the same address) brings only what is new: each
+- **Import again** (start it again with the same address) brings only what is new, into the
+  folder of the earlier import unless you choose another or *Use a new folder*: each
   Paperless document is remembered by its id, and a document whose original is already in My
   files is skipped as *already in Files*.
 

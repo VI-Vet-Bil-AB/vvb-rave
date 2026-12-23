@@ -225,6 +225,9 @@ pub struct PaperlessStart {
     pub root_id: Option<i64>,
     pub root_name: String,
     pub dry_run: bool,
+    /// An import run again without a folder chosen: its folder stays the
+    /// one of the earlier runs (`root_id`/`root_name` above are then not used).
+    pub keep_root: bool,
 }
 
 /// The (not dry run) import of a Paperless server, if any.
@@ -249,10 +252,11 @@ pub fn start_paperless(conn: &Connection, p: &PaperlessStart, now: i64) -> Resul
             Some(j) => {
                 c.execute(
                     "UPDATE files_import_jobs SET state = 'running', phase = 'list', page_token = NULL, run = run + 1, source_url = ?2,
-                       token_enc = ?3, options = ?4, root_id = ?5, root_name = ?6, report = NULL, started_at = ?7, finished_at = NULL,
+                       token_enc = ?3, options = ?4, root_id = CASE WHEN ?8 THEN root_id ELSE ?5 END,
+                       root_name = CASE WHEN ?8 AND root_name IS NOT NULL THEN root_name ELSE ?6 END, report = NULL, started_at = ?7, finished_at = NULL,
                        wait_until = NULL, wait_reason = NULL, last_error = NULL, last_error_code = NULL, updated_at = ?7
                      WHERE id = ?1",
-                    params![j.id, p.url, p.token_enc, p.options, p.root_id, p.root_name, now],
+                    params![j.id, p.url, p.token_enc, p.options, p.root_id, p.root_name, now, p.keep_root],
                 )
                 .map_err(sql)?;
                 j.id

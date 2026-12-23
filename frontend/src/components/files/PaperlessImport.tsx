@@ -59,6 +59,12 @@ function startError(t: PaperlessT, e: unknown): string {
   return errorMessage(e);
 }
 
+/** Whether two addresses name the same server (as the server compares them, roughly). */
+function sameServer(a: string, b: string | null | undefined): boolean {
+  const norm = (u: string) => u.trim().replace(/\/+$/, "").replace(/\/api$/i, "").replace(/\/+$/, "").toLowerCase();
+  return !!b && norm(a) === norm(b);
+}
+
 /** The form: address, token, folder, choices, Dry run and Import. */
 export function PaperlessImportForm({ privateHosts, last }: { privateHosts: boolean; last?: FilesImportView }) {
   const t = useTranslations("files.import.paperless");
@@ -66,10 +72,14 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
   const [url, setUrl] = useState(last?.source_url ?? "");
   const [token, setToken] = useState("");
   const [folder, setFolder] = useState<number | null>(null);
+  // A new folder asked for, though the server was imported before.
+  const [fresh, setFresh] = useState(false);
   const [picking, setPicking] = useState(false);
   const [archive, setArchive] = useState(last?.options?.archive_current ?? true);
   const [perType, setPerType] = useState(last?.options?.per_type ?? false);
   const ready = url.trim() !== "" && token.trim() !== "";
+  // The server imported before: by default its import's folder again.
+  const again = folder === null && !fresh && !!last?.root_name && sameServer(url, last.source_url);
   const go = (dry: boolean) =>
     start.mutate(
       {
@@ -77,6 +87,7 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
         token: token.trim(),
         folder_id: folder,
         folder: folder === null ? t("folderName", { date: today() }) : undefined,
+        new_folder: folder === null && !again ? true : undefined,
         archive_current: archive,
         per_type: perType,
         dry_run: dry,
@@ -111,14 +122,28 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span>{t("target")}</span>
         <span className="font-medium" data-testid="paperless-target">
-          {folder === null ? t("newFolder", { name: t("folderName", { date: today() }) }) : <FolderName id={folder} />}
+          {folder !== null ? (
+            <FolderName id={folder} />
+          ) : again ? (
+            t("lastFolder", { name: last?.root_name ?? "" })
+          ) : (
+            t("newFolder", { name: t("folderName", { date: today() }) })
+          )}
         </span>
         <Button type="button" size="sm" variant="outline" onClick={() => setPicking(true)}>
           <FolderOpen className="size-4" />
           {t("chooseFolder")}
         </Button>
-        {folder !== null && (
-          <Button type="button" size="sm" variant="ghost" onClick={() => setFolder(null)}>
+        {(folder !== null || again) && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setFolder(null);
+              setFresh(true);
+            }}
+          >
             {t("useNewFolder")}
           </Button>
         )}

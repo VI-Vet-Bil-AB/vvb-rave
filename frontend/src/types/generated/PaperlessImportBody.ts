@@ -18,6 +18,11 @@ folder_id?: number | null,
  */
 folder?: string, 
 /**
+ * With no `folder_id`: a new folder even when the server was imported
+ * before (default: the earlier import's folder).
+ */
+new_folder?: boolean, 
+/**
  * The archive copy as the current version (default on).
  */
 archive_current?: boolean, 

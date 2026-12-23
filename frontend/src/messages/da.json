@@ -7582,7 +7582,8 @@
           "caseInsensitiveHere": "matches her uanset store og små bogstaver"
         },
         "errTooMany": "For mange importer startet på kort tid. Vent et par minutter, og prøv igen.",
-        "errRedirect": "Serveren svarede med en omdirigering: angiv adressen, som Paperless-ngx kører på (måske https)."
+        "errRedirect": "Serveren svarede med en omdirigering: angiv adressen, som Paperless-ngx kører på (måske https).",
+        "lastFolder": "mappen fra den tidligere import, {name}"
       }
     },
     "saveEditedImageHint": "Det redigerede billede gemmes som en ny fil med et link til dets besked.",

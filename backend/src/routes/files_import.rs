@@ -9,7 +9,8 @@
 //! - `POST   /api/files/import/takeout?name=&folder=` a Takeout archive as the raw body
 //!   (at most `FILES_MAX_UPLOAD_MB`), unpacked in the background
 //! - `POST   /api/files/import/paperless`     import (or dry-run, or run again) a Paperless-ngx
-//!   server's documents (`url`, `token`, `folder_id` or `folder`, `archive_current`,
+//!   server's documents (`url`, `token`, `folder_id` or `folder` (run again: the earlier
+//!   folder unless `new_folder`), `archive_current`,
 //!   `per_type`, `dry_run`); the token is checked with the server first
 //! - `POST   /api/files/import/{id}/stop`     stop (what was imported stays)
 //! - `POST   /api/files/import/{id}/resume`   go on where it stood
@@ -245,6 +246,11 @@ pub struct PaperlessImportBody {
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub folder: Option<String>,
+    /// With no `folder_id`: a new folder even when the server was imported
+    /// before (default: the earlier import's folder).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub new_folder: Option<bool>,
     /// The archive copy as the current version (default on).
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(optional))]
@@ -356,6 +362,8 @@ pub async fn start_paperless(Extension(session): Extension<SessionState>, servic
         root_id: root.0,
         root_name: root.1,
         dry_run: body.dry_run.unwrap_or(false),
+        // Run again: into the earlier runs' folder unless another is chosen.
+        keep_root: body.folder_id.is_none() && !body.new_folder.unwrap_or(false),
     };
     ensure_import_dir(&services, &session).await;
     let job = db(&services, &session, move |c| idb::start_paperless(c, &start, now)).await?.ok_or_else(busy)?;
