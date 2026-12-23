@@ -8,7 +8,7 @@ import { useUpdateDisplayPreferences } from "@/hooks/useDisplayPreferences";
 import { runThemeSpreadTransition } from "@/lib/motion/theme-spread";
 import { Dialog } from "@/components/ui/Dialog";
 import { useTranslations } from "@/lib/i18n";
-import { shortcutHint, useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
+import { isDialogKey, shortcutHint, useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
 import { usePaletteCommands, type PaletteCommand, type PaletteGroup } from "./paletteCommands";
 
 function useResolvedTheme() {
@@ -42,6 +42,13 @@ export function CommandPalette() {
   const resolvedTheme = useResolvedTheme();
   const bindings = useShortcutBindings();
   const [search, setSearch] = useState("");
+  // Opened from the global search with its key: starts with what was typed there.
+  const seed = useUiStore((s) => s.commandPaletteSeed);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setSearch(seed);
+  }
 
   const toggleTheme = () => {
     const next = resolvedTheme === "dark" ? "light" : "dark";
@@ -85,10 +92,16 @@ export function CommandPalette() {
           className="flex flex-col"
           label={t("title")}
           onKeyDown={(e) => {
-            // The key that opened it closes it (and does not print the page).
-            if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "p") {
+            if (isDialogKey(bindings, "commandPalette", e.nativeEvent)) {
+              // Its own key closes it (and does not print the page).
               e.preventDefault();
               close();
+            } else if (isDialogKey(bindings, "globalSearch", e.nativeEvent)) {
+              // The global search's key goes on to it, with what was typed.
+              e.preventDefault();
+              const text = search.trim();
+              close();
+              useUiStore.getState().setGlobalSearchOpen(true, text);
             }
           }}
         >

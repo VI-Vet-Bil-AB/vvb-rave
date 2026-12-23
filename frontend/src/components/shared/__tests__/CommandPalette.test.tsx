@@ -313,14 +313,40 @@ describe("CommandPalette", () => {
     expect(best(commands, "dark")).toBe("Växla mörkt läge");
   });
 
-  it("Ctrl+P in the palette closes it instead of printing", () => {
+  it("its keys (Ctrl+P, Ctrl+Shift+P) close it instead of printing, and open it again", () => {
+    const field = () => screen.getByPlaceholderText("Type a command...");
     render(<CommandPalette />);
-    const event = new KeyboardEvent("keydown", { key: "p", ctrlKey: true, bubbles: true, cancelable: true });
+    for (const init of [{ key: "p", ctrlKey: true }, { key: "P", ctrlKey: true, shiftKey: true }, { key: "p", metaKey: true }]) {
+      reopen();
+      const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+      act(() => {
+        field().dispatchEvent(event);
+      });
+      expect(event.defaultPrevented, JSON.stringify(init)).toBe(true);
+      expect(useUiStore.getState().commandPaletteOpen, JSON.stringify(init)).toBe(false);
+    }
+  });
+
+  it("Ctrl+K goes on to the global search with what was typed; the global search's Ctrl+P comes back with its text", () => {
+    render(<CommandPalette />);
+    fireEvent.change(screen.getByPlaceholderText("Type a command..."), { target: { value: "quarterly report" } });
+    const event = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
     act(() => {
       screen.getByPlaceholderText("Type a command...").dispatchEvent(event);
     });
     expect(event.defaultPrevented).toBe(true);
-    expect(useUiStore.getState().commandPaletteOpen).toBe(false);
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, globalSearchOpen: true, globalSearchSeed: "quarterly report" });
+
+    // As the global search does with Ctrl+P: the palette opens with that text.
+    act(() => {
+      useUiStore.getState().setGlobalSearchOpen(false);
+      useUiStore.getState().setCommandPaletteOpen(true, "invoice");
+    });
+    expect((screen.getByPlaceholderText("Type a command...") as HTMLInputElement).value).toBe("invoice");
+    // Closed and opened with its own key: empty again.
+    act(() => useUiStore.getState().setCommandPaletteOpen(false));
+    reopen();
+    expect((screen.getByPlaceholderText("Type a command...") as HTMLInputElement).value).toBe("");
   });
 
   it("New mail opens the composer", () => {

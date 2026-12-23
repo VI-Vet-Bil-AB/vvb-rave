@@ -257,6 +257,8 @@ export interface UiState {
   chatSearchQuery: string;
   /** Global search (issue #116): the overlay is open. */
   globalSearchOpen: boolean;
+  /** What the global search's field starts with when it opens (the command palette's text, when it switches over). */
+  globalSearchSeed: string;
   /**
    * "Show all in Contacts / Tasks" from global search: the query their own
    * search field starts with; the view takes it and clears it. For Mail the
@@ -297,6 +299,8 @@ export interface UiState {
   /** The sidebar's Outbox panel is open (also opened by clicking a scheduled draft). */
   outboxOpen: boolean;
   commandPaletteOpen: boolean;
+  /** What the command palette's field starts with when it opens (the global search's text, when it switches over). */
+  commandPaletteSeed: string;
   keyboardNav: boolean;
   composeFormat: "html" | "text";
   storedAnimationMode: AnimationMode | null;
@@ -378,7 +382,8 @@ export interface UiState {
   setNotesPlace: (place: string | null, show?: boolean) => void;
   setWindowPlace: (place: WindowPlace | null) => void;
   setChatSearchQuery: (query: string) => void;
-  setGlobalSearchOpen: (open: boolean) => void;
+  /** Open (with `query` in its field) or close the global search. */
+  setGlobalSearchOpen: (open: boolean, query?: string) => void;
   setSearchSeed: (seed: { view: "contacts" | "tasks" | "mail"; query: string } | null) => void;
   setFilesFocus: (id: number | null) => void;
   setMakeTaskFor: (target: MakeTaskTarget | null) => void;
@@ -396,7 +401,8 @@ export interface UiState {
   setShortcutOverrides: (overrides: ShortcutOverridesBySet) => void;
   setShortcutAdvanced: (on: boolean) => void;
   setOutboxOpen: (open: boolean) => void;
-  setCommandPaletteOpen: (open: boolean) => void;
+  /** Open (with `query` in its field) or close the command palette. */
+  setCommandPaletteOpen: (open: boolean, query?: string) => void;
   setKeyboardNav: (active: boolean) => void;
   setComposeFormat: (format: "html" | "text") => void;
   setAnimationModeState: (state: AnimationModeState) => void;
@@ -487,6 +493,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   shortcutAdvanced: true,
   outboxOpen: false,
   commandPaletteOpen: false,
+  commandPaletteSeed: "",
   keyboardNav: false,
   composeFormat: "html",
   storedAnimationMode: null,
@@ -666,7 +673,8 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   chatSearchQuery: "",
   setChatSearchQuery: (query) => set({ chatSearchQuery: query }),
   globalSearchOpen: false,
-  setGlobalSearchOpen: (open) => set({ globalSearchOpen: open }),
+  globalSearchSeed: "",
+  setGlobalSearchOpen: (open, query = "") => set({ globalSearchOpen: open, globalSearchSeed: open ? query : "" }),
   searchSeed: null,
   setSearchSeed: (seed) => set({ searchSeed: seed }),
   filesFocus: null,
@@ -697,7 +705,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   setShortcutOverrides: (overrides) => set({ shortcutOverrides: overrides }),
   setShortcutAdvanced: (on) => set({ shortcutAdvanced: on }),
   setOutboxOpen: (open) => set({ outboxOpen: open }),
-  setCommandPaletteOpen: (open) => set({ commandPaletteOpen: open }),
+  setCommandPaletteOpen: (open, query = "") => set({ commandPaletteOpen: open, commandPaletteSeed: open ? query : "" }),
   setKeyboardNav: (active) => set({ keyboardNav: active }),
   setComposeFormat: (format) => set({ composeFormat: format }),
   setAnimationModeState: ({ storedMode, effectiveMode }) =>

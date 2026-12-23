@@ -249,14 +249,20 @@ describe("global search", () => {
     fireEvent.click(link);
     expect(useUiStore.getState()).toMatchObject({ globalSearchOpen: false, commandPaletteOpen: true });
 
-    act(() => useUiStore.setState({ commandPaletteOpen: false, globalSearchOpen: true }));
-    const input = screen.getByTestId("global-search-input");
-    const event = new KeyboardEvent("keydown", { key: "p", ctrlKey: true, bubbles: true, cancelable: true });
-    act(() => {
-      input.dispatchEvent(event);
-    });
-    expect(event.defaultPrevented).toBe(true);
-    expect(useUiStore.getState()).toMatchObject({ globalSearchOpen: false, commandPaletteOpen: true });
+    expect(useUiStore.getState().commandPaletteSeed).toBe("");
+
+    // Its keys (Ctrl+P and Ctrl+Shift+P) take what was typed along.
+    for (const init of [{ key: "p", ctrlKey: true }, { key: "P", metaKey: true, shiftKey: true }]) {
+      act(() => useUiStore.setState({ commandPaletteOpen: false, globalSearchOpen: true }));
+      const input = screen.getByTestId("global-search-input");
+      fireEvent.change(input, { target: { value: "budget" } });
+      const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+      act(() => {
+        input.dispatchEvent(event);
+      });
+      expect(event.defaultPrevented).toBe(true);
+      expect(useUiStore.getState()).toMatchObject({ globalSearchOpen: false, commandPaletteOpen: true, commandPaletteSeed: "budget" });
+    }
     act(() => useUiStore.setState({ commandPaletteOpen: false }));
   });
 
@@ -281,5 +287,14 @@ describe("global search", () => {
     expect(input.value).toBe("");
     fireEvent.keyDown(input, { key: "k", ctrlKey: true });
     expect(useUiStore.getState().globalSearchOpen).toBe(false);
+  });
+
+  it("opened with text (from the command palette) starts with it", () => {
+    stubServer();
+    show();
+    act(() => useUiStore.getState().setGlobalSearchOpen(false));
+    act(() => useUiStore.getState().setGlobalSearchOpen(true, "invoice"));
+    expect((screen.getByTestId("global-search-input") as HTMLInputElement).value).toBe("invoice");
+    act(() => useUiStore.getState().setGlobalSearchOpen(false));
   });
 });

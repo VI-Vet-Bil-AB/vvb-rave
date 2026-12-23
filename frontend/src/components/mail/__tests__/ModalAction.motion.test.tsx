@@ -65,6 +65,7 @@ const {
     shortcutOverrides: {},
     effectiveAnimationMode: "medium" as "rich" | "medium" | "subtle" | "off",
     commandPaletteOpen: false,
+    commandPaletteSeed: "",
     activeFolder: "INBOX",
     selectedMessageUid: 1 as number | null,
     selectedMessageUids: [101, 102] as number[],

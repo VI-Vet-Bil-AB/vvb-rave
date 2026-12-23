@@ -24,7 +24,7 @@ import {
 import { matchRanges, searchTermPattern } from "@/lib/highlight";
 import { formatDate, formatDateTime, formatListDate } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
-import { shortcutHint, useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
+import { isDialogKey, shortcutHint, useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
 import { cn } from "@/lib/utils";
 import { useUiStore } from "@/stores/useUiStore";
 
@@ -84,7 +84,8 @@ function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const isMobile = useIsMobile();
   const inputRef = useRef<HTMLInputElement>(null);
   const listId = useId();
-  const [query, setQuery] = useState("");
+  // Opened from the command palette with its key: starts with what was typed there.
+  const [query, setQuery] = useState(() => useUiStore.getState().globalSearchSeed);
   const [active, setActive] = useState(0);
   const typed = query.trim();
   const q = useDebouncedValue(typed, 200);
@@ -101,7 +102,8 @@ function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
   const { data: chatState } = useChatState();
   const chatOn = chatIsOn(chatState);
   const { data: rooms } = useChatRooms(chatOn);
-  const paletteKey = shortcutHint(useShortcutBindings(), "commandPalette");
+  const bindings = useShortcutBindings();
+  const paletteKey = shortcutHint(bindings, "commandPalette");
 
   const sections = useSections({ typed, result, chatOn, rooms: rooms?.rooms ?? [] });
   const rows = useMemo(() => sections.flatMap((s) => s.rows), [sections]);
@@ -120,10 +122,10 @@ function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     row.run(newWindow);
   };
 
-  // The commands live in the command palette: from here, the footer's link or its key.
-  const openCommands = () => {
+  // The commands live in the command palette: from here, the footer's link or its key (which takes the text along).
+  const openCommands = (text = "") => {
     onClose();
-    useUiStore.getState().setCommandPaletteOpen(true);
+    useUiStore.getState().setCommandPaletteOpen(true, text);
   };
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -141,14 +143,14 @@ function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
     } else if (e.key === "Enter") {
       e.preventDefault();
       if (current >= 0) run(rows[current], e.ctrlKey || e.metaKey);
-    } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "k") {
+    } else if (isDialogKey(bindings, "globalSearch", e.nativeEvent)) {
       // The key that opened it closes it.
       e.preventDefault();
       onClose();
-    } else if (paletteKey && (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "p") {
-      // The command palette's key goes on to it (and does not print the page).
+    } else if (isDialogKey(bindings, "commandPalette", e.nativeEvent)) {
+      // The command palette's key goes on to it with what was typed (and does not print the page).
       e.preventDefault();
-      openCommands();
+      openCommands(typed);
     }
   };
 
@@ -271,7 +273,7 @@ function GlobalSearchDialog({ onClose }: { onClose: () => void }) {
         <span className="hidden min-w-0 flex-1 md:block">{t("keys")}</span>
         <button
           type="button"
-          onClick={openCommands}
+          onClick={() => openCommands()}
           className="ml-auto flex shrink-0 items-center gap-1.5 rounded px-1.5 py-1 hover:bg-accent hover:text-foreground"
           data-testid="global-search-commands"
         >
