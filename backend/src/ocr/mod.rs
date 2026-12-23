@@ -22,6 +22,7 @@ pub mod order;
 pub mod pdf;
 pub mod pdf_thumb;
 pub mod psd;
+pub mod qr;
 pub mod render;
 pub mod searchable;
 #[cfg(feature = "ocr")]

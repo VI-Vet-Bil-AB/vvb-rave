@@ -1,4 +1,5 @@
-//! The first page of a PDF as a JPEG, for the thumbnails of Files: hayro
+//! The first page of a PDF as a JPEG, for the thumbnails of Files, and its
+//! first pages in grey, for the QR codes of invoices (`super::qr`): hayro
 //! (the renderer on top of hayro-interpret, which reads the text layers for
 //! search) draws it on white. Runs only in the OCR worker process
 //! (`ocr-worker --kind pdf-jpeg`, see `super::render::pdf_to_jpeg`) with
@@ -18,9 +19,12 @@ use hayro::{PixmapSettings, RenderCache, RenderSettings};
 use image::{DynamicImage, RgbImage};
 
 use super::decode::DecodeError;
+use super::gray::{Gray, luma};
 
 /// The long side of the image, pixels, at most (whatever is asked).
 pub const MAX_SIDE: u32 = 1024;
+/// The long side of a page rendered in grey (`pages_gray`, for QR codes), at most.
+pub const MAX_GRAY_SIDE: u32 = 3000;
 /// The long side of the page, points (1/72 inch), at most: 200 inches, the
 /// limit of the PDF format.
 pub const MAX_PAGE_SIDE: f32 = 14_400.0;
@@ -31,20 +35,15 @@ pub fn is_pdf(data: &[u8]) -> bool {
     data[..data.len().min(1024)].windows(5).any(|w| w == b"%PDF-")
 }
 
-/// The first page of the PDF `data` as a JPEG, on white, `max_side` pixels
-/// (up to [`MAX_SIDE`]) on its long side.
-pub fn first_page_jpeg(data: &[u8], max_side: u32, quality: u8) -> Result<Vec<u8>, DecodeError> {
+/// A page rendered on white, `side` pixels on its long side: (width,
+/// height, RGB).
+fn render_page(page: &hayro::hayro_syntax::page::Page<'_>, side: u32) -> Result<(u32, u32, Vec<u8>), DecodeError> {
     let bad = |what: &str| DecodeError::Invalid(what.to_string());
-    let pdf = Pdf::new(data.to_vec()).map_err(|e| match e {
-        LoadPdfError::Decryption(_) => bad("PDF: encrypted"),
-        LoadPdfError::Invalid => bad("PDF: damaged or not a PDF"),
-    })?;
-    let page = pdf.pages().first().ok_or_else(|| bad("PDF: no pages"))?;
     let (w, h) = page.render_dimensions();
     if !(w.is_finite() && h.is_finite() && w > 0.0 && h > 0.0) || w.max(h) > MAX_PAGE_SIDE {
         return Err(DecodeError::Invalid(format!("PDF: a page of {w}x{h} pt")));
     }
-    let side = max_side.clamp(1, MAX_SIDE) as f32;
+    let side = side as f32;
     // hayro rounds the size down: half a pixel more gives the long side in full.
     let scale = (side + 0.5) / w.max(h);
     if w.min(h) * scale < 1.0 {
@@ -62,11 +61,57 @@ pub fn first_page_jpeg(data: &[u8], max_side: u32, quality: u8) -> Result<Vec<u8
     // Premultiplied RGBA over white (the background is opaque, so this only
     // matters if something was left transparent).
     let rgb: Vec<u8> = pixmap.data().iter().flat_map(|p| [p.r, p.g, p.b].map(|c| c.saturating_add(255 - p.a))).collect();
+    Ok((pw, ph, rgb))
+}
+
+fn open(data: &[u8]) -> Result<Pdf, DecodeError> {
+    let bad = |what: &str| DecodeError::Invalid(what.to_string());
+    Pdf::new(data.to_vec()).map_err(|e| match e {
+        LoadPdfError::Decryption(_) => bad("PDF: encrypted"),
+        LoadPdfError::Invalid => bad("PDF: damaged or not a PDF"),
+    })
+}
+
+/// The first page of the PDF `data` as a JPEG, on white, `max_side` pixels
+/// (up to [`MAX_SIDE`]) on its long side.
+pub fn first_page_jpeg(data: &[u8], max_side: u32, quality: u8) -> Result<Vec<u8>, DecodeError> {
+    let bad = |what: &str| DecodeError::Invalid(what.to_string());
+    let pdf = open(data)?;
+    let page = pdf.pages().first().ok_or_else(|| bad("PDF: no pages"))?;
+    let (pw, ph, rgb) = render_page(page, max_side.clamp(1, MAX_SIDE))?;
     let img = RgbImage::from_raw(pw, ph, rgb).ok_or_else(|| bad("PDF: rendered pixels"))?;
     let mut out = Vec::new();
     let enc = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, quality.clamp(1, 100));
     DynamicImage::ImageRgb8(img).write_with_encoder(enc).map_err(|e| DecodeError::Invalid(format!("JPEG: {e}")))?;
     Ok(out)
+}
+
+/// The first `max_pages` pages of the PDF `data` rendered in grey on white,
+/// `side` pixels (up to [`MAX_GRAY_SIDE`]) on the long side, each passed to
+/// `page` (false stops). A page that cannot be rendered is passed over; an
+/// error only when none could be.
+pub fn pages_gray(data: &[u8], max_pages: usize, side: u32, page: &mut dyn FnMut(Gray) -> bool) -> Result<usize, DecodeError> {
+    let pdf = open(data)?;
+    let (mut done, mut first_error) = (0usize, None);
+    for p in pdf.pages().iter().take(max_pages) {
+        match render_page(p, side.clamp(1, MAX_GRAY_SIDE)) {
+            Ok((w, h, rgb)) => {
+                done += 1;
+                let data = rgb.chunks_exact(3).map(|c| luma(c[0], c[1], c[2])).collect();
+                if !page(Gray { width: w, height: h, data }) {
+                    break;
+                }
+            }
+            Err(e) => {
+                first_error.get_or_insert(e);
+            }
+        }
+    }
+    match first_error {
+        Some(e) if done == 0 => Err(e),
+        None if done == 0 => Err(DecodeError::Invalid("PDF: no pages".into())),
+        _ => Ok(done),
+    }
 }
 
 #[cfg(test)]

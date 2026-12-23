@@ -284,6 +284,13 @@ keeps its pages and gets the text on top. The worker writes nothing to disk (the
 on stdout) and exits 67 when the file is not for it (text already there, signed, encrypted, too
 many pages, no words). The result is a plain PDF, not PDF/A. Mail attachments are not changed.
 
+**QR codes of invoices.** For the [payment details](files.md#document-fields) of an invoice in
+Files, `ocr-worker --kind qr --input image|pdf` finds and decodes the QR codes of a picture, or of
+the first three pages of a PDF rendered at 2400 pixels (so codes drawn as vector graphics count),
+with rqrr (pure Rust), under the limits of the picture conversions (one worker per user, two at a
+time on the server, `OCR_MEMORY_MB`, 30 s), and prints their texts as JSON. It works without the
+`ocr` feature; Tesseract is not used.
+
 **Quality and cost** (49 test pages with known text: Swedish and English prose, receipts,
 invoices, letters and two-column pages, clean, scanned and photographed, and real scans of a
 book and a court decision; issue [#98](https://github.com/henrikekblad/rave/issues/98)):
