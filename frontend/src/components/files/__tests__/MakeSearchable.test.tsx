@@ -213,6 +213,16 @@ describe("Make searchable in Files", () => {
     await waitFor(() => expect(within(screen.getByTestId("searchable-job")).getByText("Making scans searchable: 5 of 6")).toBeTruthy());
   });
 
+  it("announces the headline only, not the buttons", async () => {
+    stubFilesServer({ items: ITEMS, searchable: { candidates: [], jobs: [job({ state: "running", done: 2, finished_at: null })] } });
+    renderPanel();
+    const banner = await screen.findByTestId("searchable-job");
+    const live = within(banner).getByRole("status");
+    expect(live.textContent).toContain("Making scans searchable: 2 of 6");
+    expect(within(live).queryByRole("button")).toBeNull();
+    expect(banner.getAttribute("role")).toBeNull();
+  });
+
   it("offers no retry on a done job with nothing failed", async () => {
     stubFilesServer({ items: ITEMS, searchable: { candidates: [], jobs: [job({})] } });
     renderPanel();

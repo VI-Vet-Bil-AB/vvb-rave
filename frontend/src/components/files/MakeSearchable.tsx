@@ -150,10 +150,11 @@ function JobRow({ job }: { job: SearchableJob }) {
   else if (job.state === "failed") headline = t("failed", { error: job.error ?? "" });
   else headline = t("stopped", { done: job.done, total: job.total });
   return (
-    <div className="flex flex-col gap-1 border-b border-border bg-muted/40 px-3 py-2 text-sm sm:px-4" data-testid="searchable-job" role="status">
+    <div className="flex flex-col gap-1 border-b border-border bg-muted/40 px-3 py-2 text-sm sm:px-4" data-testid="searchable-job">
       <div className="flex items-center gap-2">
         {running ? <Loader2 className="size-4 shrink-0 animate-spin text-muted-foreground" aria-hidden /> : <ScanText className="size-4 shrink-0 text-muted-foreground" aria-hidden />}
-        <span className="min-w-0 flex-1 truncate font-medium">
+        {/* The live region is the headline only: not the buttons, nor the counts. */}
+        <span className="min-w-0 flex-1 truncate font-medium" role="status" data-testid="searchable-job-headline">
           {headline}
           {where && <span className="font-normal text-muted-foreground"> · {where}</span>}
         </span>
