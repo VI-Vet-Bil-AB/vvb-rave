@@ -7379,7 +7379,7 @@
     "import": {
       "open": "Importar",
       "title": "Importar para Arquivos",
-      "description": "Traga seus arquivos do Google Drive. Eles vão para uma pasta nova, para que nada se misture com o que já está aqui.",
+      "description": "Traga seus arquivos do Google Drive ou seus documentos do Paperless-ngx. Eles vão para uma pasta nova, para que nada se misture com o que já está aqui.",
       "driveTitle": "Google Drive",
       "driveHint": "As pastas são mantidas. Documentos, Planilhas, Apresentações e Desenhos Google viram arquivos Word, Excel, PowerPoint e PNG. Comentários, sugestões, histórico de versões e compartilhamentos não são importados. Nada muda no Google.",
       "driveNotSetUp": "O login com o Google não está configurado neste servidor. Use um arquivo do Takeout em vez disso.",
@@ -8039,7 +8039,7 @@
       "mail": "Traga e-mail de outra conta ou de um arquivo, e leve-o de volta como mbox.",
       "calendar": "Traga agendas de um arquivo ou de outra conta, e copie-as com qualquer app de agenda.",
       "contacts": "Traga contatos de um arquivo ou de outra conta, e leve-os de volta como vCard ou CSV.",
-      "files": "Traga um Google Drive ou um arquivo do Takeout, e copie seus arquivos com qualquer app WebDAV.",
+      "files": "Traga um Google Drive, um arquivo do Takeout ou um servidor Paperless-ngx, e copie seus arquivos com qualquer app WebDAV.",
       "notes": "Traga notas do Trilium, e leve-as de volta como Markdown."
     },
     "source": {

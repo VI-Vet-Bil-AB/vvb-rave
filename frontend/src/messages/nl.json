@@ -7379,7 +7379,7 @@
     "import": {
       "open": "Importeren",
       "title": "Importeren in Bestanden",
-      "description": "Haal je bestanden uit Google Drive. Ze komen in één nieuwe map, zodat niets zich mengt met wat er al staat.",
+      "description": "Haal je bestanden uit Google Drive of je documenten uit Paperless-ngx. Ze komen in één nieuwe map, zodat niets zich mengt met wat er al staat.",
       "driveTitle": "Google Drive",
       "driveHint": "De mappen blijven behouden. Google Documenten, Spreadsheets, Presentaties en Tekeningen worden Word-, Excel-, PowerPoint- en PNG-bestanden. Opmerkingen, suggesties, versiegeschiedenis en delen worden niet geïmporteerd. Bij Google verandert niets.",
       "driveNotSetUp": "Inloggen met Google is niet ingesteld op deze server. Gebruik in plaats daarvan een Takeout-archief.",
@@ -8039,7 +8039,7 @@
       "mail": "Haal e-mail binnen uit een ander account of een bestand, en neem die weer mee als mbox.",
       "calendar": "Haal agenda's binnen uit een bestand of een ander account, en kopieer ze weer met elke agenda-app.",
       "contacts": "Haal contacten binnen uit een bestand of een ander account, en neem ze weer mee als vCard of CSV.",
-      "files": "Haal een Google Drive of een Takeout-archief binnen, en kopieer je bestanden weer met elke WebDAV-app.",
+      "files": "Haal een Google Drive, een Takeout-archief of een Paperless-ngx-server binnen, en kopieer je bestanden weer met elke WebDAV-app.",
       "notes": "Haal notities binnen uit Trilium, en neem ze weer mee als Markdown."
     },
     "source": {

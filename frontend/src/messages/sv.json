@@ -7379,7 +7379,7 @@
     "import": {
       "open": "Importera",
       "title": "Importera till Filer",
-      "description": "Hämta dina filer från Google Drive. De hamnar i en ny mapp, så inget blandas med det som redan finns här.",
+      "description": "Hämta dina filer från Google Drive eller dina dokument från Paperless-ngx. De hamnar i en ny mapp, så inget blandas med det som redan finns här.",
       "driveTitle": "Google Drive",
       "driveHint": "Mapparna behålls. Google Dokument, Kalkylark, Presentationer och Teckningar blir Word-, Excel-, PowerPoint- och PNG-filer. Kommentarer, förslag, versionshistorik och delningar importeras inte. Inget ändras hos Google.",
       "driveNotSetUp": "Inloggning med Google är inte konfigurerad på den här servern. Använd ett Takeout-arkiv i stället.",
@@ -8039,7 +8039,7 @@
       "mail": "Ta in e-post från ett annat konto eller en fil, och ta ut den igen som mbox.",
       "calendar": "Ta in kalendrar från en fil eller ett annat konto, och kopiera ut dem med valfri kalenderapp.",
       "contacts": "Ta in kontakter från en fil eller ett annat konto, och ta ut dem som vCard eller CSV.",
-      "files": "Ta in en Google Drive eller ett Takeout-arkiv, och kopiera ut dina filer med valfri WebDAV-app.",
+      "files": "Ta in en Google Drive, ett Takeout-arkiv eller en Paperless-ngx-server, och kopiera ut dina filer med valfri WebDAV-app.",
       "notes": "Ta in anteckningar från Trilium, och ta ut dem som Markdown."
     },
     "source": {

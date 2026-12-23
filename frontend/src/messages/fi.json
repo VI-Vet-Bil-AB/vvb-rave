@@ -7379,7 +7379,7 @@
     "import": {
       "open": "Tuo",
       "title": "Tuo Tiedostoihin",
-      "description": "Tuo tiedostosi Google Drivesta. Ne tulevat yhteen uuteen kansioon, joten mikään ei sekoitu täällä jo oleviin.",
+      "description": "Tuo tiedostosi Google Drivesta tai asiakirjasi Paperless-ngx:stä. Ne tulevat yhteen uuteen kansioon, joten mikään ei sekoitu täällä jo oleviin.",
       "driveTitle": "Google Drive",
       "driveHint": "Kansiot säilyvät. Google Docs-, Sheets-, Slides- ja Drawings-tiedostoista tulee Word-, Excel-, PowerPoint- ja PNG-tiedostoja. Kommentteja, ehdotuksia, versiohistoriaa ja jakoja ei tuoda. Googlessa ei muutu mitään.",
       "driveNotSetUp": "Google-kirjautumista ei ole määritetty tälle palvelimelle. Käytä sen sijaan Takeout-arkistoa.",
@@ -8039,7 +8039,7 @@
       "mail": "Tuo sähköposti toiselta tililtä tai tiedostosta ja vie se taas pois mbox-muodossa.",
       "calendar": "Tuo kalenterit tiedostosta tai toiselta tililtä ja kopioi ne pois millä tahansa kalenterisovelluksella.",
       "contacts": "Tuo yhteystiedot tiedostosta tai toiselta tililtä ja vie ne pois vCard- tai CSV-muodossa.",
-      "files": "Tuo Google Drive tai Takeout-arkisto ja kopioi tiedostosi pois millä tahansa WebDAV-sovelluksella.",
+      "files": "Tuo Google Drive, Takeout-arkisto tai Paperless-ngx-palvelin ja kopioi tiedostosi pois millä tahansa WebDAV-sovelluksella.",
       "notes": "Tuo muistiinpanot Triliumista ja vie ne pois Markdownina."
     },
     "source": {

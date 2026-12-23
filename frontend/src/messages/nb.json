@@ -7379,7 +7379,7 @@
     "import": {
       "open": "Importer",
       "title": "Importer til Filer",
-      "description": "Hent filene dine fra Google Disk. De havner i én ny mappe, så ingenting blandes med det som allerede er her.",
+      "description": "Hent filene dine fra Google Disk eller dokumentene dine fra Paperless-ngx. De havner i én ny mappe, så ingenting blandes med det som allerede er her.",
       "driveTitle": "Google Disk",
       "driveHint": "Mappene beholdes. Google Dokumenter, Regneark, Presentasjoner og Tegninger blir Word-, Excel-, PowerPoint- og PNG-filer. Kommentarer, forslag, versjonslogg og deling importeres ikke. Ingenting endres hos Google.",
       "driveNotSetUp": "Pålogging med Google er ikke satt opp på denne serveren. Bruk et Takeout-arkiv i stedet.",
@@ -8039,7 +8039,7 @@
       "mail": "Ta inn e-post fra en annen konto eller en fil, og ta den ut igjen som mbox.",
       "calendar": "Ta inn kalendere fra en fil eller en annen konto, og kopier dem ut med en hvilken som helst kalenderapp.",
       "contacts": "Ta inn kontakter fra en fil eller en annen konto, og ta dem ut som vCard eller CSV.",
-      "files": "Ta inn Google Disk eller et Takeout-arkiv, og kopier filene dine ut med en hvilken som helst WebDAV-app.",
+      "files": "Ta inn Google Disk, et Takeout-arkiv eller en Paperless-ngx-server, og kopier filene dine ut med en hvilken som helst WebDAV-app.",
       "notes": "Ta inn notater fra Trilium, og ta dem ut som Markdown."
     },
     "source": {

@@ -7379,7 +7379,7 @@
     "import": {
       "open": "Importér",
       "title": "Importér til Filer",
-      "description": "Hent dine filer fra Google Drev. De lægges i én ny mappe, så intet blandes med det, der allerede er her.",
+      "description": "Hent dine filer fra Google Drev eller dine dokumenter fra Paperless-ngx. De lægges i én ny mappe, så intet blandes med det, der allerede er her.",
       "driveTitle": "Google Drev",
       "driveHint": "Mapperne bevares. Google Docs, Sheets, Slides og Tegninger bliver til Word-, Excel-, PowerPoint- og PNG-filer. Kommentarer, forslag, versionshistorik og deling importeres ikke. Intet ændres hos Google.",
       "driveNotSetUp": "Log ind med Google er ikke sat op på denne server. Brug et Takeout-arkiv i stedet.",
@@ -8039,7 +8039,7 @@
       "mail": "Tag mail ind fra en anden konto eller en fil, og tag den ud igen som mbox.",
       "calendar": "Tag kalendere ind fra en fil eller en anden konto, og kopiér dem ud med en vilkårlig kalenderapp.",
       "contacts": "Tag kontakter ind fra en fil eller en anden konto, og tag dem ud som vCard eller CSV.",
-      "files": "Tag et Google Drev eller et Takeout-arkiv ind, og kopiér dine filer ud med en vilkårlig WebDAV-app.",
+      "files": "Tag et Google Drev, et Takeout-arkiv eller en Paperless-ngx-server ind, og kopiér dine filer ud med en vilkårlig WebDAV-app.",
       "notes": "Tag noter ind fra Trilium, og tag dem ud som Markdown."
     },
     "source": {
