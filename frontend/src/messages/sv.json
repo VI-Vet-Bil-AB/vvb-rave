@@ -5041,7 +5041,9 @@
       "externalInviteInvalid": "Länken fungerar inte längre. Be om en ny.",
       "externalBadPassword": "Lösenordet måste vara 10 till 256 tecken.",
       "externalMixedBrowser": "Webbläsaren är inloggad med en annan sorts konto. Logga ut från det först, eller använd en annan webbläsare.",
-      "externalMailFailed": "Mejlet kunde inte skickas."
+      "externalMailFailed": "Mejlet kunde inte skickas.",
+      "externalBusy": "Servern är upptagen. Försök igen om en stund.",
+      "externalResendLimit": "Inbjudan har skickats flera gånger nyss. Vänta några minuter innan du skickar den igen."
     }
   },
   "compose": {

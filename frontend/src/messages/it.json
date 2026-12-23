@@ -5041,7 +5041,9 @@
       "externalInviteInvalid": "Questo link non funziona più. Chiedine uno nuovo.",
       "externalBadPassword": "La password deve avere da 10 a 256 caratteri.",
       "externalMixedBrowser": "Questo browser ha effettuato l'accesso con un altro tipo di account. Esci prima da quello, o usa un altro browser.",
-      "externalMailFailed": "Non è stato possibile inviare l'email."
+      "externalMailFailed": "Non è stato possibile inviare l'email.",
+      "externalBusy": "Il server è occupato. Riprova tra un momento.",
+      "externalResendLimit": "L’invito è stato appena inviato più volte. Attendi qualche minuto prima di inviarlo di nuovo."
     }
   },
   "compose": {

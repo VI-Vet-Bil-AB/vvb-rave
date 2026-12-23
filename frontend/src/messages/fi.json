@@ -5041,7 +5041,9 @@
       "externalInviteInvalid": "Linkki ei enää toimi. Pyydä uusi.",
       "externalBadPassword": "Salasanan on oltava 10–256 merkkiä.",
       "externalMixedBrowser": "Selain on kirjautunut toisenlaisella tilillä. Kirjaudu siitä ensin ulos tai käytä toista selainta.",
-      "externalMailFailed": "Sähköpostia ei voitu lähettää."
+      "externalMailFailed": "Sähköpostia ei voitu lähettää.",
+      "externalBusy": "Palvelin on varattu. Yritä hetken kuluttua uudelleen.",
+      "externalResendLimit": "Kutsu on juuri lähetetty useita kertoja. Odota muutama minuutti ennen kuin lähetät sen uudelleen."
     }
   },
   "compose": {

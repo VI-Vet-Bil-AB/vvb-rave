@@ -5041,7 +5041,9 @@
       "externalInviteInvalid": "Este enlace ya no funciona. Pide uno nuevo.",
       "externalBadPassword": "La contraseña debe tener de 10 a 256 caracteres.",
       "externalMixedBrowser": "Este navegador tiene la sesión iniciada con otro tipo de cuenta. Ciérrala primero, o usa otro navegador.",
-      "externalMailFailed": "No se pudo enviar el correo."
+      "externalMailFailed": "No se pudo enviar el correo.",
+      "externalBusy": "El servidor está ocupado. Inténtalo de nuevo en un momento.",
+      "externalResendLimit": "La invitación se acaba de enviar varias veces. Espera unos minutos antes de volver a enviarla."
     }
   },
   "compose": {

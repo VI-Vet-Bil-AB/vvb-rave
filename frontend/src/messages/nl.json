@@ -5041,7 +5041,9 @@
       "externalInviteInvalid": "Deze link werkt niet meer. Vraag om een nieuwe.",
       "externalBadPassword": "Het wachtwoord moet 10 tot 256 tekens lang zijn.",
       "externalMixedBrowser": "Deze browser is aangemeld met een ander soort account. Meld je daar eerst af, of gebruik een andere browser.",
-      "externalMailFailed": "De e-mail kon niet worden verstuurd."
+      "externalMailFailed": "De e-mail kon niet worden verstuurd.",
+      "externalBusy": "De server is bezet. Probeer het zo meteen opnieuw.",
+      "externalResendLimit": "De uitnodiging is net meerdere keren verstuurd. Wacht een paar minuten voordat je hem opnieuw verstuurt."
     }
   },
   "compose": {

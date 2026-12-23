@@ -5041,7 +5041,9 @@
       "externalInviteInvalid": "This link does not work any more. Ask for a new one.",
       "externalBadPassword": "The password must be 10 to 256 characters.",
       "externalMixedBrowser": "This browser is signed in to another kind of account. Sign out of it first, or use another browser.",
-      "externalMailFailed": "The email could not be sent."
+      "externalMailFailed": "The email could not be sent.",
+      "externalBusy": "The server is busy. Try again in a moment.",
+      "externalResendLimit": "The invitation was sent several times just now. Wait a few minutes before sending it again."
     }
   },
   "compose": {

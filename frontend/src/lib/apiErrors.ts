@@ -252,6 +252,8 @@ export const SERVER_ERROR_KEYS = {
   FILES_EXTERNAL_BAD_PASSWORD: "externalBadPassword",
   FILES_EXTERNAL_MIXED_BROWSER: "externalMixedBrowser",
   FILES_EXTERNAL_MAIL_FAILED: "externalMailFailed",
+  FILES_EXTERNAL_BUSY: "externalBusy",
+  FILES_EXTERNAL_RESEND_LIMIT: "externalResendLimit",
   DOC_NAME_TAKEN: "docNameTaken",
   DOC_ASN_TAKEN: "docAsnTaken",
 } as const;

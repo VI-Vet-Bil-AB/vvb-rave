@@ -5041,7 +5041,9 @@
       "externalInviteInvalid": "Dieser Link funktioniert nicht mehr. Bitten Sie um einen neuen.",
       "externalBadPassword": "Das Passwort muss 10 bis 256 Zeichen lang sein.",
       "externalMixedBrowser": "Dieser Browser ist mit einer anderen Kontoart angemeldet. Melden Sie sich zuerst ab oder nutzen Sie einen anderen Browser.",
-      "externalMailFailed": "Die E-Mail konnte nicht gesendet werden."
+      "externalMailFailed": "Die E-Mail konnte nicht gesendet werden.",
+      "externalBusy": "Der Server ist ausgelastet. Versuche es gleich noch einmal.",
+      "externalResendLimit": "Die Einladung wurde gerade mehrmals gesendet. Warte ein paar Minuten, bevor du sie erneut sendest."
     }
   },
   "compose": {

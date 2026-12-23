@@ -5041,7 +5041,9 @@
       "externalInviteInvalid": "Linket virker ikke længere. Bed om et nyt.",
       "externalBadPassword": "Adgangskoden skal være 10 til 256 tegn.",
       "externalMixedBrowser": "Browseren er logget ind med en anden slags konto. Log ud af den først, eller brug en anden browser.",
-      "externalMailFailed": "E-mailen kunne ikke sendes."
+      "externalMailFailed": "E-mailen kunne ikke sendes.",
+      "externalBusy": "Serveren har travlt. Prøv igen om et øjeblik.",
+      "externalResendLimit": "Invitationen er sendt flere gange lige nu. Vent et par minutter, før du sender den igen."
     }
   },
   "compose": {
