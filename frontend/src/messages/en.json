@@ -1876,6 +1876,11 @@
         "description": "Save scans and photos of documents as searchable PDFs",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, text layer"
       },
+      "searchableExisting": {
+        "label": "Make existing scans searchable",
+        "description": "Searchable PDFs of the scans already in Files",
+        "keywords": "make existing scans searchable, existing files, old scans, searchable pdf, ocr, text layer"
+      },
       "activityLog": {
         "label": "Activity log",
         "description": "What Rave did for you: fetches, cleanup and moves at your other accounts",
@@ -3501,7 +3506,14 @@
       "scans": "Scans and photos of documents",
       "searchablePdf": "Make scans searchable",
       "searchablePdfHint": "When Rave reads the text of a scan or a photo of a document, it saves it as a PDF you can search and copy text from, as a new version: the pages look the same, with the text on them. A photo becomes a PDF (receipt.jpg becomes receipt.pdf). The original stays as the version before, kept for good; restore it to get it back. For files added or changed after this is turned on.",
-      "searchablePdfNoOcr": "Needs text recognition (OCR), which is off on this server: nothing is made until an administrator turns it on."
+      "searchablePdfNoOcr": "Needs text recognition (OCR), which is off on this server: nothing is made until an administrator turns it on.",
+      "existing": "Make existing scans searchable",
+      "existingHint": "Scans and photos of documents already in Files: each gets a searchable PDF as its new version, in the background.",
+      "existingButton": "Start",
+      "askTitle": "Also make existing scans searchable?",
+      "askText": "The switch is for files added or changed from now on. Rave can also make the scans and photos of documents already in Files searchable, in the background; the originals stay as the version before.",
+      "askAll": "Make existing scans searchable",
+      "askSkip": "Not now"
     },
     "activity": {
       "title": "Activity",
@@ -6905,6 +6917,36 @@
       "tooLarge": "The scan is too large (at most 50 MB).",
       "failed": "The scan could not be read. Try again."
     },
+    "searchable": {
+      "make": "Make searchable",
+      "readAgain": "Read the text again",
+      "makeFolder": "Make scans in this folder searchable…",
+      "folderTitle": "Make the scans in {name} searchable",
+      "folderText": "Pictures and scanned PDFs without text get a searchable PDF as their new version, in the background. The original stays as the version before; restore it to get it back.",
+      "subfolders": "Include subfolders",
+      "started": "Making scans searchable in the background",
+      "startFailed": "Could not start",
+      "readAgainStarted": "Reading the text again in the background",
+      "readAgainFailed": "Could not read the text again",
+      "running": "Making scans searchable: {done} of {total}",
+      "stopping": "Stopping…",
+      "done": "Scans made searchable",
+      "failed": "Stopped: {error}",
+      "stopped": "Stopped at {done} of {total}",
+      "in": "in {name}",
+      "stop": "Stop",
+      "resume": "Resume",
+      "dismiss": "Dismiss",
+      "progress": "Progress",
+      "counts": {
+        "made": "{count, plural, one {# made searchable} other {# made searchable}}",
+        "alreadyText": "{count, plural, one {# already had text} other {# already had text}}",
+        "notReadable": "{count, plural, one {# not a readable scan} other {# not readable scans}}",
+        "tooLarge": "{count, plural, one {# too large} other {# too large}}",
+        "quotaFull": "{count, plural, one {# did not fit the quota} other {# did not fit the quota}}",
+        "failed": "{count, plural, one {# failed (try again later)} other {# failed (try again later)}}"
+      }
+    },
     "cannotMoveIntoItself": "A folder can't go into itself or a folder inside it.",
     "saveToFilesTitle": "Save to Files",
     "saveToDefault": "Save to “My files › Saved from mail”",
@@ -7049,6 +7091,8 @@
       "madeSearchable": "Made searchable",
       "madeSearchableFrom": "from {name}",
       "madeSearchableHint": "A searchable PDF made from the version before it",
+      "makeSearchableHint": "Make a searchable PDF of this scan as its new version; the original stays as the version before",
+      "readAgainHint": "Run text recognition (OCR) on this file again, for the search",
       "downloadVersion": "Download the version of {date}",
       "pin": "Keep this version",
       "unpin": "Stop keeping this version",

@@ -1876,6 +1876,11 @@
         "description": "Scans und Fotos von Dokumenten als durchsuchbare PDFs speichern",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, durchsuchbares pdf, scannen, archiv, textebene"
       },
+      "searchableExisting": {
+        "label": "Vorhandene Scans durchsuchbar machen",
+        "description": "Durchsuchbare PDFs der Scans, die schon in Dateien sind",
+        "keywords": "make existing scans searchable, vorhandene scans, alte scans, durchsuchbares pdf, ocr, textebene"
+      },
       "activityLog": {
         "label": "Aktivitätsprotokoll",
         "description": "Was Rave für Sie getan hat: Abrufe, Aufräumen und Verschieben in Ihren anderen Konten",
@@ -3501,7 +3506,14 @@
       "scans": "Scans und Fotos von Dokumenten",
       "searchablePdf": "Scans durchsuchbar machen",
       "searchablePdfHint": "Wenn Rave den Text eines Scans oder eines Fotos eines Dokuments liest, speichert es ihn als PDF, in dem du suchen und Text kopieren kannst, als neue Version: Die Seiten sehen gleich aus, mit dem Text darauf. Ein Foto wird zum PDF (beleg.jpg wird beleg.pdf). Das Original bleibt als vorherige Version dauerhaft erhalten; stelle es wieder her, um es zurückzubekommen. Für Dateien, die hinzugefügt oder geändert werden, nachdem dies eingeschaltet ist.",
-      "searchablePdfNoOcr": "Braucht Texterkennung (OCR), die auf diesem Server aus ist: Es wird nichts erstellt, bis ein Administrator sie einschaltet."
+      "searchablePdfNoOcr": "Braucht Texterkennung (OCR), die auf diesem Server aus ist: Es wird nichts erstellt, bis ein Administrator sie einschaltet.",
+      "existing": "Vorhandene Scans durchsuchbar machen",
+      "existingHint": "Scans und Fotos von Dokumenten, die schon in Dateien sind: Jeder bekommt ein durchsuchbares PDF als neue Version, im Hintergrund.",
+      "existingButton": "Starten",
+      "askTitle": "Auch vorhandene Scans durchsuchbar machen?",
+      "askText": "Der Schalter gilt für Dateien, die ab jetzt hinzugefügt oder geändert werden. Rave kann auch die Scans und Fotos von Dokumenten, die schon in Dateien sind, im Hintergrund durchsuchbar machen; die Originale bleiben als vorherige Version.",
+      "askAll": "Vorhandene Scans durchsuchbar machen",
+      "askSkip": "Nicht jetzt"
     },
     "activity": {
       "title": "Aktivität",
@@ -6905,6 +6917,36 @@
       "tooLarge": "Der Scan ist zu groß (höchstens 50 MB).",
       "failed": "Der Scan konnte nicht gelesen werden. Versuche es erneut."
     },
+    "searchable": {
+      "make": "Durchsuchbar machen",
+      "readAgain": "Text erneut lesen",
+      "makeFolder": "Scans in diesem Ordner durchsuchbar machen…",
+      "folderTitle": "Die Scans in {name} durchsuchbar machen",
+      "folderText": "Bilder und gescannte PDFs ohne Text bekommen ein durchsuchbares PDF als neue Version, im Hintergrund. Das Original bleibt als vorherige Version; stelle es wieder her, um es zurückzubekommen.",
+      "subfolders": "Unterordner einbeziehen",
+      "started": "Scans werden im Hintergrund durchsuchbar gemacht",
+      "startFailed": "Konnte nicht starten",
+      "readAgainStarted": "Text wird im Hintergrund erneut gelesen",
+      "readAgainFailed": "Text konnte nicht erneut gelesen werden",
+      "running": "Scans werden durchsuchbar gemacht: {done} von {total}",
+      "stopping": "Wird angehalten…",
+      "done": "Scans durchsuchbar gemacht",
+      "failed": "Angehalten: {error}",
+      "stopped": "Angehalten bei {done} von {total}",
+      "in": "in {name}",
+      "stop": "Anhalten",
+      "resume": "Fortsetzen",
+      "dismiss": "Schließen",
+      "progress": "Fortschritt",
+      "counts": {
+        "made": "{count, plural, one {# durchsuchbar gemacht} other {# durchsuchbar gemacht}}",
+        "alreadyText": "{count, plural, one {# hatte schon Text} other {# hatten schon Text}}",
+        "notReadable": "{count, plural, one {# kein lesbarer Scan} other {# keine lesbaren Scans}}",
+        "tooLarge": "{count, plural, one {# zu groß} other {# zu groß}}",
+        "quotaFull": "{count, plural, one {# passte nicht ins Kontingent} other {# passten nicht ins Kontingent}}",
+        "failed": "{count, plural, one {# fehlgeschlagen (später erneut versuchen)} other {# fehlgeschlagen (später erneut versuchen)}}"
+      }
+    },
     "cannotMoveIntoItself": "Ein Ordner kann nicht in sich selbst oder in einen Ordner darin verschoben werden.",
     "saveToFilesTitle": "In Dateien speichern",
     "saveToDefault": "In „Meine Dateien › Saved from mail“ speichern",
@@ -7049,6 +7091,8 @@
       "madeSearchable": "Durchsuchbar gemacht",
       "madeSearchableFrom": "aus {name}",
       "madeSearchableHint": "Ein durchsuchbares PDF aus der Version davor",
+      "makeSearchableHint": "Ein durchsuchbares PDF dieses Scans als neue Version erstellen; das Original bleibt als vorherige Version",
+      "readAgainHint": "Texterkennung (OCR) für diese Datei erneut ausführen, für die Suche",
       "downloadVersion": "Version vom {date} herunterladen",
       "pin": "Diese Version behalten",
       "unpin": "Diese Version nicht mehr behalten",

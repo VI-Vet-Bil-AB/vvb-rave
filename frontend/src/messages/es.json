@@ -1876,6 +1876,11 @@
         "description": "Guardar escaneos y fotos de documentos como PDF buscables",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf buscable, escanear, archivo, capa de texto"
       },
+      "searchableExisting": {
+        "label": "Hacer buscables los escaneos existentes",
+        "description": "PDF buscables de los escaneos que ya están en Archivos",
+        "keywords": "make existing scans searchable, escaneos existentes, escaneos antiguos, pdf buscable, ocr, capa de texto"
+      },
       "activityLog": {
         "label": "Registro de actividad",
         "description": "Lo que Rave hizo por ti: recogidas, limpieza y movimientos en tus otras cuentas",
@@ -3501,7 +3506,14 @@
       "scans": "Escaneos y fotos de documentos",
       "searchablePdf": "Hacer buscables los escaneos",
       "searchablePdfHint": "Cuando Rave lee el texto de un escaneo o de una foto de un documento, lo guarda como un PDF en el que puedes buscar y copiar texto, como una nueva versión: las páginas se ven igual, con el texto encima. Una foto pasa a ser un PDF (recibo.jpg pasa a ser recibo.pdf). El original queda como la versión anterior, guardada para siempre; restáurala para recuperarlo. Para los archivos añadidos o cambiados después de activarlo.",
-      "searchablePdfNoOcr": "Necesita reconocimiento de texto (OCR), que está desactivado en este servidor: no se crea nada hasta que un administrador lo active."
+      "searchablePdfNoOcr": "Necesita reconocimiento de texto (OCR), que está desactivado en este servidor: no se crea nada hasta que un administrador lo active.",
+      "existing": "Hacer buscables los escaneos existentes",
+      "existingHint": "Escaneos y fotos de documentos que ya están en Archivos: cada uno recibe un PDF buscable como nueva versión, en segundo plano.",
+      "existingButton": "Iniciar",
+      "askTitle": "¿Hacer buscables también los escaneos existentes?",
+      "askText": "El interruptor vale para los archivos añadidos o cambiados a partir de ahora. Rave también puede hacer buscables, en segundo plano, los escaneos y fotos de documentos que ya están en Archivos; los originales quedan como la versión anterior.",
+      "askAll": "Hacer buscables los escaneos existentes",
+      "askSkip": "Ahora no"
     },
     "activity": {
       "title": "Actividad",
@@ -6905,6 +6917,36 @@
       "tooLarge": "El escaneo es demasiado grande (máximo 50 MB).",
       "failed": "No se pudo leer el escaneo. Inténtalo de nuevo."
     },
+    "searchable": {
+      "make": "Hacer buscable",
+      "readAgain": "Volver a leer el texto",
+      "makeFolder": "Hacer buscables los escaneos de esta carpeta…",
+      "folderTitle": "Hacer buscables los escaneos de {name}",
+      "folderText": "Las imágenes y los PDF escaneados sin texto reciben un PDF buscable como nueva versión, en segundo plano. El original queda como la versión anterior; restáurala para recuperarlo.",
+      "subfolders": "Incluir subcarpetas",
+      "started": "Haciendo buscables los escaneos en segundo plano",
+      "startFailed": "No se pudo iniciar",
+      "readAgainStarted": "Volviendo a leer el texto en segundo plano",
+      "readAgainFailed": "No se pudo volver a leer el texto",
+      "running": "Haciendo buscables los escaneos: {done} de {total}",
+      "stopping": "Deteniendo…",
+      "done": "Escaneos hechos buscables",
+      "failed": "Detenido: {error}",
+      "stopped": "Detenido en {done} de {total}",
+      "in": "en {name}",
+      "stop": "Detener",
+      "resume": "Reanudar",
+      "dismiss": "Cerrar",
+      "progress": "Progreso",
+      "counts": {
+        "made": "{count, plural, one {# hecho buscable} other {# hechos buscables}}",
+        "alreadyText": "{count, plural, one {# ya tenía texto} other {# ya tenían texto}}",
+        "notReadable": "{count, plural, one {# no es un escaneo legible} other {# no son escaneos legibles}}",
+        "tooLarge": "{count, plural, one {# demasiado grande} other {# demasiado grandes}}",
+        "quotaFull": "{count, plural, one {# no cabía en la cuota} other {# no cabían en la cuota}}",
+        "failed": "{count, plural, one {# falló (inténtalo más tarde)} other {# fallaron (inténtalo más tarde)}}"
+      }
+    },
     "cannotMoveIntoItself": "Una carpeta no puede moverse dentro de sí misma ni de una carpeta que contiene.",
     "saveToFilesTitle": "Guardar en Archivos",
     "saveToDefault": "Guardar en «Mis archivos › Saved from mail»",
@@ -7049,6 +7091,8 @@
       "madeSearchable": "Hecho buscable",
       "madeSearchableFrom": "de {name}",
       "madeSearchableHint": "Un PDF buscable hecho a partir de la versión anterior",
+      "makeSearchableHint": "Crear un PDF buscable de este escaneo como nueva versión; el original queda como la versión anterior",
+      "readAgainHint": "Volver a ejecutar el reconocimiento de texto (OCR) en este archivo, para la búsqueda",
       "downloadVersion": "Descargar la versión del {date}",
       "pin": "Conservar esta versión",
       "unpin": "Dejar de conservar esta versión",

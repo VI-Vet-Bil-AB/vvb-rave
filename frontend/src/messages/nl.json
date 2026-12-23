@@ -1876,6 +1876,11 @@
         "description": "Scans en foto's van documenten als doorzoekbare pdf's bewaren",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, doorzoekbare pdf, scannen, archief, tekstlaag"
       },
+      "searchableExisting": {
+        "label": "Bestaande scans doorzoekbaar maken",
+        "description": "Doorzoekbare pdf's van de scans die al in Bestanden staan",
+        "keywords": "make existing scans searchable, bestaande scans, oude scans, doorzoekbare pdf, ocr, tekstlaag"
+      },
       "activityLog": {
         "label": "Activiteitenlogboek",
         "description": "Wat Rave voor je deed: ophalen, opruimen en verplaatsen in je andere accounts",
@@ -3501,7 +3506,14 @@
       "scans": "Scans en foto's van documenten",
       "searchablePdf": "Scans doorzoekbaar maken",
       "searchablePdfHint": "Als Rave de tekst van een scan of een foto van een document leest, bewaart het die als een pdf waarin je kunt zoeken en tekst kunt kopiëren, als nieuwe versie: de pagina's zien er hetzelfde uit, met de tekst erop. Een foto wordt een pdf (bon.jpg wordt bon.pdf). Het origineel blijft als de vorige versie, voorgoed bewaard; zet die terug om het terug te krijgen. Voor bestanden die worden toegevoegd of gewijzigd nadat dit is ingeschakeld.",
-      "searchablePdfNoOcr": "Vereist tekstherkenning (OCR), die op deze server uit staat: er wordt niets gemaakt tot een beheerder die inschakelt."
+      "searchablePdfNoOcr": "Vereist tekstherkenning (OCR), die op deze server uit staat: er wordt niets gemaakt tot een beheerder die inschakelt.",
+      "existing": "Bestaande scans doorzoekbaar maken",
+      "existingHint": "Scans en foto's van documenten die al in Bestanden staan: elk krijgt een doorzoekbare pdf als nieuwe versie, op de achtergrond.",
+      "existingButton": "Starten",
+      "askTitle": "Ook bestaande scans doorzoekbaar maken?",
+      "askText": "De schakelaar geldt voor bestanden die vanaf nu worden toegevoegd of gewijzigd. Rave kan ook de scans en foto's van documenten die al in Bestanden staan op de achtergrond doorzoekbaar maken; de originelen blijven als de vorige versie.",
+      "askAll": "Bestaande scans doorzoekbaar maken",
+      "askSkip": "Nu niet"
     },
     "activity": {
       "title": "Activiteit",
@@ -6905,6 +6917,36 @@
       "tooLarge": "De scan is te groot (maximaal 50 MB).",
       "failed": "De scan kon niet worden gelezen. Probeer het opnieuw."
     },
+    "searchable": {
+      "make": "Doorzoekbaar maken",
+      "readAgain": "Tekst opnieuw lezen",
+      "makeFolder": "Scans in deze map doorzoekbaar maken…",
+      "folderTitle": "De scans in {name} doorzoekbaar maken",
+      "folderText": "Afbeeldingen en gescande pdf's zonder tekst krijgen een doorzoekbare pdf als nieuwe versie, op de achtergrond. Het origineel blijft als de vorige versie; zet die terug om het terug te krijgen.",
+      "subfolders": "Submappen meenemen",
+      "started": "Scans worden op de achtergrond doorzoekbaar gemaakt",
+      "startFailed": "Kon niet starten",
+      "readAgainStarted": "Tekst wordt op de achtergrond opnieuw gelezen",
+      "readAgainFailed": "Kon de tekst niet opnieuw lezen",
+      "running": "Scans doorzoekbaar maken: {done} van {total}",
+      "stopping": "Stoppen…",
+      "done": "Scans doorzoekbaar gemaakt",
+      "failed": "Gestopt: {error}",
+      "stopped": "Gestopt bij {done} van {total}",
+      "in": "in {name}",
+      "stop": "Stoppen",
+      "resume": "Hervatten",
+      "dismiss": "Sluiten",
+      "progress": "Voortgang",
+      "counts": {
+        "made": "{count, plural, one {# doorzoekbaar gemaakt} other {# doorzoekbaar gemaakt}}",
+        "alreadyText": "{count, plural, one {# had al tekst} other {# hadden al tekst}}",
+        "notReadable": "{count, plural, one {# geen leesbare scan} other {# geen leesbare scans}}",
+        "tooLarge": "{count, plural, one {# te groot} other {# te groot}}",
+        "quotaFull": "{count, plural, one {# paste niet in het quotum} other {# pasten niet in het quotum}}",
+        "failed": "{count, plural, one {# mislukt (probeer het later opnieuw)} other {# mislukt (probeer het later opnieuw)}}"
+      }
+    },
     "cannotMoveIntoItself": "Een map kan niet naar zichzelf of naar een map daarbinnen worden verplaatst.",
     "saveToFilesTitle": "Opslaan in Bestanden",
     "saveToDefault": "Opslaan in “Mijn bestanden › Saved from mail”",
@@ -7049,6 +7091,8 @@
       "madeSearchable": "Doorzoekbaar gemaakt",
       "madeSearchableFrom": "van {name}",
       "madeSearchableHint": "Een doorzoekbare pdf gemaakt van de vorige versie",
+      "makeSearchableHint": "Maak een doorzoekbare pdf van deze scan als nieuwe versie; het origineel blijft als de vorige versie",
+      "readAgainHint": "Tekstherkenning (OCR) opnieuw uitvoeren op dit bestand, voor het zoeken",
       "downloadVersion": "Versie van {date} downloaden",
       "pin": "Deze versie bewaren",
       "unpin": "Deze versie niet meer bewaren",

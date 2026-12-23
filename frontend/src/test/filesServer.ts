@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { ChatFileGroup, ChatFileItem, FileEntry, ImmichAccountView, ImmichAlbum, ImmichAsset, ImmichMonth, ImmichPerson, ImmichProblem, MailAttachmentGroup, MailAttachmentItem } from "@/types/files";
+import type { ChatFileGroup, ChatFileItem, FileEntry, SearchableJob, SearchableScope, ImmichAccountView, ImmichAlbum, ImmichAsset, ImmichMonth, ImmichPerson, ImmichProblem, MailAttachmentGroup, MailAttachmentItem } from "@/types/files";
 
 /*
  * A small Files server for tests (backend routes/files.rs): folders and
@@ -93,6 +93,8 @@ export interface FilesServerOptions {
   texts?: Record<number, string>;
   /** Thumbnail addresses (after /api, with the query) the server has none for: 415. Every other thumbnail is a small PNG. */
   noThumbs?: (string | RegExp)[];
+  /** Make searchable (routes/files_searchable.rs): the files it is offered on (the OCR on with them, off without). Jobs start running. */
+  searchable?: { candidates?: number[]; rereadable?: number[]; ocr?: boolean; jobs?: SearchableJob[] };
   /** An Immich server connected (capability `immich`): its photos, albums and what the key may do. */
   immich?: {
     assets: ImmichAsset[];
@@ -127,9 +129,9 @@ function isThumb(url: URL, path: string): boolean {
 }
 
 
-export function stubFilesServer({ items = [], groups = [], chatGroups, capabilities = ["files"], editorUrl, texts = {}, noThumbs = [], immich }: FilesServerOptions = {}) {
+export function stubFilesServer({ items = [], groups = [], chatGroups, capabilities = ["files"], editorUrl, texts = {}, noThumbs = [], immich, searchable = {} }: FilesServerOptions = {}) {
   if (immich && !capabilities.includes("immich")) capabilities = [...capabilities, "immich"];
-  const state = { items: items.map((i) => ({ ...i, tags: [...i.tags] })), groups };
+  const state = { items: items.map((i) => ({ ...i, tags: [...i.tags] })), groups, searchableJobs: [...(searchable.jobs ?? [])] };
   const live = () => state.items.filter((i) => i.trashed_at === null);
   const pathOf = (id: number | null) => {
     const out: { id: number; name: string }[] = [];
@@ -168,6 +170,49 @@ export function stubFilesServer({ items = [], groups = [], chatGroups, capabilit
       return json(201, { files: [f], folders: [] });
     }
     if (path === "/tags") return json(200, { tags: TAGS });
+    if (path === "/files/searchable/check" && method === "POST") {
+      const ids: number[] = body.ids ?? [];
+      const of = (list?: number[]) => ids.filter((id) => list?.includes(id));
+      return json(200, { candidates: of(searchable.candidates), unknown: [], status: {}, rereadable: of(searchable.rereadable) });
+    }
+    if (path === "/files/searchable/read-again" && method === "POST") {
+      const ids: number[] = body.ids ?? [];
+      return json(200, { queued: ids.filter((id) => searchable.rereadable?.includes(id)).length });
+    }
+    if (path === "/files/searchable/jobs" && method === "GET") return json(200, { jobs: state.searchableJobs, ocr: searchable.ocr ?? searchable.candidates !== undefined });
+    if (path === "/files/searchable/jobs" && method === "POST") {
+      const scope = body as SearchableScope;
+      const total = scope.kind === "files" ? scope.ids.length : 1;
+      const job: SearchableJob = {
+        id: `job-${nextId++}`,
+        state: "running",
+        scope,
+        title: "",
+        total,
+        done: 0,
+        counts: { made: 0, already_text: 0, not_readable: 0, quota_full: 0, too_large: 0, failed: 0 },
+        current: null,
+        error: null,
+        cancel_requested: false,
+        created_at: "2026-12-22T10:00:00Z",
+        finished_at: null,
+      };
+      state.searchableJobs.unshift(job);
+      return json(201, job);
+    }
+    const m0 = /^\/files\/searchable\/jobs\/([^/]+)(\/stop)?$/.exec(path);
+    if (m0) {
+      const job = state.searchableJobs.find((j) => j.id === m0[1]);
+      if (!job) return json(404, { error: { code: "FILES_NOT_FOUND", message: "No such job", status: 404 } });
+      if (method === "DELETE") {
+        state.searchableJobs = state.searchableJobs.filter((j) => j !== job);
+        return json(200, { status: "ok" });
+      }
+      if (m0[2] && method === "POST") {
+        job.cancel_requested = true;
+        return json(200, job);
+      }
+    }
     if (path === "/files" && method === "GET") {
       const parent = url.searchParams.has("parent") ? Number(url.searchParams.get("parent")) : null;
       const sort = url.searchParams.get("sort") ?? "name";

@@ -65,6 +65,7 @@ describe("settings registry", () => {
     }
     expect(top("Reindex")).toBe("Status › Rebuild search index");
     expect(top("searchable pdf")).toBe("Files › Make scans searchable");
+    expect(top("make existing scans searchable")).toBe("Files › Make existing scans searchable");
     // Filter rules (saving attachments to Files) shares the word.
     expect(searchSettings("paperless", () => true).map((e) => e.id)).toContain("setting-searchable-pdf");
     expect(searchSettings("paperless", (r) => r !== "files").map((e) => e.id)).not.toContain("setting-searchable-pdf");

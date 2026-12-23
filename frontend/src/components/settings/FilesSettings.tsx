@@ -1,8 +1,12 @@
 "use client";
 
 import { toast } from "sonner";
+import { choose } from "@/components/ui/AlertDialog";
+import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import { SearchableJobs, useStartSearchableJob } from "@/components/files/MakeSearchable";
 import { useFilesSettings, useUpdateFilesSettings } from "@/hooks/useFiles";
+import { useSearchableJobs } from "@/hooks/useSearchable";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
@@ -13,13 +17,25 @@ import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
  * PDF with the pages as they were and the text on top, invisible. The
  * original stays as the version before (pinned); restoring it brings the
  * picture back. Off by default: it changes the user's files (a photo becomes
- * a PDF), so only when asked for.
+ * a PDF), so only when asked for. The switch is for files read from then
+ * on: turning it on asks once whether to make the existing ones searchable
+ * too (a background job, also started from its own row).
  */
 export function FilesSettings() {
   const t = useTranslations("settings.files");
   const tc = useTranslations("common");
   const { data } = useFilesSettings();
   const update = useUpdateFilesSettings();
+  const jobs = useSearchableJobs();
+  const running = jobs.data?.jobs.some((j) => j.state === "running") ?? false;
+  const existing = useStartSearchableJob();
+  const ocr = data?.ocr ?? false;
+
+  /** Turned on: also the files already there? */
+  const askExisting = async () => {
+    const all = await choose({ title: t("askTitle"), message: t("askText"), cancelLabel: t("askSkip"), choices: [{ value: true, label: t("askAll") }] });
+    if (all) existing.run({ kind: "all" });
+  };
 
   return (
     <SettingsPage title={t("title")} description={t("description")}>
@@ -36,11 +52,24 @@ export function FilesSettings() {
             onChange={(on) =>
               update.mutate(
                 { searchable_pdf: on },
-                { onError: (e) => toast.error(tc("errorWithReason", { message: tc("saveFailed"), reason: errorMessage(e) })) },
+                {
+                  onSuccess: () => {
+                    if (on && ocr && !data?.searchable_pdf) void askExisting();
+                  },
+                  onError: (e) => toast.error(tc("errorWithReason", { message: tc("saveFailed"), reason: errorMessage(e) })),
+                },
               )
             }
           />
         </SettingsRow>
+        <SettingsRow id="setting-searchable-existing" label={t("existing")} description={t("existingHint")}>
+          <Button variant="outline" size="sm" disabled={!ocr || running || existing.pending} onClick={() => existing.run({ kind: "all" })}>
+            {t("existingButton")}
+          </Button>
+        </SettingsRow>
+        <div className="overflow-hidden rounded-md">
+          <SearchableJobs />
+        </div>
       </SettingsSection>
     </SettingsPage>
   );
