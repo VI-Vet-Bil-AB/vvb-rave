@@ -334,15 +334,42 @@ pub struct Person {
     pub activity: Vec<Activity>,
 }
 
-fn person_status(u: &ExternalUser, i: &Inviter) -> &'static str {
+/// `password_known`: the person has a password, as far as this inviter may
+/// know ([`Seen`]).
+fn person_status(u: &ExternalUser, i: &Inviter, password_known: bool) -> &'static str {
     if u.disabled_at.is_some() {
         "disabled"
     } else if i.disabled_at.is_some() {
         "off"
-    } else if u.password_hash.is_none() {
+    } else if !password_known {
         "invited"
     } else {
         "active"
+    }
+}
+
+/// What one inviter is shown of a person someone else may have invited
+/// first: only what happened since they invited them. Their sign-in time
+/// once they signed in since (which shows this inviter's shares too), that
+/// they have a password once they chose it or signed in since, a link only
+/// when sent since, and the name only when this inviter made the account
+/// (the name is the account's, given by whoever invited them first; there
+/// is no name per inviter, so others see the address).
+struct Seen {
+    name: String,
+    last_login_at: Option<i64>,
+    password_known: bool,
+    invite_expires_at: Option<i64>,
+}
+
+fn seen_by(u: &ExternalUser, i: &Inviter, now: i64) -> Seen {
+    let since = i.created_at;
+    let last_login_at = u.last_login_at.filter(|t| *t >= since);
+    Seen {
+        name: if since <= u.created_at { u.name.clone() } else { u.email.clone() },
+        password_known: u.password_hash.is_some() && (u.password_set_at.is_some_and(|t| t >= since) || last_login_at.is_some()),
+        last_login_at,
+        invite_expires_at: u.invite_expires_at.filter(|e| *e > now && *e - ext::INVITE_TTL_SECS >= since),
     }
 }
 
@@ -386,11 +413,12 @@ async fn people_of(services: &AppServices, session: &SessionState) -> Result<Vec
                 .take(20)
                 .map(|(_, detail, a)| Activity { at: a.at, event: a.event.clone(), detail: detail.clone() })
                 .collect();
+            let seen = seen_by(&u, &i, now);
             Person {
-                status: person_status(&u, &i),
+                status: person_status(&u, &i, seen.password_known),
                 invited_at: i.created_at,
-                last_login_at: u.last_login_at,
-                invite_expires_at: u.invite_expires_at.filter(|e| *e > now),
+                last_login_at: seen.last_login_at,
+                invite_expires_at: seen.invite_expires_at,
                 shares: mine
                     .iter()
                     .map(|s| PersonShare {
@@ -404,7 +432,7 @@ async fn people_of(services: &AppServices, session: &SessionState) -> Result<Vec
                     .collect(),
                 activity,
                 id: u.id,
-                name: u.name,
+                name: seen.name,
                 email: u.email,
             }
         })

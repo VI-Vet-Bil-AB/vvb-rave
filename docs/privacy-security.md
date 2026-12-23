@@ -112,7 +112,9 @@ they are kept away from everything but the files shared with them:
 - **The invitation link**: 32 random bytes, stored only as SHA-256, used once (taken in one
   step), 7 days, replaced by *Send link again* and cleared by turning the person off or blocking
   them. It is sent only by mail and never shown to the user who shares, so one user cannot take
-  over an account another user invited. The page takes it out of the address bar at once and
+  over an account another user invited. A user who shares with someone another user invited
+  first is shown only what happened since: not the other user's name for them, nor a password,
+  sign-in or link from before. The page takes it out of the address bar at once and
   is `no-referrer` and `noindex`.
 - **Passwords**: 10 to 256 characters, Argon2id. Sign-in answers the same for an unknown
   address, a wrong password and an account without a password, and does the same work (one

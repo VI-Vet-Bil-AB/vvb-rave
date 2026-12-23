@@ -865,3 +865,43 @@ fn the_slowdown_grows_to_its_cap_and_is_forgotten() {
     assert_eq!(s.delay("a@example.net", t), std::time::Duration::ZERO);
 }
 
+#[tokio::test]
+async fn another_inviter_sees_only_what_happened_since_they_invited() {
+    let e = env(|_| {}).await;
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+    let id = e.invite(file).await;
+    e.onboard(&id).await;
+    // All of that was a while ago.
+    let i = id.clone();
+    e.server(move |c| {
+        c.execute(
+            "UPDATE external_users SET created_at = created_at - 100, password_set_at = password_set_at - 100, last_login_at = last_login_at - 100 WHERE id = ?1",
+            [&i],
+        )
+        .and_then(|_| c.execute("UPDATE external_user_inviters SET created_at = created_at - 100 WHERE user_id = ?1", [&i]))
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+    })
+    .await;
+    let bob_file = {
+        let (status, v) = e.json(Some(&e.bob), "POST", "/api/files/folders", Some(json!({ "name": "Bob's" }))).await;
+        assert!(status.is_success(), "{v}");
+        v["id"].as_i64().unwrap()
+    };
+    let (s, v) = e.json(Some(&e.bob), "POST", &format!("/api/files/{bob_file}/external-shares"), Some(json!({ "name": "Bob's name for them", "email": GUEST }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let p = &v["person"];
+    assert_eq!(p["name"], GUEST, "Alice's name for them is not shown: {p}");
+    assert_eq!(p["status"], "invited", "nor that they have a password: {p}");
+    assert!(p["last_login_at"].is_null() && p["invite_expires_at"].is_null(), "{p}");
+    assert_eq!(p["shares"].as_array().unwrap().len(), 1, "only Bob's share");
+    // Alice still sees her own.
+    let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/external-people", None).await;
+    assert_eq!((v["people"][0]["name"].as_str(), v["people"][0]["status"].as_str()), (Some("Book Keeper"), Some("active")));
+    // Once they sign in (and so see Bob's share too), Bob sees that.
+    assert_eq!(e.login(PASSWORD, "10.6.0.1").await.0, StatusCode::CREATED);
+    let (_, v) = e.json(Some(&e.bob), "GET", "/api/files/external-people", None).await;
+    let p = &v["people"][0];
+    assert_eq!(p["status"], "active", "{p}");
+    assert!(p["last_login_at"].is_i64(), "{p}");
+}

@@ -465,7 +465,9 @@ link is only ever in the mail, never shown to you, so mail must work for this.
   chose a password, tags). *Turn off* stops their access to what you share (other users who
   share with them are not affected), *Send link again* sends a new password link, and
   *Remove* stops all your shares with them; the account itself goes when nobody shares with them
-  any more. Administrators see every such account under Settings → **Users**, and can block one
+  any more. When someone another user invited first, you see only what happened since you
+  shared with them: their address rather than the other user's name for them, and a password,
+  sign-in or link only from after that. Administrators see every such account under Settings → **Users**, and can block one
   for everyone or delete it.
 - **Which address signs in where**: an address that has a mailbox here always signs in on the
   normal login page, with its mail password; the external sign-in never accepts it, and you
