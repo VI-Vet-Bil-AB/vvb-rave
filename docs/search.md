@@ -454,7 +454,7 @@ same readers with the same types, size limits and OCR as attachments:
 - [Document fields](files.md#document-fields) are searched too: `correspondent:`, `type:` (a
   document type when it is not a file kind) or `doctype:`, `asn:`, `field:<name>[:<value>]`,
   `amount>100` / `amount:<=50`, and `date:`, `after:` and `before:` use a file's document date
-  when it has one, else its upload date.
+  when it has one, else the date the file was last changed.
 
 ## Status
 

@@ -497,11 +497,12 @@ fn search_sees_document_fields() {
     assert_eq!(d.date, ds::date_epoch("2026-11-28"));
     assert_eq!(d.correspondent.as_deref(), Some("example energy"));
     assert_eq!(d.fields, [("amount".to_string(), "monetary".to_string(), "1250.50".to_string(), Some(1250.5))]);
-    // Sorting by date: the document date, else when it was added.
+    // Sorting by date: the document date, else when it last changed (not
+    // when it was added).
     let g = file(&c, None, "b.pdf");
-    c.execute("UPDATE files SET created_at = ?2 WHERE id = ?1", rusqlite::params![g, ds::date_epoch("2026-12-01").unwrap()]).unwrap();
+    c.execute("UPDATE files SET modified_at = ?2, created_at = 0 WHERE id = ?1", rusqlite::params![g, ds::date_epoch("2026-12-01").unwrap()]).unwrap();
     let h = file(&c, None, "c.pdf");
-    c.execute("UPDATE files SET created_at = ?2 WHERE id = ?1", rusqlite::params![h, ds::date_epoch("2026-01-01").unwrap()]).unwrap();
+    c.execute("UPDATE files SET modified_at = ?2, created_at = 2000000000 WHERE id = ?1", rusqlite::params![h, ds::date_epoch("2026-01-01").unwrap()]).unwrap();
     let (rows, _) = fdb::list_children(&c, None, fdb::Sort::Date, false, 0, 10).unwrap();
     assert_eq!(rows.iter().map(|r| r.id).collect::<Vec<_>>(), [h, f, g]);
 }

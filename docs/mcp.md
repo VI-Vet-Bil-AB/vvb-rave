@@ -712,7 +712,7 @@ so everything is wrapped as untrusted data. Items are named by their id.
 - **`search_files`**: the Files search with its syntax: words (all must be in the name or in the
   file's text), `name:`, `content:`, `tag:` / `-tag:`, `type:` / `-type:`, `in:<folder or path>`
   (`in:trash` searches the trash), `from:` (files saved from mail), `larger:` / `smaller:`,
-  `after:` / `before:` (the document date when a file has one, else the upload date), and the [document
+  `after:` / `before:` (the document date when a file has one, else the date the file was last changed), and the [document
   fields](files.md#document-fields)' `correspondent:`, `type:` / `doctype:`, `asn:`,
   `field:<name>[:<value>]` and `amount>100`. Results carry a file's `document` (date,
   correspondent, type, ASN) when it has one. Name matches first, newest first, then text matches, best first, with a

@@ -201,7 +201,7 @@ impl Sort {
             Sort::Size => "size",
             Sort::Type => "mime",
             Sort::Date => {
-                "COALESCE(CAST((SELECT strftime('%s', d.doc_date) FROM file_documents d WHERE d.file_id = files.id) AS INTEGER), created_at)"
+                "COALESCE(CAST((SELECT strftime('%s', d.doc_date) FROM file_documents d WHERE d.file_id = files.id) AS INTEGER), modified_at)"
             }
         }
     }
