@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
+import { useState, type InputHTMLAttributes, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { Hash, ListFilter, Plus, Receipt, ScanText, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -16,11 +16,12 @@ import {
   useReadPaymentDetails,
 } from "@/hooks/useDocFields";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
-import { formatDateTime } from "@/lib/i18n/format";
+import { formatDate, formatDateTime } from "@/lib/i18n/format";
 import { useLocale, useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { DocChange, DocFieldDef, DocFieldValue, FileDocument } from "@/types/docFields";
 import { searchTerm } from "./filterQuery";
+import { docDateSeconds } from "./FileTable";
 
 /**
  * Whether a date field's value is one to save: none, or a whole date. While
@@ -357,6 +358,73 @@ export function DocumentSection({ fileId, onFilter }: { fileId: number; onFilter
       <div className="mt-3">
         <Notes doc={doc} />
       </div>
+    </section>
+  );
+}
+
+/** A document field's value, read only. */
+export interface ShownField {
+  name: string;
+  /** As `DocFieldValue.kind`. */
+  kind: string;
+  value: string;
+  currency: string;
+}
+
+function ShownValue({ f }: { f: ShownField }) {
+  const tc = useTranslations("common");
+  switch (f.kind) {
+    case "boolean":
+      return <>{f.value === "true" ? tc("yes") : tc("no")}</>;
+    case "date":
+      return <>{/^\d{4}-\d{2}-\d{2}$/.test(f.value) ? formatDate(docDateSeconds(f.value) * 1000) : f.value}</>;
+    case "monetary":
+      return <>{f.currency ? `${f.value} ${f.currency}` : f.value}</>;
+    case "url":
+      return /^https?:\/\//i.test(f.value) ? (
+        <a href={f.value} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">
+          {f.value}
+        </a>
+      ) : (
+        <>{f.value}</>
+      );
+    default:
+      return <>{f.value}</>;
+  }
+}
+
+/**
+ * The document fields read only, laid out as [`DocumentSection`]: for a
+ * share's recipient (never notes). Nothing when the file has none.
+ */
+export function DocumentFieldsView({
+  doc,
+  fields,
+}: {
+  doc: { date?: string | null; correspondent?: string | null; doc_type?: string | null; asn?: number | null } | null | undefined;
+  fields: ShownField[];
+}) {
+  const t = useTranslations("files.document");
+  const rows: { label: string; value: ReactNode }[] = [];
+  if (doc?.date) rows.push({ label: t("date"), value: formatDate(docDateSeconds(doc.date) * 1000) });
+  if (doc?.correspondent) rows.push({ label: t("correspondent"), value: doc.correspondent });
+  if (doc?.doc_type) rows.push({ label: t("type"), value: doc.doc_type });
+  if (doc?.asn != null) rows.push({ label: t("asn"), value: doc.asn });
+  for (const f of fields) rows.push({ label: f.name, value: <ShownValue f={f} /> });
+  if (rows.length === 0) return null;
+  return (
+    <section data-testid="file-document-view">
+      <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("title")}</h3>
+      <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+        {rows.map((r, i) => (
+          <div key={i} className="contents">
+            <dt className="truncate text-muted-foreground" title={r.label}>
+              {r.label}
+            </dt>
+            <dd className="min-w-0 break-words">{r.value}</dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
