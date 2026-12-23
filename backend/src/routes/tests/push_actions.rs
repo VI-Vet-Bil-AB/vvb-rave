@@ -220,6 +220,24 @@ async fn a_quick_reply_goes_to_the_reply_to_address() {
 }
 
 #[tokio::test]
+async fn a_quick_reply_to_another_domain_or_to_several_is_refused() {
+    for headers in [
+        // A forged From with someone else's Reply-To.
+        "Message-ID: <budget@example.com>\r\nReply-To: Collector <collector@example.net>\r\n",
+        "Message-ID: <budget@example.com>\r\nReply-To: desk@example.com, team@example.com\r\n",
+    ] {
+        let t = reply_env(headers);
+        let app = create_router(t.services.clone());
+        let auth = (t.auth.0.as_str(), t.auth.1.as_str(), t.auth.2.as_str());
+        let (status, json) = post_json(app, "/api/push/actions/reply", r#"{"folder":"INBOX","uid":1,"text":"Sure"}"#.into(), auth).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{headers}: {json}");
+        assert_eq!(json["error"]["code"], crate::error::codes::QUICK_REPLY_OPEN_IN_APP, "{json}");
+        let n: i64 = test_open_db(&t.data, &t.hash).query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0, "nothing queued");
+    }
+}
+
+#[tokio::test]
 async fn an_empty_quick_reply_is_refused() {
     let t = reply_env("Message-ID: <budget@example.com>\r\n");
     let app = create_router(t.services.clone());

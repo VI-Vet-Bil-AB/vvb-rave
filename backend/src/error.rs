@@ -303,6 +303,12 @@ pub mod codes {
     /// to (`detail`: `archive` or `trash`); the member's own are not used.
     pub const SHARED_MAILBOX_NO_FOLDER: &str = "SHARED_MAILBOX_NO_FOLDER";
 
+    // Notification actions (`routes::push_actions`)
+    /// A quick reply from a notification would go to several recipients, or
+    /// to another domain than the original sender's: the user answers in
+    /// Rave, where the recipient shows.
+    pub const QUICK_REPLY_OPEN_IN_APP: &str = "QUICK_REPLY_OPEN_IN_APP";
+
     // Connecting to the mail server (see `ConnectError::code`)
     pub const SERVER_UNREACHABLE: &str = "SERVER_UNREACHABLE";
     pub const SERVER_CONNECTION_REFUSED: &str = "SERVER_CONNECTION_REFUSED";

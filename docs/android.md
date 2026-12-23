@@ -88,7 +88,11 @@ The app's notifications have buttons that act without opening Rave (#170):
   below *On <date>, <sender> wrote:* in the user's language (the date in the calendar's time
   zone), from the identity the web would pick, through the Outbox after the undo-send delay; it
   also marks the mail read. Mail in a shared mailbox's folder cannot be answered this way (the
-  server refuses it and the app says it could not; answer it in Rave).
+  server refuses it and the app says it could not; answer it in Rave). Since the notification does
+  not show who the reply goes to, the server also refuses a quick reply that would go to more than
+  one address, or to an address at another domain than the original sender's (a Reply-To
+  elsewhere, as a forged sender would set): `QUICK_REPLY_OPEN_IN_APP`. The app then says it could
+  not, shows the notification again, and the mail is answered in Rave, where the recipient shows.
   *Archive* and *Delete* on mail in a shared mailbox use that mailbox's own Archive and Trash,
   never the member's; when the mailbox has none the server refuses (`SHARED_MAILBOX_NO_FOLDER`).
 - **Chat**: *Reply* (shown in the conversation as yours once sent) and *Mark as read* (up to that
