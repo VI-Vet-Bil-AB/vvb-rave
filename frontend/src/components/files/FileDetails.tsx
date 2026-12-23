@@ -2,7 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { AlertTriangle, Download, Mail, MessageCircle, Pin, PinOff, Plus, RotateCcw, ScanSearch, ScanText, X } from "lucide-react";
+import { AlertTriangle, Download, Mail, MessageCircle, Pin, PinOff, Plus, RotateCcw, ScanText, X } from "lucide-react";
 import { openChatHit } from "@/components/chat/ChatSearchHit";
 import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/Chip";
@@ -24,7 +24,8 @@ import type { FileEntry, FileVersionEntry } from "@/types/files";
 import { RetentionSection } from "./FolderRetention";
 import { DocumentSection } from "./DocumentSection";
 import { FileTags, FileTypeIcon, TagMenu, fileSize, useFileTypeLabel } from "./parts";
-import { useReadAgainAction, useStartSearchableJob } from "./MakeSearchable";
+import { useStartSearchableJob } from "./MakeSearchable";
+import { FileTextSection } from "./FileTextSection";
 
 function when(seconds: number): string {
   return formatDateTime(seconds * 1000);
@@ -150,8 +151,8 @@ function VersionRow({ file, v }: { file: FileEntry; v: FileVersionEntry }) {
 
 /**
  * A file's or folder's details beside the list (a sheet on phones): size,
- * dates, where it is, its tags, where it came from (a mail, linked) and its
- * versions, each to download, pin or make current again; a conflict
+ * dates, where it is, its tags, where it came from (a mail, linked), the
+ * text read from it (closed at first) and its versions, each to download, pin or make current again; a conflict
  * version (saved from an older one) is marked.
  */
 export function FileDetails({ id, onClose, className }: { id: number; onClose?: () => void; className?: string }) {
@@ -164,11 +165,10 @@ export function FileDetails({ id, onClose, className }: { id: number; onClose?: 
   const versions = useFileVersions(file?.kind === "file" ? id : null);
   const tag = useFileTag();
   // Make searchable: a picture or a scanned PDF without text; Read the text
-  // again: any scan or picture (the server says which).
+  // again (in the Text section): any scan or picture (the server says which).
   const check = useSearchableCheck(file?.kind === "file" && file.trashed_at === null ? [id] : []);
   const searchable = check.candidates.has(id);
   const makeSearchable = useStartSearchableJob();
-  const readAgain = useReadAgainAction();
   if (isError) return <p className="p-4 text-sm text-muted-foreground">{errorMessage(error)}</p>;
   if (!file) return <div className="p-4 text-sm text-muted-foreground">{tc("loading")}</div>;
   const applied = new Set(file.tags.map((x) => x.id));
@@ -240,6 +240,7 @@ export function FileDetails({ id, onClose, className }: { id: number; onClose?: 
           </div>
         </section>
         {file.kind === "file" && file.trashed_at === null && <DocumentSection fileId={file.id} />}
+        {file.kind === "file" && <FileTextSection fileId={file.id} rereadable={check.rereadable.has(id)} />}
         {file.kind === "file" && (
           <section>
             <div className="mb-1 flex items-center justify-between gap-2">
@@ -256,19 +257,6 @@ export function FileDetails({ id, onClose, className }: { id: number; onClose?: 
                   >
                     <ScanText className="size-3.5" />
                     {tf("searchable.make")}
-                  </Button>
-                )}
-                {check.rereadable.has(id) && (
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    title={t("readAgainHint")}
-                    aria-label={tf("searchable.readAgain")}
-                    disabled={readAgain.pending}
-                    onClick={() => readAgain.run([file.id])}
-                    data-testid="file-read-again"
-                  >
-                    <ScanSearch className="size-3.5" />
                   </Button>
                 )}
                 <Button variant="outline" size="xs" onClick={() => downloadFile(file)}>

@@ -2,7 +2,7 @@
 
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
-import type { SearchableCheckResponse, SearchableJob, SearchableJobsResponse, SearchableReadAgainResponse, SearchableScope } from "@/types/files";
+import type { FileTextResponse, SearchableCheckResponse, SearchableJob, SearchableJobsResponse, SearchableReadAgainResponse, SearchableScope } from "@/types/files";
 
 /*
  * *Make searchable* on files already in Files: `/api/files/searchable`
@@ -15,7 +15,26 @@ export const searchableKeys = {
   all: ["files", "searchable"] as const,
   check: (ids: number[]) => [...searchableKeys.all, "check", ids] as const,
   jobs: () => [...searchableKeys.all, "jobs"] as const,
+  text: (id: number) => ["files", "text", id] as const,
 };
+
+/** How often a text not read yet (or being read again) is asked for again. */
+const TEXT_POLL_MS = 5000;
+
+/**
+ * The text the Files search read from a file (`GET /api/files/{id}/text`),
+ * fetched only when `enabled` (its section is open). Asked again while it
+ * waits to be read or is read again; under ["files", ...], so a change to
+ * Files (and *Read the text again*) asks again.
+ */
+export function useFileText(id: number, enabled: boolean) {
+  return useQuery({
+    queryKey: searchableKeys.text(id),
+    queryFn: () => apiGet<FileTextResponse>(`/files/${id}/text`),
+    enabled,
+    refetchInterval: (q) => (q.state.data?.state === "pending" || q.state.data?.reading_again ? TEXT_POLL_MS : false),
+  });
+}
 
 /** How often a check with PDFs not looked at yet is asked again, at most. */
 const UNKNOWN_RETRIES = 5;
