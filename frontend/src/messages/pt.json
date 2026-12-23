@@ -7637,13 +7637,29 @@
           "exists": "já existe uma regra com esse nome",
           "invalid": "não foi possível criar",
           "caseInsensitiveHere": "aqui sem diferenciar maiúsculas e minúsculas",
-          "deleted": "criado por uma importação anterior e eliminado aqui desde então"
+          "deleted": "criado por uma importação anterior e eliminado aqui desde então",
+          "sameSearch": "a mesma pesquisa que outra vista guardada do servidor",
+          "searchExists": "já existe aqui uma vista guardada com esta pesquisa",
+          "nameExists": "já existe aqui uma vista guardada com este nome"
         },
         "errTooMany": "Demasiadas importações iniciadas em pouco tempo. Aguarde alguns minutos e tente novamente.",
         "errRedirect": "O servidor respondeu com um redirecionamento: indique o endereço em que o Paperless-ngx é servido (talvez https).",
         "lastFolder": "a pasta da importação anterior, {name}",
         "nestedTags": "Etiquetas com «/» no nome, aninhadas aqui (A/B fica sob A)",
-        "matchedExisting": "{count, plural, one {# documento já era um arquivo aqui: o que lhe faltava foi preenchido a partir do Paperless-ngx} other {# documentos já eram arquivos aqui: o que lhes faltava foi preenchido a partir do Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# documento já era um arquivo aqui: o que lhe faltava foi preenchido a partir do Paperless-ngx} other {# documentos já eram arquivos aqui: o que lhes faltava foi preenchido a partir do Paperless-ngx}}",
+        "names": {
+          "label": "Nomes dos ficheiros:",
+          "title": "Título (a data é acrescentada se o nome já existir)",
+          "titleDate": "Título e data",
+          "dateCorrespondentTitle": "Data - correspondente - título"
+        },
+        "dryNames": "Nomes: {names}. {count, plural, =0 {Nenhum documento partilha o nome com outro.} one {# documento partilha o nome com outro e recebe a data (depois um número).} other {# documentos partilham o nome com outro e recebem a data (depois um número).}}",
+        "dryNameExamples": "Por exemplo: {names}",
+        "dryContent": "Só ao importar se vê se o conteúdo de um documento já está em Ficheiros: um ficheiro da pasta de destino com o mesmo conteúdo recebe o que lhe falta; conteúdo que está noutro sítio de Ficheiros é também acrescentado à pasta de destino, sem ocupar mais espaço.",
+        "alsoElsewhere": "{count, plural, one {# documento também existia noutro sítio de Ficheiros; foi acrescentado aqui também (sem espaço extra)} other {# documentos também existiam noutro sítio de Ficheiros; foram acrescentados aqui também (sem espaço extra)}}",
+        "elsewhereItem": "{title}: o mesmo conteúdo que {name} em",
+        "myFiles": "Os meus ficheiros",
+        "renamed": "{count, plural, one {# ficheiro de uma execução anterior foi renomeado segundo os nomes escolhidos} other {# ficheiros de execuções anteriores foram renomeados segundo os nomes escolhidos}}"
       }
     },
     "saveEditedImageHint": "A imagem editada é guardada como um novo ficheiro com uma ligação à sua mensagem.",

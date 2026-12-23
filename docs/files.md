@@ -343,20 +343,44 @@ removed and a week after the import stopped or failed (going on then asks for th
 again); it is never shown again or written to a log. Rave only reads from Paperless.
 
 - **Dry run** first, if you like: it reads the whole server and says how many documents and
-  how much would come (originals and archive copies), how many are already here, which tags,
+  how much would come (originals and archive copies), how many were imported before, which tags,
   correspondents, types and fields would be made, which rules and saved views would be made or
-  left out, and what is not supported. Nothing is written.
+  left out, how the files would be named (a few names, and how many documents share a name
+  with another), and what is not supported. Nothing is written. Whether a document's content
+  is already in Files it cannot say (Paperless gives an MD5 of the original, Files keeps
+  SHA-256), so that shows only while importing.
 - **Import** puts everything in a new folder, *Paperless-ngx (imported YYYY-MM-DD)*, or a
   folder you pick; with *A folder per document type* each type gets a subfolder. It runs in
   the background with progress, Stop and Resume (also after a restart). One import runs at a
   time; a folder under a retention lock or a scan folder is a target like any other, and
   nothing in it is removed or replaced.
+- **File names**: Paperless lets many documents have one title, so *File names* chooses how
+  they are told apart (the extension is always the original's, `.pdf` with the searchable
+  copy; characters a name may not have become `_`, and a title is cut at 150 characters):
+  - *Title* (the default): `Broadband.pdf`; when the folder has a file of that name, the
+    document date is added, `Broadband 2026-03-10.pdf`, and only when that is taken too a
+    number, `Broadband 2026-03-10 (2).pdf`.
+  - *Title and date*: always `Broadband 2026-03-10.pdf`.
+  - *Date - correspondent - title*, as Paperless names its files: `2026-03-10 - Example Net
+    AB - Broadband.pdf`, leaving out what a document has no value for (`2026-03-10 -
+    Broadband.pdf`).
+- **Content already in Files**: a document whose original is a file in the target folder
+  (or a folder in it) already is not brought again: what that file has no value for (date,
+  correspondent, type, ASN, a custom field; notes when it has none) is filled in from
+  Paperless and its tags are added, never changing what is set; the summary counts these as
+  *already here*. A document whose original is a file only elsewhere in My files (an earlier
+  Google Drive import, say) is brought into the target folder all the same, as a file of its
+  own with all its fields, on the bytes Files has stored already: no more space is used and
+  the quota does not change (Files stores each content once, however many files have it). The
+  file elsewhere is left as it is. The summary lists these documents with the folder their
+  content was in, and counts them as imported.
 - **Import again** (start it again with the same address) brings only what is new, into the
   folder of the earlier import unless you choose another or *Use a new folder*: each
-  Paperless document is remembered by its id, and a document whose original is already in My
-  files is skipped as *already in Files*: what that file has no value for (date,
-  correspondent, type, ASN, a custom field; notes when it has none) is filled in from Paperless
-  and its tags are added, never changing what is set; the summary counts these.
+  Paperless document is remembered by its id, so one already brought, or one deleted here
+  since, is not brought again. Files it brought that still have the name it gave them are
+  named again by the *File names* chosen (in the folder they are in now; a file you renamed
+  keeps your name), and the summary counts them. A document an earlier version of Rave
+  skipped because its content was a file outside the target folder comes into the folder now.
 
 What comes over:
 
@@ -373,7 +397,7 @@ What comes over:
 | Custom fields: string, integer, float, monetary, date, boolean, url, select | Text, number, amount with currency (`SEK123.45`), date, yes/no, web address, choice; a text over 2,000 characters becomes a note |
 | Notes | Notes, with their author and time in the text |
 | Matching rules (Any, All, Exact, Regular expression) on tags, correspondents and types | [Document rules](#document-fields), made **turned off**, for you to check and turn on; one you delete is not made again by a later import of the server (saved views alike) |
-| Saved views | Saved views of Files, when Rave's search can say the same (title, content, tags, correspondent, type, ASN, dates) |
+| Saved views | Saved views of Files, when Rave's search can say the same (title, content, tags, correspondent, type, ASN, dates); a second view of the same name gets a number (`This month (2)`), one whose search or name a saved view here has already is left out and listed |
 
 Not imported, and listed in the summary: storage paths (all documents go into the target
 folder), *Fuzzy* and *Auto* matching (and rules Rave cannot express), custom fields of type

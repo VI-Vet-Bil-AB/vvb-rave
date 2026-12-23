@@ -7637,13 +7637,29 @@
           "exists": "esiste già una regola con quel nome",
           "invalid": "non è stato possibile crearla",
           "caseInsensitiveHere": "qui senza distinguere maiuscole e minuscole",
-          "deleted": "creato da un'importazione precedente e poi eliminato qui"
+          "deleted": "creato da un'importazione precedente e poi eliminato qui",
+          "sameSearch": "la stessa ricerca di un'altra vista salvata del server",
+          "searchExists": "qui c'è già una vista salvata con questa ricerca",
+          "nameExists": "qui c'è già una vista salvata con questo nome"
         },
         "errTooMany": "Troppe importazioni avviate in poco tempo. Attendi qualche minuto e riprova.",
         "errRedirect": "Il server ha risposto con un reindirizzamento: indica l'indirizzo a cui è servito Paperless-ngx (forse https).",
         "lastFolder": "la cartella dell'importazione precedente, {name}",
         "nestedTags": "Tag con «/» nel nome, annidati qui (A/B sta sotto A)",
-        "matchedExisting": "{count, plural, one {# documento era già un file qui: ciò che gli mancava è stato completato da Paperless-ngx} other {# documenti erano già file qui: ciò che mancava loro è stato completato da Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# documento era già un file qui: ciò che gli mancava è stato completato da Paperless-ngx} other {# documenti erano già file qui: ciò che mancava loro è stato completato da Paperless-ngx}}",
+        "names": {
+          "label": "Nomi dei file:",
+          "title": "Titolo (con la data se il nome è già usato)",
+          "titleDate": "Titolo e data",
+          "dateCorrespondentTitle": "Data - corrispondente - titolo"
+        },
+        "dryNames": "Nomi: {names}. {count, plural, =0 {Nessun documento condivide il nome con un altro.} one {# documento condivide il nome con un altro e riceve la data (poi un numero).} other {# documenti condividono il nome con un altro e ricevono la data (poi un numero).}}",
+        "dryNameExamples": "Per esempio: {names}",
+        "dryContent": "Se il contenuto di un documento è già in File si vede solo durante l'importazione: a un file della cartella di destinazione con lo stesso contenuto viene completato ciò che manca; un contenuto presente altrove in File viene aggiunto anche alla cartella di destinazione, senza occupare altro spazio.",
+        "alsoElsewhere": "{count, plural, one {# documento esisteva anche altrove in File; è stato aggiunto anche qui (nessuno spazio in più)} other {# documenti esistevano anche altrove in File; sono stati aggiunti anche qui (nessuno spazio in più)}}",
+        "elsewhereItem": "{title}: lo stesso contenuto di {name} in",
+        "myFiles": "I miei file",
+        "renamed": "{count, plural, one {# file di un'esecuzione precedente è stato rinominato secondo i nomi scelti} other {# file di esecuzioni precedenti sono stati rinominati secondo i nomi scelti}}"
       }
     },
     "saveEditedImageHint": "L’immagine modificata viene salvata come nuovo file con un collegamento al suo messaggio.",
