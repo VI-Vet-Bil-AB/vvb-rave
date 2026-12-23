@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
+import { ApiRequestError } from "@/lib/apiErrors";
 import { GuestApp } from "../GuestApp";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn(), accounts: vi.fn() }));
@@ -63,7 +64,7 @@ describe("The page of people outside Rave", () => {
   it("takes the invitation token out of the address and sets a password", async () => {
     window.history.replaceState(null, "", "/guest#invite=" + "a".repeat(43));
     api.post.mockImplementation((path: string) => {
-      if (path === "/auth/external/invitation") return Promise.resolve({ valid: true, email: "books@example.net", name: "Bea Books", invited_by: ["alice@example.com"], password_set: false, min_password: 10 });
+      if (path === "/auth/external/invitation") return Promise.resolve({ valid: true, email: "books@example.net", name: "Bea Books", invited_by: ["Alice Example (alice@example.com)"], password_set: false, min_password: 10 });
       if (path === "/auth/external/onboard") return Promise.resolve({ ok: true });
       return Promise.reject(new Error(path));
     });
@@ -72,6 +73,8 @@ describe("The page of people outside Rave", () => {
     expect(window.location.hash).toBe("");
     const form = await screen.findByTestId("guest-onboard");
     expect(screen.getByText("Welcome, Bea Books")).toBeDefined();
+    expect(screen.getByText("Alice Example (alice@example.com) shared files with you. Choose a password to see them.")).toBeDefined();
+    expect(screen.getByText("You sign in with books@example.net.")).toBeDefined();
     fireEvent.change(within(form).getByLabelText("Choose a password"), { target: { value: "long enough pw" } });
     fireEvent.change(within(form).getByLabelText("Repeat the password"), { target: { value: "long enough pw" } });
     fireEvent.click(within(form).getByRole("button", { name: "Save and sign in" }));
@@ -127,6 +130,77 @@ describe("The page of people outside Rave", () => {
     // Nothing of theirs is kept for whoever signs in next in this browser.
     await screen.findByText("You are signed out.");
     expect(client.getQueryCache().find({ queryKey: ["files", "shared-with-me"] })).toBeUndefined();
+  });
+
+  it("says what is wrong with the password on save instead of a button that does nothing", async () => {
+    window.history.replaceState(null, "", "/guest#invite=" + "b".repeat(43));
+    api.post.mockImplementation((path: string) => {
+      if (path === "/auth/external/invitation") return Promise.resolve({ valid: true, email: "books@example.net", name: "Bea Books", invited_by: ["Alice Example (alice@example.com)"], password_set: false, min_password: 10 });
+      if (path === "/auth/external/onboard") return Promise.resolve({ ok: true });
+      return Promise.reject(new Error(path));
+    });
+    signedIn();
+    wrap(<GuestApp />);
+    const form = await screen.findByTestId("guest-onboard");
+    const save = within(form).getByRole("button", { name: "Save and sign in" });
+    expect(within(form).getByText("At least 10 characters.")).toBeDefined();
+    // Nine characters, twice: the button still works and says why not.
+    fireEvent.change(within(form).getByLabelText("Choose a password"), { target: { value: "ninechars" } });
+    expect(within(form).getByText("9 characters of at least 10.")).toBeDefined();
+    fireEvent.change(within(form).getByLabelText("Repeat the password"), { target: { value: "ninechars" } });
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(save);
+    expect(within(form).getByRole("alert").textContent).toBe("Too short: 9 characters, at least 10 needed.");
+    expect(within(form).getByLabelText("Choose a password").getAttribute("aria-invalid")).toBe("true");
+    expect(api.post).not.toHaveBeenCalledWith("/auth/external/onboard", expect.anything());
+    // Long enough but not the same.
+    fireEvent.change(within(form).getByLabelText("Choose a password"), { target: { value: "ninechars1" } });
+    fireEvent.click(save);
+    expect(within(form).getByRole("alert").textContent).toBe("The passwords are not the same.");
+    expect(api.post).not.toHaveBeenCalledWith("/auth/external/onboard", expect.anything());
+    fireEvent.change(within(form).getByLabelText("Repeat the password"), { target: { value: "ninechars1" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/external/onboard", { token: "b".repeat(43), password: "ninechars1" }));
+  });
+
+  it("shows the link as not working when it ran out meanwhile, and a server not reached as such", async () => {
+    window.history.replaceState(null, "", "/guest#invite=" + "c".repeat(43));
+    let reachable = false;
+    api.post.mockImplementation((path: string) => {
+      if (path === "/auth/external/invitation") return reachable ? Promise.resolve({ valid: true, email: "books@example.net", name: "Bea Books", invited_by: [], min_password: 10 }) : Promise.reject(new TypeError("Failed to fetch"));
+      if (path === "/auth/external/onboard") return Promise.reject(new ApiRequestError({ code: "FILES_EXTERNAL_INVITE_INVALID", message: "This link does not work any more" }, 400));
+      return Promise.reject(new Error(path));
+    });
+    api.accounts.mockResolvedValue({ accounts: [] });
+    wrap(<GuestApp />);
+    expect(await screen.findByText("Could not open the link")).toBeDefined();
+    expect(screen.queryByText("This link does not work")).toBeNull();
+    reachable = true;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    const form = await screen.findByTestId("guest-onboard");
+    expect(screen.getByText("Files were shared with you. Choose a password to see them.")).toBeDefined();
+    fireEvent.change(within(form).getByLabelText("Choose a password"), { target: { value: "long enough pw" } });
+    fireEvent.change(within(form).getByLabelText("Repeat the password"), { target: { value: "long enough pw" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Save and sign in" }));
+    expect(await screen.findByText("This link does not work")).toBeDefined();
+    expect(screen.getByRole("button", { name: "Go to sign-in" })).toBeDefined();
+  });
+
+  it("checks the password change in the settings on save, too", async () => {
+    signedIn();
+    api.post.mockResolvedValue({ ok: true });
+    wrap(<GuestApp />);
+    await screen.findByTestId("guest-shares");
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    const pw = await screen.findByTestId("guest-password");
+    const save = within(pw).getByRole("button", { name: "Change password" });
+    fireEvent.change(within(pw).getByLabelText("New password"), { target: { value: "short" } });
+    fireEvent.change(within(pw).getByLabelText("Repeat the password"), { target: { value: "short" } });
+    expect((save as HTMLButtonElement).disabled).toBe(false);
+    fireEvent.click(save);
+    const alerts = within(pw).getAllByRole("alert").map((a) => a.textContent);
+    expect(alerts).toEqual(["Enter your current password.", "Too short: 5 characters, at least 10 needed."]);
+    expect(api.post).not.toHaveBeenCalledWith("/external/password", expect.anything());
   });
 
   it("sends a browser signed in to a mailbox to the mail app", async () => {
