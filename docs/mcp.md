@@ -242,8 +242,9 @@ UID.
 
 - **`search_mail`**: Rave's own search index with the same syntax as the search box: words,
   `"phrases"`, `word*`, `from:`, `to:`, `cc:`, `subject:`, `in:`, `has:attachment`, `has:invite`,
-  `filename:`, `is:unread`, `is:read`, `is:starred`, `tag:`, `after:`, `before:`, `date:`, and `-`
-  to exclude. Words also match the text extracted from attachments. Up to 50 compact rows per call
+  `filename:`, `is:unread`, `is:read`, `is:starred`, `tag:` (or `label:`, with Gmail's system
+  labels such as `label:unread` and `label:sent`), `after:`, `before:`, `date:`, and `-` to
+  exclude. Words also match the text extracted from attachments. Up to 50 compact rows per call
   (folder, uid, date, from, subject, snippet; `attachment_match` with the file's name when an
   attachment's text matched): the best matches, shown newest first, paged with `offset`. The
   tool's description tells the agent how to search well: any word may match, so a broad word

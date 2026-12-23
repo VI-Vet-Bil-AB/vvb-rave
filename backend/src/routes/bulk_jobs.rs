@@ -322,9 +322,10 @@ async fn filter_scope(
     session: &SessionState,
     query: Option<&str>,
 ) -> Result<db::filters::FilterScope, AppError> {
-    let named = query.and_then(crate::search::mail::named_folder);
+    let query = query.map(str::to_string);
     let login = session.email.clone();
     db::pool::with_user_db(db_pool_manager, &session.user_hash, move |conn| {
+        let named = query.and_then(|q| crate::search::mail::named_folder(conn, &q));
         Ok(db::filters::FilterScope::new(named, db::follow_up::own_addresses(conn, &login)))
     })
     .await
