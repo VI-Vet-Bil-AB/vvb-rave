@@ -35,6 +35,7 @@ pub const ALLOWED: &[(&str, &str)] = &[
     ("GET", "/files/shared-with-me/{share}/items"),
     ("GET", "/files/shared-with-me/{share}/details"),
     ("GET", "/files/shared-with-me/{share}/text"),
+    ("GET", "/files/shared-with-me/{share}/payment"),
     ("GET", "/files/shared-with-me/{share}/search"),
     ("GET", "/files/shared-with-me/{share}/filters"),
     ("GET", "/files/shared-with-me/{share}/zip"),

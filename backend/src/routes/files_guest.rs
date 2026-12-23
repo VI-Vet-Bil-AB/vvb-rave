@@ -7,6 +7,8 @@
 //! - `GET .../details?file=`: one item's details: document fields with the
 //!   custom fields (never notes), versions and when the current one was made.
 //! - `GET .../text?file=`: the text the owner's Files search read from a file.
+//! - `GET .../payment?file=`: the payment details found in a file, read-only,
+//!   while the share shows document fields.
 //! - `GET .../search?q=&from=&to=&correspondent=&type=&tag=&sort=&desc=`:
 //!   names and the Files index text (OCR included), with snippets; `filters`
 //!   lists the correspondents and document types to filter on.
@@ -337,6 +339,44 @@ pub async fn text(
     let text = super::files_text::text_of(&services, &share.owner_hash, &f, &v).await;
     super::files_share::log_view(&services, &session, &share, &f).await;
     Ok(Json(text).into_response())
+}
+
+/// `GET /api/files/shared-with-me/{share}/payment?file=`: the payment
+/// details found in a file of the share (due date, amount, account,
+/// reference, payee; `files::docs::payment::found`), as the owner's
+/// *Payment* section shows them, read-only: only while the share shows
+/// document fields (else 404). Found and kept as for the owner's own look
+/// (in the owner's `user_meta`); never written to the file's fields, and
+/// without what the owner's fields hold.
+pub async fn payment(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<FileQuery>,
+) -> Result<Response, AppError> {
+    use crate::files::docs::payment;
+    // Reading a file's QR codes the first time is work: as search.
+    heavy_turn(&session)?;
+    let (share, root, shown) = the_share(&services, &session, id).await?;
+    if !shown {
+        return Err(status(StatusCode::NOT_FOUND, super::files_docs::codes::NOT_FOUND, "This share does not show document fields"));
+    }
+    let (f, _) = item_in(&services, &share, &root, q.file).await?;
+    let (engine, owner, fid) = (services.search_engine.clone(), share.owner_hash.clone(), f.id);
+    let text = if engine.has_files_index(&owner) {
+        tokio::task::spawn_blocking(move || engine.open_files_index(&owner).ok().and_then(|ix| ix.get(fid)).map(|d| d.text)).await.ok().flatten().unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let found = payment::run::details(&services.config, &services.db_pool_manager, &share.owner_hash, f.id, text)
+        .await
+        .map_err(super::files_docs::doc_error)?;
+    let mut found = found.unwrap_or(payment::found::PaymentDetails { file_id: f.id, items: Vec::new(), strong: false });
+    for item in &mut found.items {
+        item.saved = false;
+        item.other = None;
+    }
+    Ok(Json(found).into_response())
 }
 
 // ---------------------------------------------------------------------------
@@ -1035,6 +1075,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/files/shared-with-me/{share}/items", get(items))
         .route("/files/shared-with-me/{share}/details", get(details))
         .route("/files/shared-with-me/{share}/text", get(text))
+        .route("/files/shared-with-me/{share}/payment", get(payment))
         .route("/files/shared-with-me/{share}/search", get(search))
         .route("/files/shared-with-me/{share}/filters", get(filters))
         .route("/files/shared-with-me/{share}/zip", get(zip))

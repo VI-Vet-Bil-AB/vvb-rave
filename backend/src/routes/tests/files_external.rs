@@ -1573,3 +1573,52 @@ async fn heavy_share_reads_are_limited_per_session() {
     let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/items"), None).await;
     assert_eq!(s, StatusCode::OK);
 }
+
+/// The payment details found in a file of the share, read-only: only while
+/// the share shows document fields, only for the share's files, and never
+/// written to the file's fields.
+#[tokio::test]
+async fn a_guest_sees_payment_details_only_with_the_fields_and_writes_nothing() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Bills").await;
+    let statement = e.upload(Some(folder), "statement.txt", "Example Energi AB\nAtt betala 250,00 kr\nBankgiro 5050-5056\nOCR 1234567890128\n".as_bytes()).await;
+    let letter = e.upload(Some(folder), "letter.txt", "Hej!\nAtt betala 99,00 kr".as_bytes()).await;
+    let outside = e.upload(None, "other.txt", "Att betala 10,00 kr".as_bytes()).await;
+    let indexer = crate::files::text::Indexer::new(
+        e.services.search_engine.clone(),
+        e.services.db_pool_manager.clone(),
+        e.t.data.clone(),
+        e.services.config.files_dir().map(str::to_string),
+    );
+    indexer.settle(&e.alice_hash, &crate::search::extract::Extractor::new(Some(crate::search::extract::tests::builtin()), None)).await;
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let share = v["items"][0]["id"].as_str().unwrap().to_string();
+    let base = format!("/api/files/shared-with-me/{share}");
+
+    let (s, p) = e.json(Some(&guest), "GET", &format!("{base}/payment?file={statement}"), None).await;
+    assert_eq!(s, StatusCode::OK, "{p}");
+    let roles: Vec<&str> = p["items"].as_array().unwrap().iter().map(|i| i["role"].as_str().unwrap()).collect();
+    assert_eq!(roles, ["amount", "account", "reference"], "{p}");
+    assert_eq!(p["items"][1]["copy"], "5050-5056");
+    assert!(p["items"].as_array().unwrap().iter().all(|i| i["saved"] == false && i["other"].is_null()), "nothing about the owner's fields: {p}");
+    // A weak find is shown, and stays out of the fields.
+    let (s, p) = e.json(Some(&guest), "GET", &format!("{base}/payment?file={letter}"), None).await;
+    assert_eq!((s, p["items"][0]["role"].as_str()), (StatusCode::OK, Some("amount")), "{p}");
+    let (_, d) = e.json(Some(&e.alice), "GET", &format!("/api/files/{letter}/document"), None).await;
+    assert_eq!(d["fields"], json!([]), "{d}");
+
+    // Not the share's, or a folder: not found.
+    for f in [outside, folder + 10_000] {
+        let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/payment?file={f}"), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{f}");
+    }
+    let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/payment?file={folder}"), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "the shared folder itself");
+
+    // The owner hides the fields: gone.
+    assert_eq!(e.json(Some(&e.alice), "PUT", &format!("/api/files/shares/{share}/fields"), Some(json!({ "show": false }))).await.0, StatusCode::OK);
+    let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/payment?file={statement}"), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+}

@@ -492,7 +492,10 @@ their name and text. All of it is per user and optional.
     into a bank's app) and, in small letters, where it was found (*QR code*, *Payment slip*,
     *Text*); an IBAN's BIC has a line of its own. A tick marks a value its field already holds; a
     field that holds a value you set says so under it. The section is not there when nothing is
-    found. Closing it is remembered in the browser.
+    found. Closing it is remembered in the browser. [People outside Rave](#people-outside-rave)
+    see it read-only on a share that shows document fields (`GET
+    /api/files/shared-with-me/{share}/payment?file=`); looking there finds and keeps the values
+    as your own look does, and never writes them to the fields.
   - **Written to the fields by themselves** when the find is strong: a checked account number or
     a value from a QR code or the payment slip's line, with an amount or a due date, whatever the
     document's type. For an **invoice** everything found is written: a file whose document type is
@@ -744,9 +747,12 @@ did, and while no mail has gone out, your default sender identity is shown inste
     and next file: size, where it is, modified, how many versions and when the current one was
     made (with *Download*), the tags they may set, the *Text* your Files search read from the
     file, and, unless you turn them off, its document fields (document date, correspondent,
-    type, ASN and custom fields), also as columns in the list. *Show document fields* under
-    each such share in the Share dialog turns these off for that share (on by default). Notes
-    are never shown, and nothing in the details can be changed but those tags.
+    type, ASN and custom fields), also as columns in the list, with the **Payment** section
+    (below) read-only: the values found with their copy buttons and where each was found, no
+    *Save to fields* and nothing about what the fields hold. *Show document fields* under each
+    such share in the Share dialog turns these off for that share (on by default), the Payment
+    section with them. Notes are never shown, and nothing in the details can be changed but
+    those tags.
   - **Their settings**: language, theme, how dates are written, the daily mail below, their
     password, and the browsers signed in to their account (sign out one, or every other one),
     and sign out.

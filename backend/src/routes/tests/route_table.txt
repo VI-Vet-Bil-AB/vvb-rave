@@ -362,6 +362,7 @@ GET /api/files/shared-with-me/{share}/filters | restore_sessions csrf auth files
 GET /api/files/shared-with-me/{share}/items | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/marks | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/new | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/payment | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/preview.jpg | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/preview.pdf | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/search | restore_sessions csrf auth files | rate - | demo read
