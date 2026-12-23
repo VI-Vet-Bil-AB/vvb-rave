@@ -1,6 +1,6 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
 import type { SearchableCheckResponse, SearchableJob, SearchableJobsResponse, SearchableReadAgainResponse, SearchableScope } from "@/types/files";
 
@@ -19,23 +19,34 @@ export const searchableKeys = {
 
 /** How often a check with PDFs not looked at yet is asked again, at most. */
 const UNKNOWN_RETRIES = 5;
+/** Files one check asks about at most (the server's `MAX_CHECK`): more are asked in chunks. */
+export const CHECK_CHUNK = 1000;
 
 /**
  * Of the files `ids`: those *Make searchable* is offered on (a picture, a
  * scanned PDF without text, not made before), and those *Read the text
  * again* runs the OCR on (scans and pictures, with text or not). PDFs the
- * server has not looked at yet are asked about again a few times.
+ * server has not looked at yet are asked about again a few times. A long
+ * list is asked about in chunks of [`CHECK_CHUNK`].
  */
 export function useSearchableCheck(ids: number[], enabled = true): { candidates: Set<number>; rereadable: Set<number> } {
-  const sorted = [...new Set(ids)].sort((a, b) => a - b).slice(0, 1000);
-  const { data } = useQuery({
-    queryKey: searchableKeys.check(sorted),
-    queryFn: () => apiPost<SearchableCheckResponse>("/files/searchable/check", { ids: sorted }),
-    enabled: enabled && sorted.length > 0,
-    staleTime: 60_000,
-    refetchInterval: (q) => ((q.state.data?.unknown.length ?? 0) > 0 && q.state.dataUpdateCount <= UNKNOWN_RETRIES ? 3000 : false),
+  const sorted = [...new Set(ids)].sort((a, b) => a - b);
+  const chunks: number[][] = [];
+  for (let i = 0; i < sorted.length; i += CHECK_CHUNK) chunks.push(sorted.slice(i, i + CHECK_CHUNK));
+  const results = useQueries({
+    queries: chunks.map((chunk) => ({
+      queryKey: searchableKeys.check(chunk),
+      queryFn: () => apiPost<SearchableCheckResponse>("/files/searchable/check", { ids: chunk }),
+      enabled,
+      staleTime: 60_000,
+      refetchInterval: (q: { state: { data?: SearchableCheckResponse; dataUpdateCount: number } }) =>
+        (q.state.data?.unknown.length ?? 0) > 0 && q.state.dataUpdateCount <= UNKNOWN_RETRIES ? 3000 : false,
+    })),
   });
-  return { candidates: new Set(data?.candidates ?? []), rereadable: new Set(data?.rereadable ?? []) };
+  return {
+    candidates: new Set(results.flatMap((r) => r.data?.candidates ?? [])),
+    rereadable: new Set(results.flatMap((r) => r.data?.rereadable ?? [])),
+  };
 }
 
 /**
