@@ -7901,6 +7901,13 @@
           "delete": "Verwijderd"
         }
       }
+    },
+    "previewPane": {
+      "toggle": "Voorbeeldvenster",
+      "label": "Voorbeeld",
+      "none": "Selecteer een bestand om het hier te zien.",
+      "folder": "Mappen hebben geen voorbeeld. Open de map om de bestanden te zien.",
+      "many": "{count} geselecteerd. Selecteer één bestand om het hier te zien."
     }
   },
   "imageMenu": {

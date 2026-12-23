@@ -7901,6 +7901,13 @@
           "delete": "Raderad"
         }
       }
+    },
+    "previewPane": {
+      "toggle": "Förhandsgranskningsfönster",
+      "label": "Förhandsgranskning",
+      "none": "Markera en fil för att se den här.",
+      "folder": "Mappar har ingen förhandsgranskning. Öppna mappen för att se dess filer.",
+      "many": "{count} markerade. Markera en fil för att se den här."
     }
   },
   "imageMenu": {

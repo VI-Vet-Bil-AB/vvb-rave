@@ -7901,6 +7901,13 @@
           "delete": "Excluída"
         }
       }
+    },
+    "previewPane": {
+      "toggle": "Painel de pré-visualização",
+      "label": "Pré-visualização",
+      "none": "Selecione um ficheiro para o ver aqui.",
+      "folder": "As pastas não têm pré-visualização. Abra a pasta para ver os seus ficheiros.",
+      "many": "{count} selecionados. Selecione um só ficheiro para o ver aqui."
     }
   },
   "imageMenu": {

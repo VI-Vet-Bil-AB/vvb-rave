@@ -7901,6 +7901,13 @@
           "delete": "Gelöscht"
         }
       }
+    },
+    "previewPane": {
+      "toggle": "Vorschaubereich",
+      "label": "Vorschau",
+      "none": "Wählen Sie eine Datei aus, um sie hier zu sehen.",
+      "folder": "Ordner haben keine Vorschau. Öffnen Sie den Ordner, um seine Dateien zu sehen.",
+      "many": "{count} ausgewählt. Wählen Sie eine einzelne Datei aus, um sie hier zu sehen."
     }
   },
   "imageMenu": {

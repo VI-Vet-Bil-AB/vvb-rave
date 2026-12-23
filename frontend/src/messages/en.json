@@ -7901,6 +7901,13 @@
           "delete": "Deleted"
         }
       }
+    },
+    "previewPane": {
+      "toggle": "Preview pane",
+      "label": "Preview",
+      "none": "Select a file to see it here.",
+      "folder": "Folders have no preview. Open the folder to see its files.",
+      "many": "{count} selected. Select one file to see it here."
     }
   },
   "imageMenu": {

@@ -46,6 +46,9 @@ interface PersistedSettings {
   filesSidebarWidth: number;
   filesDetailWidth: number;
   filesShowDetails: boolean;
+  /** Files: the preview pane between the list and the details (wide windows), and the list's width beside it. */
+  filesPreviewPane: boolean;
+  filesPaneListWidth: number;
   /** Notes view: width of the tree and of the details panel (wider layouts). */
   notesSidebarWidth: number;
   notesInfoWidth: number;
@@ -78,6 +81,8 @@ const DEFAULT_SETTINGS: PersistedSettings = {
   filesSidebarWidth: 240,
   filesDetailWidth: 320,
   filesShowDetails: false,
+  filesPreviewPane: false,
+  filesPaneListWidth: 360,
   notesSidebarWidth: 256,
   notesInfoWidth: 288,
   notesSidePanel: true,
@@ -109,6 +114,8 @@ function loadSettings(): PersistedSettings {
         filesSidebarWidth: typeof parsed.filesSidebarWidth === "number" ? parsed.filesSidebarWidth : DEFAULT_SETTINGS.filesSidebarWidth,
         filesDetailWidth: typeof parsed.filesDetailWidth === "number" ? parsed.filesDetailWidth : DEFAULT_SETTINGS.filesDetailWidth,
         filesShowDetails: typeof parsed.filesShowDetails === "boolean" ? parsed.filesShowDetails : DEFAULT_SETTINGS.filesShowDetails,
+        filesPreviewPane: parsed.filesPreviewPane === true,
+        filesPaneListWidth: typeof parsed.filesPaneListWidth === "number" ? parsed.filesPaneListWidth : DEFAULT_SETTINGS.filesPaneListWidth,
         notesSidebarWidth: typeof parsed.notesSidebarWidth === "number" ? parsed.notesSidebarWidth : DEFAULT_SETTINGS.notesSidebarWidth,
         notesInfoWidth: typeof parsed.notesInfoWidth === "number" ? parsed.notesInfoWidth : DEFAULT_SETTINGS.notesInfoWidth,
         notesSidePanel: parsed.notesSidePanel !== false,
@@ -192,6 +199,8 @@ export interface UiState {
   filesSidebarWidth: number;
   filesDetailWidth: number;
   filesShowDetails: boolean;
+  filesPreviewPane: boolean;
+  filesPaneListWidth: number;
   notesSidebarWidth: number;
   notesInfoWidth: number;
   notesSidePanel: boolean;
@@ -341,6 +350,8 @@ export interface UiState {
   setFilesSidebarWidth: (width: number) => void;
   setFilesDetailWidth: (width: number) => void;
   setFilesShowDetails: (show: boolean) => void;
+  setFilesPreviewPane: (on: boolean) => void;
+  setFilesPaneListWidth: (width: number) => void;
   setNotesSidebarWidth: (width: number) => void;
   setNotesInfoWidth: (width: number) => void;
   setNotesSidePanel: (open: boolean) => void;
@@ -457,6 +468,8 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   filesSidebarWidth: initial.filesSidebarWidth,
   filesDetailWidth: initial.filesDetailWidth,
   filesShowDetails: initial.filesShowDetails,
+  filesPreviewPane: initial.filesPreviewPane,
+  filesPaneListWidth: initial.filesPaneListWidth,
   notesSidebarWidth: initial.notesSidebarWidth,
   notesInfoWidth: initial.notesInfoWidth,
   notesSidePanel: initial.notesSidePanel,
@@ -567,6 +580,14 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   setFilesShowDetails: (show) => {
     saveSettings({ filesShowDetails: show });
     set({ filesShowDetails: show });
+  },
+  setFilesPreviewPane: (on) => {
+    saveSettings({ filesPreviewPane: on });
+    set({ filesPreviewPane: on });
+  },
+  setFilesPaneListWidth: (width) => {
+    saveSettings({ filesPaneListWidth: width });
+    set({ filesPaneListWidth: width });
   },
   setNotesSidebarWidth: (width) => {
     saveSettings({ notesSidebarWidth: width });

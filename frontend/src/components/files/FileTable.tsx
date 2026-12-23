@@ -419,7 +419,7 @@ export function FileTable({
     } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey) {
       // (Alt+↑ is the panel's: up a folder.) The selection goes along, as in
       // the grid (Shift: the range, Ctrl/⌘: only the focus), so the details
-      // follow.
+      // and the preview pane follow.
       e.preventDefault();
       const to = index + (e.key === "ArrowDown" ? 1 : -1);
       const rows = (e.currentTarget.parentElement?.children ?? []) as HTMLCollectionOf<HTMLElement>;
@@ -444,7 +444,7 @@ export function FileTable({
 
   return (
     <ContextMenu.Root>
-      {/* The columns the list's width has room for: the name first (Type, then Size, give way). */}
+      {/* The columns the list's width has room for: the name first (Type, then Size, then the date give way; a narrow list beside the preview pane is names only). */}
       <div className="@container/files">
       <table className="w-full table-fixed border-collapse text-sm" aria-label={label} data-testid="file-table">
         {/* Phones: no header row (the second line of each row says what it holds; a hidden thead still took its height). */}
@@ -463,7 +463,7 @@ export function FileTable({
               </th>
             )}
             <SortHeader column="name" label={t("columns.name")} sort={sort} order={order} onSort={onSort} />
-            {!isMobile && <SortHeader column="modified" label={t("columns.modified")} sort={sort} order={order} onSort={onSort} className="w-28 @2xl/files:w-36" />}
+            {!isMobile && <SortHeader column="modified" label={t("columns.modified")} sort={sort} order={order} onSort={onSort} className="hidden w-28 @sm/files:table-cell @2xl/files:w-36" />}
             {!isMobile && <SortHeader column="size" label={t("columns.size")} sort={sort} order={order} onSort={onSort} className="hidden w-20 text-right @xl/files:table-cell" />}
             {!isMobile && <SortHeader column="type" label={t("columns.type")} sort={sort} order={order} onSort={onSort} className="hidden w-28 @3xl/files:table-cell" />}
             {docCols && <SortHeader column="date" label={t("columns.docDate")} sort={sort} order={order} onSort={onSort} className="hidden w-28 @2xl/files:table-cell" />}
@@ -531,7 +531,7 @@ export function FileTable({
                             {item.name}
                           </button>
                           <RetentionMark item={item} />
-                          {!isMobile && <FileTags tags={item.tags} onPick={onFilter && ((x) => onFilter(tagTerm(x)))} className="hidden shrink flex-nowrap overflow-hidden xl:flex" />}
+                          {!isMobile && <FileTags tags={item.tags} onPick={onFilter && ((x) => onFilter(tagTerm(x)))} className="hidden shrink flex-nowrap overflow-hidden @2xl/files:flex" />}
                         </div>
                         {(isMobile || (showPath && item.path)) && (
                           <div className="truncate text-xs text-muted-foreground">
@@ -569,7 +569,7 @@ export function FileTable({
                       </div>
                     </div>
                   </td>
-                  {!isMobile && <td className="truncate px-2 py-1.5 text-xs text-muted-foreground">{fileDate(item.modified_at)}</td>}
+                  {!isMobile && <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @sm/files:table-cell">{fileDate(item.modified_at)}</td>}
                   {!isMobile && <td className="hidden px-2 py-1.5 text-right text-xs text-muted-foreground @xl/files:table-cell">{item.kind === "folder" ? "—" : fileSize(item.size)}</td>}
                   {!isMobile && <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @3xl/files:table-cell">{typeLabel(item.file_type)}</td>}
                   {docCols && (

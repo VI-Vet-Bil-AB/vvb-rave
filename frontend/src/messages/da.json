@@ -7901,6 +7901,13 @@
           "delete": "Slettet"
         }
       }
+    },
+    "previewPane": {
+      "toggle": "Eksempelrude",
+      "label": "Eksempel",
+      "none": "Vælg en fil for at se den her.",
+      "folder": "Mapper har intet eksempel. Åbn mappen for at se dens filer.",
+      "many": "{count} valgt. Vælg én fil for at se den her."
     }
   },
   "imageMenu": {

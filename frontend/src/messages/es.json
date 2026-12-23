@@ -7901,6 +7901,13 @@
           "delete": "Eliminada"
         }
       }
+    },
+    "previewPane": {
+      "toggle": "Panel de vista previa",
+      "label": "Vista previa",
+      "none": "Selecciona un archivo para verlo aquí.",
+      "folder": "Las carpetas no tienen vista previa. Abre la carpeta para ver sus archivos.",
+      "many": "{count} seleccionados. Selecciona un solo archivo para verlo aquí."
     }
   },
   "imageMenu": {

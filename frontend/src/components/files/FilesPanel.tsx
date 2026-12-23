@@ -19,6 +19,7 @@ import {
   FolderUp,
   Info,
   Loader2,
+  PanelRight,
   Pencil,
   RotateCcw,
   ScanLine,
@@ -35,6 +36,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { AddFab } from "@/components/shared/AddFab";
 import { TabDrawer } from "@/components/shared/TabDrawer";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWindowPlace } from "@/hooks/useDocumentTitle";
 import { useEditFile } from "@/hooks/useEditor";
 import {
@@ -72,6 +74,7 @@ import { DocumentBulkDialog } from "./DocumentBulkDialog";
 import { FileGrid, FilesViewToggle } from "./FileGrid";
 import { announceDriveConnectReturn, driveConnectReturn, FilesImportDialog } from "./FilesImport";
 import { FilePreview } from "./FilePreview";
+import { FilePreviewPane } from "./FilePreviewPane";
 import { FilesSearchBar } from "./FilesSearchBar";
 import { FilesSidebar } from "./FilesSidebar";
 import { FileTable, type FileAction, type RowMenu } from "./FileTable";
@@ -137,6 +140,11 @@ function clampPane(w: number, min: number, share: number): number {
   return Math.round(Math.max(min, Math.min(w, Math.max(min, max))));
 }
 
+/** The list beside the preview pane: narrower, and its toolbar no longer fits. */
+const PANE_LIST_MIN = 320;
+/** Windows wide enough for the tree, the list, the preview pane and the details. */
+const PANE_QUERY = "(width >= 75rem)";
+
 export function FilesPanel() {
   const t = useTranslations("files");
   const tc = useTranslations("common");
@@ -150,6 +158,14 @@ export function FilesPanel() {
   const resizeSidebar = useCallback((w: number) => setSidebarWidth(clampPane(w, 180, 0.4)), [setSidebarWidth]);
   const getDetailWidth = useCallback(() => detailWidth, [detailWidth]);
   const resizeDetail = useCallback((w: number) => setDetailWidth(clampPane(w, 260, 0.45)), [setDetailWidth]);
+  // The preview pane (wide windows only): the list beside it has a width of its own.
+  const wide = useMediaQuery(PANE_QUERY);
+  const previewPane = useUiStore((s) => s.filesPreviewPane);
+  const setPreviewPane = useUiStore((s) => s.setFilesPreviewPane);
+  const paneListWidth = clampPane(useUiStore((s) => s.filesPaneListWidth), PANE_LIST_MIN, 0.4);
+  const setPaneListWidth = useUiStore((s) => s.setFilesPaneListWidth);
+  const getPaneListWidth = useCallback(() => paneListWidth, [paneListWidth]);
+  const resizePaneList = useCallback((w: number) => setPaneListWidth(clampPane(w, PANE_LIST_MIN, 0.4)), [setPaneListWidth]);
   const rawPlace = useUiStore((s) => s.filesPlace);
   const setFilesPlace = useUiStore((s) => s.setFilesPlace);
   const asGrid = useUiStore((s) => s.filesView === "grid");
@@ -195,6 +211,10 @@ export function FilesPanel() {
   const sharingOn = useSharingEnabled();
   const linksOn = usePublicLinksEnabled();
   const canShare = sharingOn || linksOn;
+  // Not in mail attachments, chat files or Immich (their own previews), nor in a narrow window.
+  const paneOn = previewPane && wide && !isMobile && !virtual;
+  // The selection's actions as icons where the list is narrow (a phone, beside the preview pane).
+  const narrowBar = isMobile || paneOn;
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const dragDepth = useRef(0);
@@ -260,6 +280,12 @@ export function FilesPanel() {
       return;
     }
     if (clockMs() - folderOpenedAt.current < OPEN_GUARD_MS) return;
+    // With the preview pane, a file's name first selects it (the pane shows
+    // it beside its details); once selected it opens the full preview.
+    if (paneOn && !(selected.size === 1 && selected.has(item.id))) {
+      setSelected(new Set([item.id]));
+      return;
+    }
     setPreview({ files: items.filter((i) => i.kind === "file"), id: item.id });
   };
 
@@ -455,7 +481,8 @@ export function FilesPanel() {
     // Keys in an open menu are the menu's (Escape closes it, not the selection),
     // and keys in the preview are the preview's: they bubble here through the
     // portal, and Delete would trash the file behind it, Backspace go up.
-    if (isTypingTarget(e.target as Element) || (e.target as Element).closest?.("[role=menu]") || pending || preview) return;
+    // Keys in the preview pane are its own too (Delete on its Download link).
+    if (isTypingTarget(e.target as Element) || (e.target as Element).closest?.("[role=menu], [data-files-preview-pane]") || pending || preview) return;
     // Backspace or Alt+↑: up a folder, as in file managers.
     if (canGoUp && (e.key === "Backspace" || (e.altKey && e.key === "ArrowUp"))) {
       e.preventDefault();
@@ -519,6 +546,7 @@ export function FilesPanel() {
   };
 
   const detailsFor = showDetails && !isMobile ? (selected.size === 1 ? [...selected][0] : folderId) : null;
+  const single = selected.size === 1 ? [...selected][0] : null;
   /** A file's details instead of the one shown (the row selected, scrolled to; on a phone the sheet). */
   const showFile = (id: number) => {
     if (isMobile) {
@@ -540,7 +568,8 @@ export function FilesPanel() {
   // Previous and next in the details: the list's files in its order.
   const nav = useFileNav({
     items: virtual ? [] : items,
-    current: isMobile ? detailsId : detailsFor,
+    // With the preview pane, j and k step without the details too.
+    current: isMobile ? detailsId : (detailsFor ?? (paneOn ? single : null)),
     go: showFile,
     hasMore: !!paged?.hasNextPage,
     more,
@@ -699,7 +728,8 @@ export function FilesPanel() {
         </>
       )}
       <section
-        className="relative flex min-h-0 min-w-0 flex-1 flex-col"
+        className={cn("relative flex min-h-0 min-w-0 flex-col", paneOn ? "shrink-0" : "flex-1")}
+        style={paneOn ? { width: paneListWidth } : undefined}
         aria-label={title}
         onDragEnter={onDragEnter}
         onDragLeave={onDragLeave}
@@ -811,6 +841,23 @@ export function FilesPanel() {
             </Button>
           )}
           {place.kind !== "immich" && <FilesViewToggle place={place.kind === "mail" || place.kind === "chat" ? place.kind : undefined} />}
+          {wide && !isMobile && !virtual && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-pressed={previewPane}
+              aria-label={t("previewPane.toggle")}
+              title={t("previewPane.toggle")}
+              onClick={() => {
+                // On with the details: the document beside its fields.
+                if (!previewPane) setShowDetails(true);
+                setPreviewPane(!previewPane);
+              }}
+              data-testid="files-preview-pane-toggle"
+            >
+              <PanelRight className="size-4" />
+            </Button>
+          )}
           {!isMobile && !virtual && (
             <Button
               variant="ghost"
@@ -843,37 +890,44 @@ export function FilesPanel() {
             <span className="mr-auto text-sm font-medium">{t("selected", { count: selected.size })}</span>
             {inTrash ? (
               <>
-                <Button variant="ghost" size="sm" onClick={() => restoreIds([...selected])}>
+                <Button variant="ghost" size={narrowBar ? "icon-sm" : "sm"} aria-label={tc("restore")} title={narrowBar ? tc("restore") : undefined} onClick={() => restoreIds([...selected])}>
                   <RotateCcw className="size-4" />
-                  {tc("restore")}
+                  {!narrowBar && tc("restore")}
                 </Button>
-                <Button variant="ghost" size="sm" className="text-destructive" onClick={() => setPending({ kind: "deleteForever", ids: [...selected] })}>
+                <Button
+                  variant="ghost"
+                  size={narrowBar ? "icon-sm" : "sm"}
+                  className="text-destructive"
+                  aria-label={t("deleteForever")}
+                  title={narrowBar ? t("deleteForever") : undefined}
+                  onClick={() => setPending({ kind: "deleteForever", ids: [...selected] })}
+                >
                   <Trash2 className="size-4" />
-                  {t("deleteForever")}
+                  {!narrowBar && t("deleteForever")}
                 </Button>
               </>
             ) : (
               <>
                 {selectedItems.some((i) => i.kind === "file") && (
-                  <Button variant="ghost" size={isMobile ? "icon-sm" : "sm"} aria-label={tc("download")} onClick={() => selectedItems.filter((i) => i.kind === "file").forEach((i) => downloadFile(i))}>
+                  <Button variant="ghost" size={narrowBar ? "icon-sm" : "sm"} aria-label={tc("download")} title={narrowBar ? tc("download") : undefined} onClick={() => selectedItems.filter((i) => i.kind === "file").forEach((i) => downloadFile(i))}>
                     <Download className="size-4" />
-                    {!isMobile && tc("download")}
+                    {!narrowBar && tc("download")}
                   </Button>
                 )}
-                <Button variant="ghost" size={isMobile ? "icon-sm" : "sm"} aria-label={t("moveTo")} onClick={() => setPending({ kind: "move", ids: [...selected] })}>
+                <Button variant="ghost" size={narrowBar ? "icon-sm" : "sm"} aria-label={t("moveTo")} title={narrowBar ? t("moveTo") : undefined} onClick={() => setPending({ kind: "move", ids: [...selected] })}>
                   <FolderInput className="size-4" />
-                  {!isMobile && t("moveTo")}
+                  {!narrowBar && t("moveTo")}
                 </Button>
                 {selectedItems.some((i) => i.kind === "file") && (
                   <Button
                     variant="ghost"
-                    size={isMobile ? "icon-sm" : "sm"}
+                    size={narrowBar ? "icon-sm" : "sm"}
                     aria-label={t("document.bulk")}
                     title={t("document.bulkHint")}
                     onClick={() => setDocBulk(selectedItems.filter((i) => i.kind === "file").map((i) => i.id))}
                   >
                     <FileText className="size-4" />
-                    {!isMobile && t("document.bulk")}
+                    {!narrowBar && t("document.bulk")}
                   </Button>
                 )}
                 <TagMenu
@@ -883,15 +937,15 @@ export function FilesPanel() {
                   partly={appliedSome}
                   onToggle={(x, on) => tag.mutate({ ids: [...selected], tagId: x.id, on })}
                   trigger={
-                    <Button variant="ghost" size={isMobile ? "icon-sm" : "sm"} aria-label={t("tagSelected")}>
+                    <Button variant="ghost" size={narrowBar ? "icon-sm" : "sm"} aria-label={t("tagSelected")} title={narrowBar ? t("tagSelected") : undefined}>
                       <Tag className="size-4" />
-                      {!isMobile && t("tag")}
+                      {!narrowBar && t("tag")}
                     </Button>
                   }
                 />
-                <Button variant="ghost" size={isMobile ? "icon-sm" : "sm"} className="text-destructive" aria-label={t("moveToTrash")} onClick={() => toTrash([...selected])}>
+                <Button variant="ghost" size={narrowBar ? "icon-sm" : "sm"} className="text-destructive" aria-label={t("moveToTrash")} title={narrowBar ? t("moveToTrash") : undefined} onClick={() => toTrash([...selected])}>
                   <Trash2 className="size-4" />
-                  {!isMobile && tc("delete")}
+                  {!narrowBar && tc("delete")}
                 </Button>
               </>
             )}
@@ -916,6 +970,16 @@ export function FilesPanel() {
           />
         )}
       </section>
+      {paneOn && (
+        <>
+          <ResizeHandle getSize={getPaneListWidth} setSize={resizePaneList} />
+          <FilePreviewPane
+            selection={selectedItems}
+            suspended={preview !== null}
+            onExpand={(file) => setPreview({ files: items.filter((i) => i.kind === "file"), id: file.id })}
+          />
+        </>
+      )}
       {(detailsFor !== null || (showDetails && !isMobile && !virtual)) && <ResizeHandle reverse getSize={getDetailWidth} setSize={resizeDetail} />}
       {detailsFor !== null && (
         <aside className="shrink-0 border-l border-border" style={{ width: detailWidth }} aria-label={t("details.title")}>

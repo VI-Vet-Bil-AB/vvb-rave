@@ -7901,6 +7901,13 @@
           "delete": "Poistettu"
         }
       }
+    },
+    "previewPane": {
+      "toggle": "Esikatseluruutu",
+      "label": "Esikatselu",
+      "none": "Valitse tiedosto nähdäksesi sen tässä.",
+      "folder": "Kansioilla ei ole esikatselua. Avaa kansio nähdäksesi sen tiedostot.",
+      "many": "{count} valittu. Valitse yksi tiedosto nähdäksesi sen tässä."
     }
   },
   "imageMenu": {
