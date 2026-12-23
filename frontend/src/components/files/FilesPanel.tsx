@@ -75,6 +75,7 @@ import { FileGrid, FilesViewToggle } from "./FileGrid";
 import { announceDriveConnectReturn, driveConnectReturn, FilesImportDialog } from "./FilesImport";
 import { FilePreview } from "./FilePreview";
 import { FilePreviewPane } from "./FilePreviewPane";
+import { focusNameField } from "./NameField";
 import { FilesSearchBar } from "./FilesSearchBar";
 import { FilesSidebar } from "./FilesSidebar";
 import { FileTable, type FileAction, type RowMenu } from "./FileTable";
@@ -481,8 +482,14 @@ export function FilesPanel() {
     // Keys in an open menu are the menu's (Escape closes it, not the selection),
     // and keys in the preview are the preview's: they bubble here through the
     // portal, and Delete would trash the file behind it, Backspace go up.
+    if (isTypingTarget(e.target as Element) || (e.target as Element).closest?.("[role=menu]") || pending || preview) return;
+    // F2 with the item's details shown: their name field (else the rename dialog).
+    if (e.key === "F2" && detailsFor !== null && detailsFor === single && focusNameField(document.querySelector("[data-testid=files-details-pane]") ?? document)) {
+      e.preventDefault();
+      return;
+    }
     // Keys in the preview pane are its own too (Delete on its Download link).
-    if (isTypingTarget(e.target as Element) || (e.target as Element).closest?.("[role=menu], [data-files-preview-pane]") || pending || preview) return;
+    if ((e.target as Element).closest?.("[data-files-preview-pane]")) return;
     // Backspace or Alt+↑: up a folder, as in file managers.
     if (canGoUp && (e.key === "Backspace" || (e.altKey && e.key === "ArrowUp"))) {
       e.preventDefault();
@@ -982,7 +989,7 @@ export function FilesPanel() {
       )}
       {(detailsFor !== null || (showDetails && !isMobile && !virtual)) && <ResizeHandle reverse getSize={getDetailWidth} setSize={resizeDetail} />}
       {detailsFor !== null && (
-        <aside className="shrink-0 border-l border-border" style={{ width: detailWidth }} aria-label={t("details.title")}>
+        <aside className="shrink-0 border-l border-border" style={{ width: detailWidth }} aria-label={t("details.title")} data-testid="files-details-pane">
           <FileDetails key={detailsFor} id={detailsFor} onClose={() => setShowDetails(false)} className="h-full" nav={nav} onFilter={filterBy} />
         </aside>
       )}

@@ -7395,7 +7395,9 @@
       "position": "Fil {index} av {total} i listan",
       "done": "Klar",
       "doneHint": "Ta bort taggen {tag} och gå till nästa fil",
-      "doneToast": "{name} är klar"
+      "doneToast": "{name} är klar",
+      "name": "Namn",
+      "extensionKept": "Filändelsen {ext} behålls"
     },
     "upload": {
       "progress": "{percent} % av {size}",

@@ -7395,7 +7395,9 @@
       "position": "File {index} of {total} in the list",
       "done": "Done",
       "doneHint": "Remove the tag {tag} and go to the next file",
-      "doneToast": "{name} is done"
+      "doneToast": "{name} is done",
+      "name": "Name",
+      "extensionKept": "The extension {ext} stays"
     },
     "upload": {
       "progress": "{percent} % of {size}",

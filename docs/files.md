@@ -51,7 +51,12 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   at the pointer, or those of the selection when the row is one of several selected. Delete puts things in the trash (Undo in the toast); the trash restores
   them, or deletes some or all forever after asking. *Details* (the ⓘ) shows a file's dates,
   where it is, its tags, the mail it came from (a link to the message), the text read from it
-  (see *The text read from a file* below) and its versions.
+  (see *The text read from a file* below) and its versions. Its first row, *Name*, is a field
+  like the document fields: type a new name and press Enter or leave the field to rename it
+  (Escape puts it back; a name already taken is said under the field). A file's extension is
+  shown after the field and kept (typing it as well does not add it twice); to change the
+  extension use *Rename* in the ⋯ menu. F2 with the details shown puts the cursor there with the
+  name selected.
   Under its name, ‹ and › (or `k` and `j`) go to the previous and next file of the list as it
   is shown: the folder in its order, the search results or a saved view, folders passed over,
   with where the file is (*3 / 41*); at the end of what is loaded the next page is loaded. The
@@ -73,6 +78,9 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   and the selection's actions become icons. The browser remembers the pane and the widths on
   this device; it is off by default, and not offered on phones, in narrower windows, or in *Mail
   attachments*, *Chat files* and Immich.
+- **The preview's strip**: the row of files above the full preview shows the same thumbnails
+  as the grid (a picture, a PDF's or office document's first page), loaded as the tiles come
+  into view, and the type's icon where there is none; *Mail attachments* too.
 - **List or grid**: the *List* / *Grid* switch in the header shows a place as tiles, folders
   first, pictures with a thumbnail (made by the server on first view) and other files with their
   type's icon. Selecting, the arrow keys, Enter, Delete, the menus and dragging work as in the

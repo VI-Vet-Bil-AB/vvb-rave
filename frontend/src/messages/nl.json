@@ -7395,7 +7395,9 @@
       "position": "Bestand {index} van {total} in de lijst",
       "done": "Klaar",
       "doneHint": "Tag {tag} verwijderen en naar het volgende bestand gaan",
-      "doneToast": "{name} is klaar"
+      "doneToast": "{name} is klaar",
+      "name": "Naam",
+      "extensionKept": "De extensie {ext} blijft behouden"
     },
     "upload": {
       "progress": "{percent} % van {size}",

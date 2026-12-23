@@ -7395,7 +7395,9 @@
       "position": "Fichier {index} sur {total} de la liste",
       "done": "Terminé",
       "doneHint": "Retirer l’étiquette {tag} et passer au fichier suivant",
-      "doneToast": "{name} est terminé"
+      "doneToast": "{name} est terminé",
+      "name": "Nom",
+      "extensionKept": "L'extension {ext} est conservée"
     },
     "upload": {
       "progress": "{percent} % de {size}",

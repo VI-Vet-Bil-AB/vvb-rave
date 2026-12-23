@@ -7395,7 +7395,9 @@
       "position": "Файл {index} из {total} в списке",
       "done": "Готово",
       "doneHint": "Снять тег {tag} и перейти к следующему файлу",
-      "doneToast": "{name}: готово"
+      "doneToast": "{name}: готово",
+      "name": "Имя",
+      "extensionKept": "Расширение {ext} сохраняется"
     },
     "upload": {
       "progress": "{percent} % из {size}",

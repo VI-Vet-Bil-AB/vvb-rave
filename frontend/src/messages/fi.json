@@ -7395,7 +7395,9 @@
       "position": "Tiedosto {index}/{total} luettelossa",
       "done": "Valmis",
       "doneHint": "Poista tunniste {tag} ja siirry seuraavaan tiedostoon",
-      "doneToast": "{name} on valmis"
+      "doneToast": "{name} on valmis",
+      "name": "Nimi",
+      "extensionKept": "Tiedostopääte {ext} säilyy"
     },
     "upload": {
       "progress": "{percent} % / {size}",
