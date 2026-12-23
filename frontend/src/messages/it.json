@@ -4442,13 +4442,16 @@
   },
   "commandPalette": {
     "title": "Tavolozza comandi",
-    "placeholder": "Digita un comando...",
+    "placeholder": "Digita un comando, o / per cercare nelle email",
     "noResults": "Nessun risultato.",
     "groups": {
       "create": "Crea",
       "actions": "Azioni",
       "navigate": "Vai a",
-      "settings": "Impostazioni"
+      "settings": "Impostazioni",
+      "search": "Cerca",
+      "folders": "Cartelle di posta",
+      "recent": "Usati di recente"
     },
     "labels": {
       "newMail": "Nuova email",
@@ -4512,8 +4515,13 @@
       "newNote": "note, quaderno, scrivere",
       "todaysNote": "diario, nota del giorno, journal",
       "goToNotes": "quaderno, diario, trilium",
-      "jumpToNote": "note, trova nota, vai a nota, apri nota, titolo"
-    }
+      "jumpToNote": "note, trova nota, vai a nota, apri nota, titolo",
+      "folder": "cartella, casella",
+      "accountInbox": "posta in arrivo, account"
+    },
+    "searchMailFor": "Cerca «{query}» nelle email",
+    "searchEverythingFor": "Cerca «{query}» ovunque",
+    "mailSearchHint": "Ricerca email: parole, \"una frase\" o operatori come from:, is:unread e has:attachment. Invio avvia la ricerca."
   },
   "globalSearch": {
     "title": "Cerca ovunque",

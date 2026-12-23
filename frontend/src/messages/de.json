@@ -4442,13 +4442,16 @@
   },
   "commandPalette": {
     "title": "Befehlspalette",
-    "placeholder": "Befehl eingeben...",
+    "placeholder": "Befehl eingeben oder / für die E-Mail-Suche",
     "noResults": "Keine Ergebnisse gefunden.",
     "groups": {
       "create": "Erstellen",
       "actions": "Aktionen",
       "navigate": "Navigieren",
-      "settings": "Einstellungen"
+      "settings": "Einstellungen",
+      "search": "Suchen",
+      "folders": "E-Mail-Ordner",
+      "recent": "Zuletzt verwendet"
     },
     "labels": {
       "newMail": "Neue E-Mail",
@@ -4512,8 +4515,13 @@
       "newNote": "notizen, notizbuch, schreiben",
       "todaysNote": "tagebuch, tagesnotiz, journal",
       "goToNotes": "notizbuch, tagebuch, trilium",
-      "jumpToNote": "notizen, notiz finden, zu notiz, notiz öffnen, titel"
-    }
+      "jumpToNote": "notizen, notiz finden, zu notiz, notiz öffnen, titel",
+      "folder": "Ordner, Postfach",
+      "accountInbox": "Posteingang, Konto"
+    },
+    "searchMailFor": "E-Mails nach „{query}“ durchsuchen",
+    "searchEverythingFor": "Alles nach „{query}“ durchsuchen",
+    "mailSearchHint": "E-Mail-Suche: Wörter, \"eine Wortgruppe\" oder Operatoren wie from:, is:unread und has:attachment. Enter sucht."
   },
   "globalSearch": {
     "title": "Alles durchsuchen",

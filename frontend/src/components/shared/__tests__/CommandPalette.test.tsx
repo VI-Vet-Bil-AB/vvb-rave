@@ -19,7 +19,8 @@ vi.mock("framer-motion", async () => {
   };
 });
 
-vi.mock("cmdk", () => {
+vi.mock("cmdk", async (importOriginal) => {
+  const { defaultFilter } = await importOriginal<typeof import("cmdk")>();
   function CommandRoot({ children, onKeyDown }: { children: ReactNode; onKeyDown?: React.KeyboardEventHandler }) {
     return <div onKeyDown={onKeyDown}>{children}</div>;
   }
@@ -61,16 +62,33 @@ vi.mock("cmdk", () => {
   CommandRoot.Group = CommandGroup;
   CommandRoot.Item = CommandItem;
 
-  return { Command: CommandRoot };
+  return { Command: CommandRoot, defaultFilter };
 });
 
+type TestFolder = { name: string; delimiter: string | null; attributes: string[]; shared?: { mailbox_id: number; mailbox_name: string; kind?: string; rights: string } };
 const { env, markAllRead } = vi.hoisted(() => ({
-  env: { files: false, chat: false, demo: false, editors: false, unread: 0 },
+  env: {
+    files: false,
+    chat: false,
+    demo: false,
+    editors: false,
+    unread: 0,
+    folders: [] as TestFolder[],
+    accounts: [] as { id: number; name: string; username: string }[],
+    inboxByAccount: true,
+  },
   markAllRead: { fn: (() => {}) as () => void },
 }));
 
 vi.mock("@/hooks/useDisplayPreferences", () => ({
   useUpdateDisplayPreferences: () => ({ mutate: vi.fn() }),
+  useDisplayPreferences: () => ({ data: { inbox_by_account: env.inboxByAccount } }),
+}));
+vi.mock("@/hooks/useFolders", () => ({ useFolders: () => ({ data: { folders: env.folders } }) }));
+vi.mock("@/hooks/useFolderSources", () => ({
+  useFolderSources: (folder: string | null, enabled: boolean) => ({
+    data: folder && enabled ? { accounts: env.accounts.map((a) => ({ ...a, auth: "password", host: "imap.example.com", unread: 0 })), direct_unread: 0, unknown: 0 } : undefined,
+  }),
 }));
 vi.mock("@/hooks/useFiles", () => ({ useFilesEnabled: () => env.files }));
 vi.mock("@/hooks/useNotebook", () => ({ useNotebookEnabled: () => false }));
@@ -134,13 +152,18 @@ function Views({ onNewContact = () => {}, onNewTask = () => {}, onNewDocument = 
 }
 
 const command = (name: string) => screen.getByRole("button", { name });
+const field = () => screen.getByPlaceholderText("Type a command, or / to search mail") as HTMLInputElement;
+const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+/** The entries shown, in order (their test ids without "command-"). */
+const shown = () => Array.from(document.querySelectorAll("button[data-testid^='command-']"), (el) => el.getAttribute("data-testid")!.slice("command-".length));
 const settle = () => act(() => vi.advanceTimersByTime(200));
 const reopen = () => act(() => useUiStore.getState().setCommandPaletteOpen(true));
 
 describe("CommandPalette", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    Object.assign(env, { files: false, chat: false, demo: false, editors: false, unread: 0 });
+    Object.assign(env, { files: false, chat: false, demo: false, editors: false, unread: 0, folders: [], accounts: [], inboxByAccount: true });
+    localStorage.removeItem("rav-palette-recent");
     useUiStore.setState({
       commandPaletteOpen: true,
       viewMode: "mail",
@@ -283,9 +306,138 @@ describe("CommandPalette", () => {
     useUiStore.setState({ viewMode: "tasks" });
     render(<CommandPalette />);
     expect(screen.queryByRole("button", { name: "Settings › Accounts" })).toBeNull();
-    fireEvent.change(screen.getByPlaceholderText("Type a command..."), { target: { value: "acc" } });
+    fireEvent.change(field(), { target: { value: "acc" } });
     fireEvent.click(command("Settings › Accounts"));
     expect(useUiStore.getState()).toMatchObject({ viewMode: "settings", settingsTab: "accounts" });
+  });
+
+  it("text no command matches well offers Search mail for it first, with the fuzzy matches after", () => {
+    render(<CommandPalette />);
+    type("ChatGPT");
+    const ids = shown();
+    expect(ids.slice(0, 2)).toEqual(["searchMailFor", "searchEverythingFor"]);
+    expect(command("Search mail for “ChatGPT”")).toBeTruthy();
+    // A few letters of it in order (Settings › Chat) is no reason to put a command first.
+    expect(ids.indexOf("settings-chat")).not.toBe(0);
+
+    fireEvent.click(command("Search mail for “ChatGPT”"));
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, viewMode: "mail", searchQuery: "ChatGPT", searchActive: true });
+  });
+
+  it("commands that match well come first, the searches after them", () => {
+    render(<CommandPalette />);
+    type("acc");
+    expect(shown()[0]).toBe("settings-accounts");
+    expect(shown().slice(-2)).toEqual(["searchMailFor", "searchEverythingFor"]);
+
+    type("new m");
+    expect(shown()[0]).toBe("newMail");
+
+    // One letter: no search yet (it needs two).
+    type("x");
+    expect(shown()).not.toContain("searchMailFor");
+  });
+
+  it("Search everything for … opens the global search with the text", () => {
+    render(<CommandPalette />);
+    type("quarterly");
+    fireEvent.click(command("Search everything for “quarterly”"));
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, globalSearchOpen: true, globalSearchSeed: "quarterly" });
+    act(() => useUiStore.getState().setGlobalSearchOpen(false));
+  });
+
+  it("a leading / is a mail search: operators included, run in Mail", () => {
+    useUiStore.setState({ viewMode: "calendar", searchQuery: "", searchActive: false });
+    render(<CommandPalette />);
+    type("/");
+    // Nothing to search yet: Search mail (the cursor in Mail's search field), and how it works.
+    expect(shown()).toEqual(["searchMail"]);
+    expect(screen.getByTestId("command-palette-mail-hint").textContent).toContain("is:unread");
+
+    type("/is:unread from:alex");
+    expect(shown()).toEqual(["searchMailFor"]);
+    fireEvent.click(command("Search mail for “is:unread from:alex”"));
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, viewMode: "mail", searchQuery: "is:unread from:alex", searchActive: true });
+  });
+
+  it("opens mail folders (nested ones by their path) and the accounts' inboxes by name", () => {
+    const folder = (name: string, attributes: string[] = []): TestFolder => ({ name, delimiter: "/", attributes });
+    env.folders = [
+      folder("INBOX"),
+      folder("Sent", ["\\Sent"]),
+      folder("Archive", ["\\Archive"]),
+      folder("Projects", ["\\Noselect"]),
+      folder("Projects/Alpha"),
+      { name: "shared/team", delimiter: "/", attributes: [], shared: { mailbox_id: 1, mailbox_name: "Support", kind: "inbox", rights: "send" } },
+    ];
+    env.accounts = [{ id: 7, name: "Work", username: "alex@example.com" }];
+    useUiStore.setState({ viewMode: "calendar", searchActive: true, searchQuery: "old" });
+    render(<CommandPalette />);
+    // Not listed until something is typed.
+    expect(shown().some((id) => id.startsWith("folder:") || id.startsWith("account:"))).toBe(false);
+
+    type("alpha");
+    expect(shown()[0]).toBe("folder:Projects/Alpha");
+    expect(command("Projects / Alpha")).toBeTruthy();
+    fireEvent.click(command("Projects / Alpha"));
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "mail", activeFolder: "Projects/Alpha", searchActive: false });
+
+    reopen();
+    type("work");
+    expect(shown()[0]).toBe("account:7");
+    fireEvent.click(command("Inbox · Work"));
+    expect(useUiStore.getState()).toMatchObject({ activeFolder: "INBOX", activeSource: "7" });
+
+    reopen();
+    type("support");
+    expect(command("Support / Inbox")).toBeTruthy();
+    // Containers without mail, and the folders Go to opens, are not listed.
+    type("proj");
+    expect(shown()).not.toContain("folder:Projects");
+    type("sent");
+    expect(shown()).toContain("goToSent");
+    expect(shown()).not.toContain("folder:Sent");
+    // The account's address finds it too.
+    type("alex@example");
+    expect(shown()[0]).toBe("account:7");
+  });
+
+  it("lists no account inboxes while the inbox is not shown by account", () => {
+    env.folders = [{ name: "INBOX", delimiter: "/", attributes: [] }];
+    env.accounts = [{ id: 7, name: "Work", username: "alex@example.com" }];
+    env.inboxByAccount = false;
+    render(<CommandPalette />);
+    type("work");
+    expect(shown()).not.toContain("account:7");
+  });
+
+  it("lists the recently used first with nothing typed, the last used on top, five at most", () => {
+    env.folders = [{ name: "Projects/Alpha", delimiter: "/", attributes: [] }];
+    render(<CommandPalette />);
+    // Nothing used yet: New mail first, as before.
+    expect(shown()[0]).toBe("newMail");
+
+    fireEvent.click(command("Go to Calendar"));
+    reopen();
+    type("alpha");
+    fireEvent.click(command("Projects / Alpha"));
+    reopen();
+    // The searches are not kept.
+    type("budget");
+    fireEvent.click(command("Search mail for “budget”"));
+    reopen();
+    expect(shown().slice(0, 3)).toEqual(["folder:Projects/Alpha", "goToCalendar", "newMail"]);
+    expect(screen.getByRole("group", { name: "Recently used" })).toBeTruthy();
+    // Each once.
+    expect(shown().filter((id) => id === "goToCalendar")).toHaveLength(1);
+
+    for (const name of ["Go to Tasks", "Go to Contacts", "Keyboard shortcuts", "Go to Calendar", "New task"]) {
+      fireEvent.click(command(name));
+      act(() => useUiStore.setState({ shortcutsOpen: false }));
+      reopen();
+    }
+    expect(shown().slice(0, 5)).toEqual(["newTask", "goToCalendar", "keyboardShortcuts", "goToContacts", "goToTasks"]);
+    expect(shown()[5]).toBe("newMail");
   });
 
   it("shows each command's key in the shortcut set in use", () => {
@@ -313,14 +465,39 @@ describe("CommandPalette", () => {
     expect(best(commands, "dark")).toBe("Växla mörkt läge");
   });
 
-  it("Ctrl+P in the palette closes it instead of printing", () => {
+  it("its keys (Ctrl+P, Ctrl+Shift+P) close it instead of printing, and open it again", () => {
     render(<CommandPalette />);
-    const event = new KeyboardEvent("keydown", { key: "p", ctrlKey: true, bubbles: true, cancelable: true });
+    for (const init of [{ key: "p", ctrlKey: true }, { key: "P", ctrlKey: true, shiftKey: true }, { key: "p", metaKey: true }]) {
+      reopen();
+      const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+      act(() => {
+        field().dispatchEvent(event);
+      });
+      expect(event.defaultPrevented, JSON.stringify(init)).toBe(true);
+      expect(useUiStore.getState().commandPaletteOpen, JSON.stringify(init)).toBe(false);
+    }
+  });
+
+  it("Ctrl+K goes on to the global search with what was typed; the global search's Ctrl+P comes back with its text", () => {
+    render(<CommandPalette />);
+    fireEvent.change(field(), { target: { value: "quarterly report" } });
+    const event = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
     act(() => {
-      screen.getByPlaceholderText("Type a command...").dispatchEvent(event);
+      field().dispatchEvent(event);
     });
     expect(event.defaultPrevented).toBe(true);
-    expect(useUiStore.getState().commandPaletteOpen).toBe(false);
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, globalSearchOpen: true, globalSearchSeed: "quarterly report" });
+
+    // As the global search does with Ctrl+P: the palette opens with that text.
+    act(() => {
+      useUiStore.getState().setGlobalSearchOpen(false);
+      useUiStore.getState().setCommandPaletteOpen(true, "invoice");
+    });
+    expect(field().value).toBe("invoice");
+    // Closed and opened with its own key: empty again.
+    act(() => useUiStore.getState().setCommandPaletteOpen(false));
+    reopen();
+    expect(field().value).toBe("");
   });
 
   it("New mail opens the composer", () => {
@@ -344,7 +521,7 @@ describe("CommandPalette", () => {
 
   it("shows its commands in Swedish", () => {
     renderWithIntl(<CommandPalette />, { locale: "sv" });
-    expect(screen.getByPlaceholderText("Skriv ett kommando…")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Skriv ett kommando, eller / för att söka i e-post")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Gå till Inkorgen" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Kortkommandon" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ny uppgift" })).toBeTruthy();

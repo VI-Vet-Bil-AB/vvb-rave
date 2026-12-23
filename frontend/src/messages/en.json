@@ -4442,13 +4442,16 @@
   },
   "commandPalette": {
     "title": "Command palette",
-    "placeholder": "Type a command...",
+    "placeholder": "Type a command, or / to search mail",
     "noResults": "No results found.",
     "groups": {
       "create": "Create",
       "actions": "Actions",
       "navigate": "Navigate",
-      "settings": "Settings"
+      "settings": "Settings",
+      "search": "Search",
+      "folders": "Mail folders",
+      "recent": "Recently used"
     },
     "labels": {
       "newMail": "New mail",
@@ -4512,8 +4515,13 @@
       "newNote": "notes, notebook, write",
       "todaysNote": "journal, day note, diary",
       "goToNotes": "notebook, journal, trilium",
-      "jumpToNote": "notes, find note, go to note, open note, title"
-    }
+      "jumpToNote": "notes, find note, go to note, open note, title",
+      "folder": "folder, mailbox",
+      "accountInbox": "inbox, account"
+    },
+    "searchMailFor": "Search mail for “{query}”",
+    "searchEverythingFor": "Search everything for “{query}”",
+    "mailSearchHint": "Mail search: words, \"a phrase\" or operators such as from:, is:unread and has:attachment. Enter searches."
   },
   "globalSearch": {
     "title": "Search everything",

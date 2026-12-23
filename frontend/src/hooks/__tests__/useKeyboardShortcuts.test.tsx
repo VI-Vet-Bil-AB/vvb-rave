@@ -131,6 +131,32 @@ describe("useKeyboardShortcuts", () => {
     }
   });
 
+  it("Ctrl/⌘+P and Ctrl/⌘+Shift+P open the command palette in every set, from a text field too, and do not print", () => {
+    const field = document.createElement("input");
+    document.body.appendChild(field);
+    try {
+      for (const preset of ["gmail", "outlook", "thunderbird"] as const) {
+        mockUiState.shortcutPreset = preset;
+        mockUiState.setCommandPaletteOpen.mockClear();
+        const { unmount } = renderHook(() => useKeyboardShortcuts());
+        const events = [
+          { key: "p", ctrlKey: true },
+          { key: "p", metaKey: true },
+          { key: "P", ctrlKey: true, shiftKey: true },
+          { key: "P", metaKey: true, shiftKey: true },
+        ].map((init) => new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init }));
+        field.focus();
+        for (const e of events) act(() => void field.dispatchEvent(e));
+        expect(mockUiState.setCommandPaletteOpen.mock.calls, preset).toEqual([[true], [true], [true], [true]]);
+        expect(events.every((e) => e.defaultPrevented), preset).toBe(true);
+        unmount();
+      }
+    } finally {
+      mockUiState.shortcutPreset = "gmail";
+      field.remove();
+    }
+  });
+
   it("Gmail's / focuses the mail search in Mail (as Gmail's search box), the settings search in Settings, elsewhere the global search", () => {
     const mailSearch = document.createElement("input");
     mailSearch.setAttribute("data-search-input", "");

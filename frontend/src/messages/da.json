@@ -4442,13 +4442,16 @@
   },
   "commandPalette": {
     "title": "Kommandopalet",
-    "placeholder": "Skriv en kommando…",
+    "placeholder": "Skriv en kommando, eller / for at søge i mails",
     "noResults": "Ingen resultater.",
     "groups": {
       "create": "Opret",
       "actions": "Handlinger",
       "navigate": "Gå til",
-      "settings": "Indstillinger"
+      "settings": "Indstillinger",
+      "search": "Søg",
+      "folders": "Mailmapper",
+      "recent": "Senest brugt"
     },
     "labels": {
       "newMail": "Ny mail",
@@ -4512,8 +4515,13 @@
       "newNote": "noter, notesbog, skriv",
       "todaysNote": "dagbog, dagsnote, journal",
       "goToNotes": "notesbog, dagbog, trilium",
-      "jumpToNote": "noter, find note, gå til note, åbn note, titel"
-    }
+      "jumpToNote": "noter, find note, gå til note, åbn note, titel",
+      "folder": "mappe, postkasse",
+      "accountInbox": "indbakke, konto"
+    },
+    "searchMailFor": "Søg i mails efter “{query}”",
+    "searchEverythingFor": "Søg i alt efter “{query}”",
+    "mailSearchHint": "Mailsøgning: ord, \"en frase\" eller operatorer som from:, is:unread og has:attachment. Enter søger."
   },
   "globalSearch": {
     "title": "Søg i alt",

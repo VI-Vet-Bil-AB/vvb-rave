@@ -4442,13 +4442,16 @@
   },
   "commandPalette": {
     "title": "Kommandopalett",
-    "placeholder": "Skriv en kommando …",
+    "placeholder": "Skriv en kommando, eller / for å søke i e-post",
     "noResults": "Fant ingen resultater.",
     "groups": {
       "create": "Opprett",
       "actions": "Handlinger",
       "navigate": "Gå til",
-      "settings": "Innstillinger"
+      "settings": "Innstillinger",
+      "search": "Søk",
+      "folders": "E-postmapper",
+      "recent": "Nylig brukt"
     },
     "labels": {
       "newMail": "Ny e-post",
@@ -4512,8 +4515,13 @@
       "newNote": "notater, notatbok, skriv",
       "todaysNote": "dagbok, dagsnotat, journal",
       "goToNotes": "notatbok, dagbok, trilium",
-      "jumpToNote": "notater, finn notat, gå til notat, åpne notat, tittel"
-    }
+      "jumpToNote": "notater, finn notat, gå til notat, åpne notat, tittel",
+      "folder": "mappe, postkasse",
+      "accountInbox": "innboks, konto"
+    },
+    "searchMailFor": "Søk i e-post etter «{query}»",
+    "searchEverythingFor": "Søk i alt etter «{query}»",
+    "mailSearchHint": "E-postsøk: ord, \"en frase\" eller operatorer som from:, is:unread og has:attachment. Enter søker."
   },
   "globalSearch": {
     "title": "Søk i alt",

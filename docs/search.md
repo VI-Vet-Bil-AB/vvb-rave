@@ -17,14 +17,23 @@ the words inside attachments, scans and photos.
   Tasks covers every task list and shared board: card titles, notes and the comments Rave keeps
   itself (a shared board's comments live in its chat room and are not searched), each hit with
   its list or board, done cards after open ones.
-- **Command palette**: Ctrl+P (⌘P) lists commands by name and runs them from any view: *New mail*,
+- **Command palette**: Ctrl+P or Ctrl+Shift+P (⌘P, ⌘⇧P) lists commands by name and runs them from any view: *New mail*,
   *New event*, *New task*, *New contact*, *New chat*, a new document, spreadsheet or presentation
   and *Upload files* in Files, *Search mail*, *Search everything*, *Mark all mail as read*, dark
   mode, the shortcut list, *Go to* each product and mail folder, and each Settings section by
   name (*Settings › Accounts*, shown once you type). A command for another product goes there
   first (*Search mail* from the calendar opens Mail with the cursor in its search field). Each
   shows its key in your shortcut set; commands your server or account does not have (Files,
-  chat, the demo's locked ones) are left out. Words in your language or in English find them.
+  chat, the demo's locked ones) are left out. Words in your language or in English find them:
+  each word typed must start a word of the command's name or keywords (`new m` finds *New mail*).
+  Any text also offers *Search mail for "…"* and *Search everything for "…"*, after the commands
+  that match it, or first when none does (so `ChatGPT` searches your mail instead of opening
+  *Settings › Chat*). Start with `/` to search mail straight away: `/is:unread from:anna` and Enter
+  runs that search in Mail, operators and all. Mail folders open by name too, nested ones by their
+  path (*Projects / Alpha*) and a shared mailbox's under its name, and with the inbox shown by
+  account (Settings → Reading) each connected account's inbox by the account's name or address
+  (*Inbox · Work*); like the Settings sections they show once you type. With nothing typed, the
+  five commands and folders you used last come first (kept in this browser).
 - Results as you type, ranked, across all folders, from Rave's own index (Tantivy).
 - Words inside PDF, Word, Excel, PowerPoint, OpenDocument, RTF and text attachments (read by Rave
   itself), and in scanned PDFs, faxes

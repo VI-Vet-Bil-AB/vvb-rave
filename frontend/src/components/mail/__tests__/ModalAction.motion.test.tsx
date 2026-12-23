@@ -65,6 +65,7 @@ const {
     shortcutOverrides: {},
     effectiveAnimationMode: "medium" as "rich" | "medium" | "subtle" | "off",
     commandPaletteOpen: false,
+    commandPaletteSeed: "",
     activeFolder: "INBOX",
     selectedMessageUid: 1 as number | null,
     selectedMessageUids: [101, 102] as number[],
@@ -133,7 +134,8 @@ vi.mock("next/dynamic", () => ({
   default: () => () => <div data-testid="rich-text-editor" />,
 }));
 
-vi.mock("cmdk", () => {
+vi.mock("cmdk", async (importOriginal) => {
+  const { defaultFilter } = await importOriginal<typeof import("cmdk")>();
   function CommandRoot({ children }: { children: ReactNode }) {
     return <div>{children}</div>;
   }
@@ -153,7 +155,7 @@ vi.mock("cmdk", () => {
     <button type="button" onClick={onSelect} {...props}>{children}</button>
   );
 
-  return { Command: CommandRoot };
+  return { Command: CommandRoot, defaultFilter };
 });
 
 vi.mock("@/stores/useUiStore", () => {

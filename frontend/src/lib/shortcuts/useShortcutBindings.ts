@@ -2,8 +2,8 @@
 
 import { useMemo } from "react";
 import { useUiStore } from "@/stores/useUiStore";
-import { bindingText, isMacPlatform } from "./engine";
-import { resolveBindings, withoutAdvanced, type ShortcutAction, type ShortcutBindings } from "./presets";
+import { bindingText, chordMatches, hasCommandModifier, isMacPlatform, parseBinding } from "./engine";
+import { DEFAULT_SHORTCUT_PRESET, presetBindings, resolveBindings, withoutAdvanced, type ShortcutAction, type ShortcutBindings } from "./presets";
 
 /**
  * The keys in use now: the chosen set with the user's own keys on top (and
@@ -33,4 +33,20 @@ export function shortcutHint(bindings: ShortcutBindings, action: ShortcutAction,
   const first = bindings[action]?.[0];
   if (!first) return null;
   return bindingText(first, mac);
+}
+
+/**
+ * Whether a keydown in the command palette or the global search is one of an
+ * action's Ctrl/⌘/Alt keys: there they close the dialog or switch to the
+ * other one. Keys that type text (`/` for the global search in the Outlook
+ * set) are left to the field. When the set in use gives the action no such
+ * key (the Off set, or the user's own keys), the default set's count, so
+ * Ctrl/⌘+P still closes the palette instead of printing the page.
+ */
+export function isDialogKey(bindings: ShortcutBindings, action: ShortcutAction, e: KeyboardEvent): boolean {
+  const commandKeys = (list: readonly string[] | undefined) =>
+    (list ?? []).map(parseBinding).filter((chords) => chords.length === 1 && hasCommandModifier(chords[0]));
+  let keys = commandKeys(bindings[action]);
+  if (keys.length === 0) keys = commandKeys(presetBindings(DEFAULT_SHORTCUT_PRESET)[action]);
+  return keys.some(([chord]) => chordMatches(chord, e));
 }

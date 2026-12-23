@@ -10,14 +10,20 @@ Ctrl+K (⌘K on a Mac) opens the [global search](search.md) in every set but *Of
 files, contacts, calendar and tasks at once, with *Show all in …* for a product's own search. In
 the Outlook and Thunderbird sets `/` opens it too; in the Gmail set `/` is the search of the view
 (see [Searching](#searching-gmail-set)). Shortcuts do nothing while you type in a text field,
-except Ctrl+K for the global search, the search keys below and Ctrl+P (⌘P) for the command
-palette. On a Mac, Ctrl+Enter, Ctrl+K and Ctrl+P also work with ⌘ (the
+except Ctrl+K for the global search, the search keys below and Ctrl+P or Ctrl+Shift+P (⌘P,
+⌘⇧P) for the command palette. On a Mac, Ctrl+Enter, Ctrl+K and Ctrl+P also work with ⌘ (the
 ? list shows ⌘); the other Ctrl keys of the Outlook and Thunderbird sets are the Control key on a
 Mac as well, since several ⌘ keys (⌘Q, ⌘M, ⌘N) belong to the browser there.
 
-The command palette (Ctrl+P, ⌘P) runs commands by name from any view and shows each one's key in
-the set in use; Ctrl+P again (or Esc) closes it, and in the global search Ctrl+P goes on to it.
-See [Search](search.md).
+The command palette (Ctrl+P or Ctrl+Shift+P, as in VS Code; ⌘P or ⌘⇧P on a Mac) runs commands by
+name from any view and shows each one's key in the set in use (Firefox keeps Ctrl+Shift+P for a
+private window, so use Ctrl+P there). Its key again (or Esc) closes it. The palette and the global
+search switch to each other with their keys: Ctrl+K in the palette closes it and opens the global
+search, Ctrl+P in the global search does the opposite, and what you had typed comes along. Text
+that no command matches well offers *Search mail for "…"* and *Search everything for "…"* first,
+a leading `/` turns the palette into the mail search (`/is:unread from:anna`, Enter searches), and
+mail folders and the connected accounts' inboxes open by name. With nothing typed, what you used
+last comes first. See [Search](search.md).
 
 While messages are selected (with `x`, the `*` keys or the checkboxes), archive, delete, spam,
 star, read/unread, move, tags, snooze and mute act on the selection instead of the open message.
@@ -108,7 +114,7 @@ The keys of [Gmail's list](https://support.google.com/mail/answer/6594), for wha
 | `u` or Esc | Back to the list, the cursor on the message. A selection ends first, then a search is cleared (a message covering the list, on a phone or without a reading pane, closes before both) |
 | `/` | Search in the view: the mail search in Mail, the settings search in Settings, elsewhere the global search |
 | Ctrl+K | Search everything (global search) |
-| Ctrl+P | Command palette |
+| Ctrl+P or Ctrl+Shift+P | Command palette |
 | `?` | Show the keyboard shortcuts |
 
 ### Actions
