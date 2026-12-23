@@ -128,6 +128,7 @@ pub async fn ws_handler(
     services: crate::app::AppServices,
 ) -> Response {
     if let Some(why) = refuse_upgrade(&headers, &services.config) {
+        tracing::info!(reason = why, "WebSocket refused");
         return (axum::http::StatusCode::FORBIDDEN, why).into_response();
     }
     let crate::app::AppServices {
@@ -146,6 +147,7 @@ pub async fn ws_handler(
         .find_map(extract_browser_id);
 
     let Some(browser_id) = browser_id else {
+        tracing::info!(reason = "no browser session cookie", "WebSocket refused");
         return (
             axum::http::StatusCode::UNAUTHORIZED,
             "Missing browser session",
@@ -176,6 +178,7 @@ pub async fn ws_handler(
         .collect();
 
     if accounts.is_empty() {
+        tracing::info!(reason = "no signed-in account", "WebSocket refused");
         return (
             axum::http::StatusCode::UNAUTHORIZED,
             "No active accounts",
@@ -296,12 +299,12 @@ async fn handle_socket_multi_account(
     let going_away = crate::shutdown::global().requested();
     tokio::pin!(going_away);
 
-    loop {
+    let why = loop {
         tokio::select! {
             _ = &mut going_away => {
                 let frame = axum::extract::ws::CloseFrame { code: axum::extract::ws::close_code::AWAY, reason: "".into() };
                 let _ = ws_tx.send(Message::Close(Some(frame))).await;
-                break;
+                break "server stopping";
             }
 
             Some((account_id, mail_event)) = event_rx.recv() => {
@@ -312,16 +315,16 @@ async fn handle_socket_multi_account(
                 if let Ok(json) = serde_json::to_string(&msg)
                     && ws_tx.send(Message::Text(json.into())).await.is_err()
                 {
-                    break;
+                    break "sending failed";
                 }
             }
 
             msg = ws_rx.next() => {
                 match msg {
-                    Some(Ok(Message::Close(_))) | None => break,
+                    Some(Ok(Message::Close(_))) | None => break "closed by the client",
                     Some(Ok(Message::Pong(_))) => {}
                     Some(Ok(_)) => {}
-                    Some(Err(_)) => break,
+                    Some(Err(_)) => break "read failed",
                 }
             }
 
@@ -331,10 +334,10 @@ async fn handle_socket_multi_account(
                 // reconnects with what is still signed in.
                 if accounts.iter().any(|a| !store.account_signed_in(&a.account_id)) {
                     let _ = ws_tx.send(Message::Close(None)).await;
-                    break;
+                    break "account signed out";
                 }
                 if ws_tx.send(Message::Ping(vec![].into())).await.is_err() {
-                    break;
+                    break "ping failed";
                 }
                 if let Some(watch) = super::background::global() {
                     for session in &accounts {
@@ -343,9 +346,9 @@ async fn handle_socket_multi_account(
                 }
             }
         }
-    }
+    };
 
-    tracing::info!("WebSocket disconnected");
+    tracing::info!(reason = why, "WebSocket disconnected");
 
     for handle in sync_handles {
         handle.abort();

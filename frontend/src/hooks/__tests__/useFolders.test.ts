@@ -184,6 +184,70 @@ describe("useFolders", () => {
     expect(state.dataUpdatedAt).toBe(updatedBefore);
   });
 
+  /**
+   * The folder list and the open folder's list are refreshed apart: by
+   * separate WebSocket events, and without a socket by separate polls (the
+   * folder list every 30 s, the lists every 60 s). New mail filed into a
+   * folder by a server-side rule showed in the folder's count while its open
+   * list kept the old rows for up to a minute. A folder whose counts change
+   * has its lists reloaded with the counts.
+   */
+  it("reloads the lists of a folder whose counts changed", async () => {
+    const folder = (unread: number, total: number) => ({
+      id: "work-token" as FolderId,
+      name: "Work",
+      delimiter: "/",
+      attributes: [],
+      is_subscribed: true,
+      total_count: total,
+      unread_count: unread,
+      recent_messages: [],
+    });
+    const other = { ...folder(0, 3), id: "other-token" as FolderId, name: "Other" };
+    const { queryClient, wrapper } = createWrapper();
+    queryClient.setQueryData(["folders"], { folders: [folder(0, 10), other] });
+    const list: InfiniteData<MessagesResponse> = {
+      pages: [{ messages: [{ ...mockMessage, folder_name: "Work" }], total_count: 10, page: 0, per_page: 50, syncing: false, folder_unread: 0 }],
+      pageParams: [0],
+    };
+    queryClient.setQueryData(["messages", "Work"], list);
+    queryClient.setQueryData(["messages", "Other"], { ...list });
+
+    mockApiGet.mockResolvedValue({ folders: [folder(1, 11), other] });
+    const { result } = renderHook(() => useFolders(), { wrapper });
+    await waitFor(() => expect(result.current.data?.folders[0].unread_count).toBe(1));
+
+    expect(queryClient.getQueryState(["messages", "Work"])!.isInvalidated).toBe(true);
+    // A folder whose counts stayed is left alone.
+    expect(queryClient.getQueryState(["messages", "Other"])!.isInvalidated).toBe(false);
+  });
+
+  it("leaves the lists alone when no counts changed", async () => {
+    const work = {
+      id: "work-token" as FolderId,
+      name: "Work",
+      delimiter: "/",
+      attributes: [],
+      is_subscribed: true,
+      total_count: 10,
+      unread_count: 2,
+      recent_messages: [],
+    };
+    const { queryClient, wrapper } = createWrapper();
+    queryClient.setQueryData(["folders"], { folders: [work] });
+    queryClient.setQueryData(["messages", "Work"], {
+      pages: [{ messages: [], total_count: 10, page: 0, per_page: 50, syncing: false, folder_unread: 2 }],
+      pageParams: [0],
+    });
+
+    mockApiGet.mockResolvedValue({ folders: [work] });
+    renderHook(() => useFolders(), { wrapper });
+    await waitFor(() => expect(mockApiGet).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(queryClient.getQueryState(["folders"])!.fetchStatus).toBe("idle"));
+
+    expect(queryClient.getQueryState(["messages", "Work"])!.isInvalidated).toBe(false);
+  });
+
   it("skips folders with no recent messages", async () => {
     mockApiGet.mockResolvedValue({
       folders: [
