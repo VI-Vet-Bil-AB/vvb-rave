@@ -472,14 +472,28 @@ their name and text. All of it is per user and optional.
 - **Custom fields**: fields you define in Settings, each of a kind: text, number, amount (with
   a currency, `1 234,50 kr` and `EUR 12.50` are understood), date, yes/no, web address or a
   choice from a list. Add one to a file with *Add field*.
-- **Payment details**: for invoices, Rave reads the **due date**, the **amount to pay** (with its
-  currency), the **payment account** (`Bankgiro 5050-5056`, `PlusGiro 123 45 67-4`, `IBAN SE45 5000
-  0000 0583 9825 7466 (BIC ESSESESS)`), the **payment reference** (an OCR number, an RF reference
-  or another reference) and the **payee**, each into a field of its own. A file is an invoice when
-  its document type is called *Invoice*, *Faktura*, *Rechnung*, *Lasku*, *Factuur*, *Facture*,
-  *Fattura*, *Factura*, *Fatura* or *Счёт* (any case; set by hand before the text is read, or by a
-  rule), or when a rule has the action *Read payment details*. It happens once, when the file's text
-  is read (as the date), and *Read payment details* under the fields reads them again for any file.
+- **Payment details**: Rave looks in every file whose text is read for the **due date**, the
+  **amount to pay** (with its currency), the **payment account** (`Bankgiro 5050-5056`, `PlusGiro
+  123 45 67-4`, `IBAN SE45 5000 0000 0583 9825 7466 (BIC ESSESESS)`), the **payment reference** (an
+  OCR number, an RF reference or another reference) and the **payee**.
+  - **The *Payment* section** of a file's details lists what was found, each value with a copy
+    button (the account's number alone, the amount without thousands separators: ready to paste
+    into a bank's app) and, in small letters, where it was found (*QR code*, *Payment slip*,
+    *Text*); an IBAN's BIC has a line of its own. A tick marks a value its field already holds; a
+    field that holds a value you set says so under it. The section is not there when nothing is
+    found. Closing it is remembered in the browser.
+  - **Written to the fields by themselves** when the find is strong: a checked account number or
+    a value from a QR code or the payment slip's line, with an amount or a due date, whatever the
+    document's type. For an **invoice** everything found is written: a file whose document type is
+    called *Invoice*, *Faktura*, *Rechnung*, *Lasku*, *Factuur*, *Facture*, *Fattura*, *Factura*,
+    *Fatura* or *Счёт* (any case; set by hand before the text is read, or by a rule), or one a rule
+    with the action *Read payment details* picks out. This happens once, when the file's text is
+    read (as the date), and again when its QR codes are read. Anything weaker (an amount alone, say)
+    only shows in the section, with **Save to fields** there to write it.
+  - **Files you already had** are looked at the first time their details are opened (their QR
+    codes too); nothing is written to their fields then, *Save to fields* does it. What was found
+    is kept per file, so opening the details again reads nothing until the file or its text
+    changes.
   - **Where from**, per field the first that has it: a **QR code** on the invoice (EPC QR/GiroCode,
     the SEPA transfer code; the Swedish invoice QR that banks' apps scan), then the **payment
     slip's machine line** (the `# reference # kronor öre check > account #41#` line at the foot of a
@@ -495,15 +509,16 @@ their name and text. All of it is per user and optional.
   - **QR codes** are read from pictures (JPEG, PNG, TIFF, WebP) and from the first three pages of
     PDFs, rendered so codes drawn as vector graphics count too, in the same sandboxed worker
     process that reads scans (also without OCR); a few seconds after the text, as the worker is
-    free.
+    free, for files whose text gave something to pay (or invoices), and for others when their
+    details are first opened.
   - **The fields** are made the first time, named in your language (*Due date*, *Amount to pay*,
     *Payment account*, *Payment reference*, *Payee*; *Förfallodatum*, *Att betala*, *Betalkonto*,
     *Betalningsreferens*, *Betalningsmottagare* in Swedish), or a field you already have of that
     name and kind is used. Rename them as you like: Rave keeps using them. Delete one and the
-    automatic reading leaves it out; *Read payment details* or the rule action makes it again.
+    automatic reading leaves it out; *Save to fields* or the rule action makes it again.
   - **Your values stay**: a value you (or a rule) set is never replaced; one Rave read is marked
-    with a small icon beside the field's name and is replaced when it is read again (by the
-    button, or when the invoice's QR code is read after its text). The correspondent is never set
+    with a small icon beside the field's name and is replaced when it is read again (by *Save to
+    fields*, or when the invoice's QR code is read after its text). The correspondent is never set
     from them.
   - **Search** with the field operators: `field:"Due date":<2027-01-01` (or `<=`, `>`, `>=`; a
     month: `field:"Due date":2026-12`), `field:"Amount to pay":>1000`, `amount>1000`,
