@@ -49,7 +49,7 @@ pub(super) const LIST_TAGS: ToolDef = ToolDef {
     scope: SCOPE_SETTINGS_READ,
     needs_login: false,
     read_only: true,
-    description: "The user's tags with their colours, how many messages have each, and agent (true: an agent made \
+    description: "The user's tags with their colours, how many messages, files and notes (not in the trash) have each, and agent (true: an agent made \
 it with create_tag). Agents with mail.organize can make tags (create_tag).",
     schema: || json!({ "type": "object", "properties": {} }),
     run: run!(list_tags, no_args),
@@ -148,7 +148,7 @@ pub(super) async fn list_tags(ctx: &ToolCtx) -> Result<ToolOutput, ToolError> {
     let rows: Vec<Value> = tags
         .iter()
         .map(|t| {
-            json!({ "name": t.name, "color": t.color, "messages": t.message_count, "unread": t.unread_count, "agent": agent.contains(&t.id) })
+            json!({ "name": t.name, "color": t.color, "messages": t.message_count, "unread": t.unread_count, "files": t.file_count, "notes": t.note_count, "agent": agent.contains(&t.id) })
         })
         .collect();
     let count = rows.len();
