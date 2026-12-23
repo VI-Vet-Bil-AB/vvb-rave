@@ -850,6 +850,7 @@ export function FilesPanel() {
                   </Button>
                 )}
                 <TagMenu
+                  area="files"
                   align="end"
                   applied={appliedAll}
                   partly={appliedSome}

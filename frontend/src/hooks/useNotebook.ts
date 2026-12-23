@@ -255,9 +255,13 @@ export function useEmptyNotebookTrash() {
 }
 
 export function useNoteTag() {
+  const qc = useQueryClient();
   return useChange(({ id, tag, on }: { id: string; tag: string; on: boolean }) => {
     const path = `/notebook/notes/${encodeURIComponent(id)}/tags/${encodeURIComponent(tag)}`;
-    return on ? apiPut<NoteDetail>(path, {}) : apiDelete<NoteDetail>(path);
+    // Where each tag is used (the notes' tag menu lists the tags on notes).
+    return (on ? apiPut<NoteDetail>(path, {}) : apiDelete<NoteDetail>(path)).finally(() => {
+      void qc.invalidateQueries({ queryKey: ["tags"] });
+    });
   });
 }
 
