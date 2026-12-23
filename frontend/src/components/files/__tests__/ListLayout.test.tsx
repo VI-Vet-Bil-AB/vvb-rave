@@ -36,7 +36,9 @@ describe("fitting a row's tags", () => {
     expect(chipWidth("Outside the EU: services")).toBe(CHIP_MAX);
     // Receipts (78) and "+N" fit, the long one not.
     expect(fitTags(tags, 120)).toEqual({ mode: "chips", shown: 1 });
-    expect(fitTags(tags, 80)).toEqual({ mode: "chips", shown: 1 });
+    // Not even the first beside "+N": dots, not a chip cut to its icon.
+    expect(fitTags(tags, 80).mode).toBe("dots");
+    expect(fitTags(["Receipts"], 80)).toEqual({ mode: "chips", shown: 1 });
     expect(fitTags(tags, DOTS_BELOW - 1).mode).toBe("dots");
     expect(fitTags(tags, 24)).toEqual({ mode: "dots", shown: 1 });
   });

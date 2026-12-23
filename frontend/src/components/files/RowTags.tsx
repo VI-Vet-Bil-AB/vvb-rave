@@ -36,8 +36,9 @@ export function fitTags(names: string[], width: number | null): { mode: "chips" 
     used += w;
     shown++;
   }
-  // Not even the first one beside "+N": the first, cut shorter.
-  return { mode: "chips", shown: Math.max(shown, 1) };
+  // Not even the first one (beside "+N"): dots, rather than a chip cut to its icon.
+  if (shown === 0) return fitTags(names, Math.min(width, DOTS_BELOW - 1));
+  return { mode: "chips", shown };
 }
 
 /**
