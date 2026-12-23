@@ -73,7 +73,8 @@ The view and pins follow your mailbox across browsers and the Android app.
   `width`, `align`, `valign`, `bgcolor`, …) and inline styles for fonts, colours, borders,
   margins, padding, sizes and alignment; scripts, event handlers, forms, frames, `<style>`
   sheets, classes, `javascript:` links and CSS such as `position`, `url()` or `display` go.
-- Attachment previews: images, and PDFs drawn with pdf.js (page counter, zoom, pinch on phones).
+- Attachment previews: images, and PDFs drawn with pdf.js (page counter, zoom, pinch on phones;
+  their text, also that of a scan made searchable, can be selected and copied).
   A picture zooms (the buttons, `+`/`-`, `0` to fit, `1` for 100 %, the wheel, a pinch), pans
   when zoomed, and its view turns a quarter with `R`/`Shift+R` for a photo lying on its side;
   *Quick edit* rotates, flips, resizes (*For mail*, 50 % or a long side in pixels), crops or
