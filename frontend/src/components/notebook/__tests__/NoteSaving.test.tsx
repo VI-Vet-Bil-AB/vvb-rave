@@ -4,7 +4,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { noteKey } from "@/hooks/useNotebook";
 import { detail, json, stubNotebookServer, type Call } from "@/test/notebookServer";
 import type { NoteDetail } from "@/types/generated/NoteDetail";
-import { NotePane } from "../NoteEditor";
+import { NotePane, RETRY_MS } from "../NoteEditor";
 
 /*
  * Saving a note without losing what was typed: a save on its way when the
@@ -162,15 +162,30 @@ describe("Notes → a failed save", () => {
       if (n === 1) throw new TypeError("Failed to fetch");
       return json(200, detail({ id: "n1", title: "Plans again", body: LOSSY, etag: "e2" }));
     });
-    renderPane();
-    await typeTitle("Plans again");
-    await waitFor(() => expect(screen.getByTestId("note-status").textContent).toMatch(/could not save/i), { timeout: 3000 });
-    expect(toasts.error).toHaveBeenCalledTimes(1);
-    act(() => {
-      window.dispatchEvent(new Event("online"));
-    });
-    await waitFor(() => expect(patches(calls)).toHaveLength(2), { timeout: 500 });
-    await waitFor(() => expect(screen.getByTestId("note-status").textContent).toMatch(/^saved$/i));
+    // The retry on a timer (RETRY_MS[0]) is held back, so only "online" can send the second save
+    // and the wait for it needs no bound shorter than that timer. "online" goes out once the
+    // failed save's listener is there: it is added by an effect that runs a moment after "could
+    // not save" is drawn, later still when the whole suite runs at once.
+    const realSetTimeout = globalThis.setTimeout;
+    const timers = vi.spyOn(globalThis, "setTimeout").mockImplementation(((fn: () => void, ms?: number, ...rest: unknown[]) =>
+      ms === RETRY_MS[0] ? realSetTimeout(() => {}, 0) : realSetTimeout(fn, ms, ...rest)) as unknown as typeof setTimeout);
+    const listen = vi.spyOn(window, "addEventListener");
+    try {
+      renderPane();
+      await typeTitle("Plans again");
+      await waitFor(() => expect(screen.getByTestId("note-status").textContent).toMatch(/could not save/i), { timeout: 3000 });
+      expect(toasts.error).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(listen.mock.calls.map(([type]) => type)).toContain("online"), { timeout: 3000 });
+      expect(patches(calls)).toHaveLength(1);
+      act(() => {
+        window.dispatchEvent(new Event("online"));
+      });
+      await waitFor(() => expect(patches(calls)).toHaveLength(2), { timeout: 3000 });
+      await waitFor(() => expect(screen.getByTestId("note-status").textContent).toMatch(/^saved$/i), { timeout: 3000 });
+    } finally {
+      timers.mockRestore();
+      listen.mockRestore();
+    }
   });
 
   it("is tried again after a moment when the server is busy", async () => {

@@ -2,6 +2,7 @@ import { Editor } from "@tiptap/core";
 import StarterKit from "@tiptap/starter-kit";
 import { afterEach, describe, expect, it } from "vitest";
 import { waitFor } from "@testing-library/react";
+import { loadHighlighter } from "@/lib/syntax";
 import { MermaidCodeBlock } from "../noteEditorExtras";
 
 let editor: Editor | null = null;
@@ -20,6 +21,11 @@ describe("Notes → syntax colours in the editor", () => {
   it("colours a block of a known language as it is edited, and never changes the text", async () => {
     const e = make({ type: "doc", content: [code("python", "def f():\n    return 1"), code(null, "def plain"), code("mermaid", "graph TD; A-->B")] });
     const before = JSON.stringify(e.getJSON());
+    // The editor starts loading the highlighter (a chunk of its own) for the Python block. That
+    // import can take seconds when the whole suite runs at once, so the test waits for the load
+    // itself (the same promise the editor waits on) rather than for a fixed time, and then for
+    // the block to be drawn again.
+    await loadHighlighter();
     await waitFor(() => expect(e.view.dom.querySelector(".hl-keyword")?.textContent).toBe("def"));
     const blocks = e.view.dom.querySelectorAll("pre");
     expect(blocks[1].querySelector("[class^='hl-']")).toBeNull();
