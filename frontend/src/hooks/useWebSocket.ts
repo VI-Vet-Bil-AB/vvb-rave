@@ -145,12 +145,24 @@ export function useWebSocket(onEvent?: (event: MailEvent) => void) {
       wsRef.current = ws;
       let opened = false;
       clearOpenTimer();
-      if (!probe.everOpened) {
-        openTimer = setTimeout(() => {
-          openTimer = null;
-          if (wsRef.current === ws && !opened) observe({ type: "openTimeout", counts: counts() });
-        }, LIVE_OPEN_TIMEOUT_MS);
-      }
+      // Every attempt, also after the socket once worked: one that hangs
+      // without opening or closing (a proxy that holds the upgrade, a network
+      // change mid-handshake) is given up and retried like a failed one.
+      // Otherwise the page stayed "connecting" for good, the lists only
+      // polling, with no new attempt ever reaching the server.
+      openTimer = setTimeout(() => {
+        openTimer = null;
+        if (wsRef.current !== ws || opened) return;
+        const onClosed = ws.onclose;
+        ws.onopen = ws.onmessage = ws.onclose = ws.onerror = null;
+        try {
+          ws.close();
+        } catch {
+          // not open yet
+        }
+        onClosed?.call(ws, new CloseEvent("close"));
+        observe({ type: "openTimeout", counts: counts() });
+      }, LIVE_OPEN_TIMEOUT_MS);
 
       ws.onopen = () => {
         if (!mountedRef.current) return;

@@ -151,6 +151,31 @@ describe("useWebSocket recovery", () => {
     expect(invalidatedKeys()).toEqual(ALL);
   });
 
+  it("gives up an attempt that hangs without opening, also after the socket once worked, and tries again", () => {
+    const { result } = setup();
+    act(() => latestSocket().open());
+    act(() => latestSocket().drop());
+    act(() => vi.advanceTimersByTime(1_000));
+    const hung = latestSocket();
+    const attempts = FakeWebSocket.instances.length;
+    expect(result.current.status).toBe("connecting");
+
+    // Neither open nor closed: before, the page stayed "connecting" for good.
+    act(() => vi.advanceTimersByTime(15_000));
+    expect(result.current.status).toBe("disconnected");
+    act(() => vi.advanceTimersByTime(2_000));
+    expect(FakeWebSocket.instances.length).toBe(attempts + 1);
+    expect(latestSocket()).not.toBe(hung);
+    // The abandoned socket can no longer touch the page.
+    expect(hung.onopen).toBeNull();
+    expect(hung.onclose).toBeNull();
+
+    act(() => latestSocket().open());
+    expect(result.current.status).toBe("connected");
+    // Drops after it once worked are never reported as broken live updates.
+    expect(result.current.liveUpdatesFailing).toBe(false);
+  });
+
   it("counts resume signals close together once (visible, online, app resume)", () => {
     setup();
     act(() => latestSocket().open());
