@@ -117,7 +117,9 @@ they are kept away from everything but the files shared with them:
 - **Passwords**: 10 to 256 characters, Argon2id. Sign-in answers the same for an unknown
   address, a wrong password and an account without a password, and does the same work (one
   Argon2id check, one count of a wrong password, for an unknown address under a placeholder); five wrong
-  passwords from one address lock it out of that account for 15 minutes; sign-in, the link and
+  passwords from one address lock it out of that account for 15 minutes; wrong passwords for an
+  address from anywhere slow its next sign-ins down (after three, half a second more each, at
+  most 4 seconds, forgotten after 15 quiet minutes or a sign-in; never a lock); sign-in, the link and
   password changes are rate-limited per address. Their Argon2id checks share the server-wide cap
   of link passwords (a 503 with `Retry-After` when busy, not counted as a wrong password). Password only: passkeys and two-step
   verification are not offered to them yet, and *Only allow SSO* does not cover them (turn the

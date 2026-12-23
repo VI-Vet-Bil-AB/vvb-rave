@@ -24,6 +24,9 @@ struct Env {
     alice: Auth,
     bob: Auth,
     alice_hash: String,
+    /// This test's slowdown of wrong passwords (not the server-wide one,
+    /// which the tests running at once would share).
+    slow: Arc<crate::routes::files_external::Slowdown>,
 }
 
 async fn env(change: impl FnOnce(&mut AppConfig)) -> Env {
@@ -44,7 +47,7 @@ async fn env(change: impl FnOnce(&mut AppConfig)) -> Env {
     .await
     .unwrap();
     let app = create_router(services.clone());
-    Env { alice: t.auth.clone(), alice_hash: t.hash.clone(), t, app, services, bob }
+    Env { alice: t.auth.clone(), alice_hash: t.hash.clone(), t, app, services, bob, slow: Default::default() }
 }
 
 fn headers_of(a: &Auth) -> Vec<(&'static str, String)> {
@@ -90,7 +93,7 @@ impl Env {
         }
         // The sign-in routes' per-address limit is not what these tests are
         // about: a router of their own for each such request.
-        let app = if uri.starts_with("/api/auth/external/") { create_router(self.services.clone()) } else { self.app.clone() };
+        let app = if uri.starts_with("/api/auth/external/") { create_router(self.services.clone()).layer(axum::Extension(self.slow.clone())) } else { self.app.clone() };
         let res = app.oneshot(req.body(body).unwrap()).await.unwrap();
         let (s, h) = (res.status(), res.headers().clone());
         (s, h, res.into_body().collect().await.unwrap().to_bytes().to_vec())
@@ -622,7 +625,7 @@ impl Env {
             req = req.header(n, v);
         }
         let body = body.map_or_else(Body::empty, |b| Body::from(b.to_string()));
-        let res = create_external_router(self.services.clone()).oneshot(req.body(body).unwrap()).await.unwrap();
+        let res = create_external_router(self.services.clone()).layer(axum::Extension(self.slow.clone())).oneshot(req.body(body).unwrap()).await.unwrap();
         let (s, h) = (res.status(), res.headers().clone());
         let b = res.into_body().collect().await.unwrap().to_bytes();
         (s, serde_json::from_slice(&b).unwrap_or(serde_json::Value::Null), h)
@@ -781,7 +784,7 @@ async fn no_turn_for_a_password_check_is_a_503_that_counts_nothing() {
         for (n, v) in who.map(headers_of).unwrap_or_default() {
             req = req.header(n, v);
         }
-        let app = create_router(e.services.clone()).layer(axum::Extension(busy.clone()));
+        let app = create_router(e.services.clone()).layer(axum::Extension(busy.clone())).layer(axum::Extension(e.slow.clone()));
         app.oneshot(req.body(Body::from(body.to_string())).unwrap())
     };
     for (uri, body, who) in [
@@ -798,6 +801,7 @@ async fn no_turn_for_a_password_check_is_a_503_that_counts_nothing() {
     // Not counted as wrong passwords, and the link still works.
     let n: i64 = e.server(|c| c.query_row("SELECT COUNT(*) FROM external_user_lockouts", [], |r| r.get(0)).map_err(|e| e.to_string())).await;
     assert_eq!(n, 0);
+    assert_eq!(e.slow.delay(GUEST, std::time::Instant::now() + std::time::Duration::from_secs(1)), std::time::Duration::ZERO);
 }
 
 #[tokio::test]
@@ -812,5 +816,52 @@ async fn a_wrong_password_for_an_unknown_address_is_counted_like_any_other() {
         })
         .await;
     assert_eq!(n, 1, "the same database work as a wrong password for an account");
+}
+
+#[tokio::test]
+async fn wrong_passwords_from_anywhere_slow_an_address_down_until_a_sign_in() {
+    let e = env(|_| {}).await;
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+    let id = e.invite(file).await;
+    e.onboard(&id).await;
+    let now = std::time::Instant::now;
+    for i in 0..crate::routes::files_external::FREE_FAILURES {
+        assert_eq!(e.login("wrong password", &format!("10.8.0.{i}")).await.0, StatusCode::UNAUTHORIZED);
+    }
+    assert_eq!(e.slow.delay(GUEST, now()), std::time::Duration::ZERO, "the first few are free");
+    assert_eq!(e.login("wrong password", "10.8.1.1").await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(e.slow.delay(GUEST, now()), crate::routes::files_external::SLOWDOWN_STEP, "counted across sources");
+    // An unknown address is slowed down the same way.
+    for i in 0..=crate::routes::files_external::FREE_FAILURES {
+        let body = json!({ "email": "nobody@outside.example", "password": "wrong password" });
+        e.json_h(None, "POST", "/api/auth/external/login", Some(body), &[("x-test-ip", format!("10.8.2.{i}"))]).await;
+    }
+    assert_eq!(e.slow.delay("nobody@outside.example", now()), crate::routes::files_external::SLOWDOWN_STEP);
+    // A sign-in (after its wait) starts it over; it never locks.
+    let started = now();
+    assert_eq!(e.login(PASSWORD, "10.8.1.2").await.0, StatusCode::CREATED);
+    assert!(started.elapsed() >= crate::routes::files_external::SLOWDOWN_STEP, "the sign-in waited");
+    assert_eq!(e.slow.delay(GUEST, now()), std::time::Duration::ZERO);
+}
+
+#[test]
+fn the_slowdown_grows_to_its_cap_and_is_forgotten() {
+    use crate::routes::files_external::{FREE_FAILURES, SLOWDOWN_FORGET, SLOWDOWN_MAX, SLOWDOWN_STEP, Slowdown};
+    let s = Slowdown::default();
+    let t = std::time::Instant::now();
+    for _ in 0..FREE_FAILURES + 2 {
+        s.failed("a@example.net", t);
+    }
+    assert_eq!(s.delay("a@example.net", t), SLOWDOWN_STEP * 2);
+    assert_eq!(s.delay("b@example.net", t), std::time::Duration::ZERO, "per address");
+    for _ in 0..50 {
+        s.failed("a@example.net", t);
+    }
+    assert_eq!(s.delay("a@example.net", t), SLOWDOWN_MAX);
+    assert_eq!(s.delay("a@example.net", t + SLOWDOWN_FORGET), std::time::Duration::ZERO, "forgotten after a quiet while");
+    s.failed("a@example.net", t + SLOWDOWN_FORGET);
+    assert_eq!(s.delay("a@example.net", t + SLOWDOWN_FORGET), std::time::Duration::ZERO, "counting starts over");
+    s.succeeded("a@example.net");
+    assert_eq!(s.delay("a@example.net", t), std::time::Duration::ZERO);
 }
 

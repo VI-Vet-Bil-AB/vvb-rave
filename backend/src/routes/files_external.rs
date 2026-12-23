@@ -976,6 +976,87 @@ fn busy() -> Response {
     crate::files::password_checks::busy_response(codes::EXTERNAL_BUSY)
 }
 
+// ---------------------------------------------------------------------------
+// Slowing down wrong passwords per address
+// ---------------------------------------------------------------------------
+
+/// Wrong passwords per address, from any source (in memory): after
+/// [`FREE_FAILURES`] each further sign-in for the address waits
+/// [`SLOWDOWN_STEP`] longer, up to [`SLOWDOWN_MAX`]. Never a lock (the
+/// per-source lockout is that); a sign-in resets it, and an address with no
+/// wrong password for [`SLOWDOWN_FORGET`] starts over. Kept by address, not
+/// account, so an unknown address is slowed down the same way.
+pub struct Slowdown {
+    failures: std::sync::Mutex<HashMap<String, (u32, std::time::Instant)>>,
+}
+
+pub const FREE_FAILURES: u32 = 3;
+pub const SLOWDOWN_STEP: std::time::Duration = std::time::Duration::from_millis(500);
+pub const SLOWDOWN_MAX: std::time::Duration = std::time::Duration::from_secs(4);
+pub const SLOWDOWN_FORGET: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+/// Addresses kept at most (the oldest go first when there are more).
+const SLOWDOWN_KEPT: usize = 10_000;
+
+impl Default for Slowdown {
+    fn default() -> Self {
+        Slowdown { failures: std::sync::Mutex::new(HashMap::new()) }
+    }
+}
+
+impl Slowdown {
+    /// The server's.
+    pub fn global() -> std::sync::Arc<Slowdown> {
+        static G: std::sync::LazyLock<std::sync::Arc<Slowdown>> = std::sync::LazyLock::new(Default::default);
+        G.clone()
+    }
+
+    /// How long a sign-in for `email` waits now.
+    pub fn delay(&self, email: &str, now: std::time::Instant) -> std::time::Duration {
+        let map = self.failures.lock().unwrap_or_else(|e| e.into_inner());
+        match map.get(email) {
+            Some((n, at)) if now.duration_since(*at) < SLOWDOWN_FORGET && *n > FREE_FAILURES => {
+                SLOWDOWN_STEP.saturating_mul(*n - FREE_FAILURES).min(SLOWDOWN_MAX)
+            }
+            _ => std::time::Duration::ZERO,
+        }
+    }
+
+    /// A wrong password for `email`.
+    pub fn failed(&self, email: &str, now: std::time::Instant) {
+        let mut map = self.failures.lock().unwrap_or_else(|e| e.into_inner());
+        if map.len() >= SLOWDOWN_KEPT && !map.contains_key(email) {
+            map.retain(|_, (_, at)| now.duration_since(*at) < SLOWDOWN_FORGET);
+            if map.len() >= SLOWDOWN_KEPT
+                && let Some(oldest) = map.iter().min_by_key(|(_, (_, at))| *at).map(|(k, _)| k.clone())
+            {
+                map.remove(&oldest);
+            }
+        }
+        let e = map.entry(email.to_string()).or_insert((0, now));
+        if now.duration_since(e.1) >= SLOWDOWN_FORGET {
+            e.0 = 0;
+        }
+        *e = (e.0.saturating_add(1), now);
+    }
+
+    /// `email` signed in.
+    pub fn succeeded(&self, email: &str) {
+        self.failures.lock().unwrap_or_else(|e| e.into_inner()).remove(email);
+    }
+}
+
+/// The slowdown a handler uses: an `Extension<Arc<Slowdown>>` on the
+/// router when there is one (tests), else the server's.
+pub struct Slow(pub std::sync::Arc<Slowdown>);
+
+impl<S: Send + Sync> axum::extract::FromRequestParts<S> for Slow {
+    type Rejection = std::convert::Infallible;
+
+    async fn from_request_parts(parts: &mut axum::http::request::Parts, _state: &S) -> Result<Self, Self::Rejection> {
+        Ok(Slow(parts.extensions.get::<std::sync::Arc<Slowdown>>().cloned().unwrap_or_else(Slowdown::global)))
+    }
+}
+
 #[derive(Debug, Deserialize)]
 pub struct LoginBody {
     pub email: String,
@@ -986,13 +1067,13 @@ pub struct LoginBody {
 /// Wrong address, wrong password, a locked-out source, no password yet and
 /// an address that is a mailbox here all get the same 401, after the same
 /// work (an Argon2id check, a lockout count: for an unknown address under
-/// [`ext::UNKNOWN_ACCOUNT`]).
+/// [`ext::UNKNOWN_ACCOUNT`]) and the same per-address slowdown.
 pub async fn login(
     services: AppServices,
     listener: Option<Extension<ExternalListener>>,
     super::ClientIp(ip): super::ClientIp,
     super::SecureCookies(secure): super::SecureCookies,
-    Checks(checks): Checks,
+    (Checks(checks), Slow(slow)): (Checks, Slow),
     headers: HeaderMap,
     Json(body): Json<LoginBody>,
 ) -> Response {
@@ -1007,6 +1088,10 @@ pub async fn login(
         Ok(b) => b,
         Err(r) => return r,
     };
+    let wait = slow.delay(&email, std::time::Instant::now());
+    if !wait.is_zero() {
+        tokio::time::sleep(wait).await;
+    }
     let source = crate::mfa::totp::source_key(ip);
     let (e, src) = (email.clone(), source.clone());
     let found = server_db(&services, move |c| {
@@ -1041,6 +1126,7 @@ pub async fn login(
         let uid = found.map_or_else(|| ext::UNKNOWN_ACCOUNT.to_string(), |(u, _)| u.id);
         let src = source.clone();
         let _ = server_db(&services, move |c| ext::record_failure(c, &uid, &src, now())).await;
+        slow.failed(&email, std::time::Instant::now());
         super::auth::log_failed_login(ip, &email, "external_invalid_credentials");
         return super::auth::unauthorized_response();
     };
@@ -1069,6 +1155,7 @@ pub async fn login(
             return crate::error::json_error(StatusCode::SERVICE_UNAVAILABLE, "SERVICE_UNAVAILABLE", "Signing in is not possible right now; try again later");
         }
     }
+    slow.succeeded(&email);
     let (uid, src) = (u.id.clone(), source);
     let _ = server_db(&services, move |c| {
         ext::reset_failures(c, &uid, &src)?;
