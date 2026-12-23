@@ -195,6 +195,7 @@ const LEFT_OUT = [
   "unsupported_filter",
   "exists",
   "invalid",
+  "deleted",
   "case_insensitive_here",
 ] as const;
 type LeftOutCode = (typeof LEFT_OUT)[number];

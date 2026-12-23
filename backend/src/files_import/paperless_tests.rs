@@ -605,6 +605,37 @@ async fn running_again_goes_into_the_earlier_folder_unless_another_is_asked_for(
 }
 
 #[tokio::test]
+async fn rules_and_views_deleted_after_an_import_are_not_made_again() {
+    let fx = fixture(paperless()).await;
+    let id = fx.start().await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    // The user deletes a rule and the saved view the import made.
+    fx.q(|c| {
+        let bills = rules_of(c)?.into_iter().find(|r| r.name == "Paperless tag: Bills").unwrap();
+        crate::files::docs::rules::delete(c, bills.id).map_err(|e| format!("{e:?}"))?;
+        c.execute("DELETE FROM saved_searches WHERE kind = 'files'", []).map_err(|e| e.to_string())
+    })
+    .await;
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let names: Vec<String> = fx.q(rules_of).await.into_iter().map(|r| r.name).collect();
+    assert!(!names.contains(&"Paperless tag: Bills".to_string()), "{names:?}");
+    assert_eq!(names.len(), 2);
+    let views: i64 = fx.q(|c| c.query_row("SELECT COUNT(*) FROM saved_searches WHERE kind = 'files'", [], |r| r.get(0)).map_err(|e| e.to_string())).await;
+    assert_eq!(views, 0);
+    let r = fx.view(id).await.report.unwrap();
+    assert!(r.rules.iter().any(|x| x.name == "Paperless tag: Bills" && x.reason.as_deref() == Some("deleted")));
+    assert!(r.saved_views.iter().any(|x| x.name == "Power bills" && x.reason.as_deref() == Some("deleted")));
+    // A dry run says so too.
+    let dry = fx.start_with(pp::PaperlessOptions::default(), true, None, TOKEN).await;
+    assert_eq!(fx.run(dry).await, Outcome::Done);
+    let r = fx.view(dry).await.report.unwrap();
+    assert!(r.rules.iter().any(|x| x.name == "Paperless tag: Bills" && x.reason.as_deref() == Some("deleted")));
+    // The choices still read as they were.
+    assert_eq!(fx.view(id).await.options, Some(pp::PaperlessOptions::default()));
+}
+
+#[tokio::test]
 async fn stop_and_resume_also_between_the_two_downloads() {
     let fx = fixture(paperless()).await;
     // The archive copy of the first document fails once: the job waits.

@@ -7579,7 +7579,8 @@
           "unsupportedFilter": "een filter dat de zoekfunctie van Bestanden niet kan uitdrukken",
           "exists": "er is al een regel met die naam",
           "invalid": "kon niet worden aangemaakt",
-          "caseInsensitiveHere": "hier zonder onderscheid tussen hoofd- en kleine letters"
+          "caseInsensitiveHere": "hier zonder onderscheid tussen hoofd- en kleine letters",
+          "deleted": "door een eerdere import gemaakt en hier sindsdien verwijderd"
         },
         "errTooMany": "Te veel imports in korte tijd gestart. Wacht een paar minuten en probeer het opnieuw.",
         "errRedirect": "De server antwoordde met een doorverwijzing: geef het adres waarop Paperless-ngx draait (misschien https).",

@@ -7579,7 +7579,8 @@
           "unsupportedFilter": "a filter the Files search cannot express",
           "exists": "a rule of that name is here already",
           "invalid": "could not be made",
-          "caseInsensitiveHere": "matched regardless of case here"
+          "caseInsensitiveHere": "matched regardless of case here",
+          "deleted": "made by an earlier import and deleted here since"
         },
         "errTooMany": "Too many imports started in a short time. Wait a few minutes and try again.",
         "errRedirect": "The server answered with a redirect: give the address Paperless-ngx is served at (perhaps https).",

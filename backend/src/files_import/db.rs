@@ -256,7 +256,8 @@ pub fn start_paperless(conn: &Connection, p: &PaperlessStart, now: i64) -> Resul
                        root_name = CASE WHEN ?8 AND root_name IS NOT NULL THEN root_name ELSE ?6 END, report = NULL, started_at = ?7, finished_at = NULL,
                        wait_until = NULL, wait_reason = NULL, last_error = NULL, last_error_code = NULL, updated_at = ?7
                      WHERE id = ?1",
-                    params![j.id, p.url, p.token_enc, p.options, p.root_id, p.root_name, now, p.keep_root],
+                    // What earlier runs made stays known (`paperless::Made`).
+                    params![j.id, p.url, p.token_enc, super::paperless::with_made(&p.options, &super::paperless::made_of(&j.options)), p.root_id, p.root_name, now, p.keep_root],
                 )
                 .map_err(sql)?;
                 j.id
@@ -274,6 +275,11 @@ pub fn start_paperless(conn: &Connection, p: &PaperlessStart, now: i64) -> Resul
         };
         job(c, id)
     })
+}
+
+pub fn set_options(conn: &Connection, id: i64, options: &str) -> Result<(), String> {
+    conn.execute("UPDATE files_import_jobs SET options = ?2 WHERE id = ?1", params![id, options]).map_err(sql)?;
+    Ok(())
 }
 
 pub fn set_report(conn: &Connection, id: i64, report: &str) -> Result<(), String> {

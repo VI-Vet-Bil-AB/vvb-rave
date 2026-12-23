@@ -7579,7 +7579,8 @@
           "unsupportedFilter": "um filtro que a pesquisa de Arquivos não consegue expressar",
           "exists": "já existe uma regra com esse nome",
           "invalid": "não foi possível criar",
-          "caseInsensitiveHere": "aqui sem diferenciar maiúsculas e minúsculas"
+          "caseInsensitiveHere": "aqui sem diferenciar maiúsculas e minúsculas",
+          "deleted": "criado por uma importação anterior e eliminado aqui desde então"
         },
         "errTooMany": "Demasiadas importações iniciadas em pouco tempo. Aguarde alguns minutos e tente novamente.",
         "errRedirect": "O servidor respondeu com um redirecionamento: indique o endereço em que o Paperless-ngx é servido (talvez https).",

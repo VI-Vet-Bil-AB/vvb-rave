@@ -251,7 +251,7 @@ describe("Files → Import", () => {
       fields_left_out: [{ name: "Related", reason: "documentlink", detail: "" }],
       asn_conflicts: [{ asn: 7, title: "Power bill", other: "binder.pdf" }],
       values_skipped: [], archive_skipped: [],
-      rules: [{ name: "Paperless tag: Bills", created: false, reason: null }, { name: "Paperless tag: Guess", created: false, reason: "auto" }],
+      rules: [{ name: "Paperless tag: Bills", created: false, reason: null }, { name: "Paperless tag: Guess", created: false, reason: "auto" }, { name: "Paperless tag: Old", created: false, reason: "deleted" }],
       saved_views: [{ name: "Power bills", created: false, query: "tag:Bills", reason: null, detail: "" }, { name: "Inbox", created: false, query: null, reason: "unsupported_filter", detail: "rule 7" }],
       storage_paths: ["By year"], not_readable: [],
     };
@@ -268,6 +268,7 @@ describe("Files → Import", () => {
     expect(within(dry).getByText("Related — document links are not supported")).toBeTruthy();
     expect(within(dry).getByText("ASN 7: Power bill (kept by binder.pdf)")).toBeTruthy();
     expect(within(dry).getByText("Paperless tag: Guess — automatic (learned) matching has no counterpart")).toBeTruthy();
+    expect(within(dry).getByText("Paperless tag: Old — made by an earlier import and deleted here since")).toBeTruthy();
     expect(within(dry).getByText("Power bills: tag:Bills")).toBeTruthy();
     expect(within(dry).getByText("By year")).toBeTruthy();
     const stopped = screen.getByTestId("files-import-13");

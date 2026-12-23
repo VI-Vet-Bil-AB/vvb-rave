@@ -7579,7 +7579,8 @@
           "unsupportedFilter": "suodatin, jota Tiedostojen haku ei pysty ilmaisemaan",
           "exists": "samanniminen sääntö on jo olemassa",
           "invalid": "ei voitu luoda",
-          "caseInsensitiveHere": "täällä kirjainkoosta riippumatta"
+          "caseInsensitiveHere": "täällä kirjainkoosta riippumatta",
+          "deleted": "aiemman tuonnin luoma ja sittemmin täällä poistettu"
         },
         "errTooMany": "Liian monta tuontia aloitettu lyhyessä ajassa. Odota muutama minuutti ja yritä uudelleen.",
         "errRedirect": "Palvelin vastasi uudelleenohjauksella: anna osoite, jossa Paperless-ngx toimii (ehkä https).",

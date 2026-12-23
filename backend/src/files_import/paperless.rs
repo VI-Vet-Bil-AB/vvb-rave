@@ -113,7 +113,8 @@ pub struct Named {
 pub struct LeftOut {
     pub name: String,
     /// documentlink | unsupported_type | kind_conflict | no_options | fuzzy | auto |
-    /// too_many_words | regex_unsupported | limit | unsupported_filter | exists | invalid
+    /// too_many_words | regex_unsupported | limit | unsupported_filter | exists | invalid |
+    /// deleted (made by an earlier run, deleted here since)
     pub reason: String,
     /// More about it (Paperless' type, the filter, the value).
     #[serde(default)]
@@ -240,6 +241,32 @@ pub fn parse_report(raw: Option<&str>) -> Option<PaperlessReport> {
 
 pub fn parse_options(raw: &str) -> PaperlessOptions {
     serde_json::from_str(raw).unwrap_or_default()
+}
+
+/// The rules and saved views (lower-case names) an import of a server made
+/// in its runs: one deleted here since is not made again. Kept in the job's
+/// options JSON (`made`), carried over when the import is started again.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+pub struct Made {
+    #[serde(default)]
+    pub rules: std::collections::BTreeSet<String>,
+    #[serde(default)]
+    pub views: std::collections::BTreeSet<String>,
+}
+
+/// The `made` of a job's options JSON.
+pub fn made_of(options: &str) -> Made {
+    serde_json::from_str::<Value>(options).ok().and_then(|v| serde_json::from_value(v["made"].clone()).ok()).unwrap_or_default()
+}
+
+/// Options JSON `options` with `made` in it.
+pub fn with_made(options: &str, made: &Made) -> String {
+    let mut v: Value = serde_json::from_str(options).unwrap_or_else(|_| serde_json::json!({}));
+    if !v.is_object() {
+        v = serde_json::json!({});
+    }
+    v["made"] = serde_json::to_value(made).unwrap_or_default();
+    v.to_string()
 }
 
 /// Change the job's report in place (in the caller's transaction).
@@ -598,7 +625,10 @@ async fn run_connected(env: &Env, user: &str, job: &db::Job, rs: &mut RunState, 
         dbq(env, user, move |c| {
             crate::db::write_atomic(c, |c| {
                 let mut report = PaperlessReport { documents: total, ..PaperlessReport::default() };
-                setup(c, &l2, &o2, &mut report, false, super::now()).map_err(|e| format!("{e:?}"))?;
+                let raw = db::job(c, id)?.map(|j| j.options).unwrap_or_default();
+                let mut made = made_of(&raw);
+                setup(c, &l2, &o2, &mut made, &mut report, false, super::now()).map_err(|e| format!("{e:?}"))?;
+                db::set_options(c, id, &with_made(&raw, &made))?;
                 db::set_report(c, id, &serde_json::to_string(&report).unwrap_or_default())
             })
         })
@@ -663,7 +693,7 @@ async fn list_documents(env: &Env, user: &str, job: &db::Job, pl: &api::Paperles
 /// The tags, types, correspondents, fields, rules and saved views (made
 /// here unless `dry`), recorded in `report`. Every step is idempotent: a
 /// run again finds what the last one made.
-pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, report: &mut PaperlessReport, dry: bool, now: i64) -> Result<(), DocError> {
+pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, made: &mut Made, report: &mut PaperlessReport, dry: bool, now: i64) -> Result<(), DocError> {
     report.not_readable = lists.not_readable.clone();
     report.storage_paths = lists.storage_paths.iter().take(REPORT_MAX).cloned().collect();
     // Tags.
@@ -769,6 +799,11 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, report:
             push_capped(&mut report.rules, PaperlessRule { name, created: false, reason: Some("exists".into()) });
             continue;
         }
+        // Made by an earlier run and deleted here since: not made again.
+        if made.rules.contains(&name.to_lowercase()) {
+            push_capped(&mut report.rules, PaperlessRule { name, created: false, reason: Some("deleted".into()) });
+            continue;
+        }
         let note = (!m.insensitive).then(|| "case_insensitive_here".to_string());
         let action = match what {
             "tag" => crate::db::tags::tag_named(c, &n.name, None).map_err(DocError::Db)?.map(|t| DocRuleAction { kind: "tag".into(), id: None, tag_id: Some(t.id), value: None }),
@@ -791,7 +826,10 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, report:
         };
         let body = DocRuleBody { name: name.clone(), enabled: false, match_all, stop: false, conditions, actions: vec![action] };
         match rules::create(c, &body, now) {
-            Ok(_) => push_capped(&mut report.rules, PaperlessRule { name, created: true, reason: note }),
+            Ok(_) => {
+                made.rules.insert(name.to_lowercase());
+                push_capped(&mut report.rules, PaperlessRule { name, created: true, reason: note });
+            }
             Err(DocError::Invalid(why)) => {
                 let reason = if why.contains("regular expression") { "regex_unsupported" } else if why.contains("At most") { "limit" } else { "invalid" };
                 push_capped(&mut report.rules, PaperlessRule { name, created: false, reason: Some(reason.into()) });
@@ -807,9 +845,19 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, report:
         }
         match view_query(v, lists) {
             Ok(q) => {
+                let here: bool = c
+                    .query_row("SELECT EXISTS(SELECT 1 FROM saved_searches WHERE kind = 'files' AND query = ?1)", [&q], |r| r.get(0))
+                    .map_err(|e| DocError::Db(e.to_string()))?;
+                if !here && made.views.contains(&name.to_lowercase()) {
+                    push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: Some(q), reason: Some("deleted".into()), detail: String::new() });
+                    continue;
+                }
                 if !dry && let Err(e) = crate::routes::saved_searches::insert(c, &name, &q, "files") {
                     push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: Some(q), reason: Some("limit".into()), detail: e });
                     continue;
+                }
+                if !dry {
+                    made.views.insert(name.to_lowercase());
                 }
                 push_capped(&mut report.saved_views, PaperlessView { name, created: !dry, query: Some(q), reason: None, detail: String::new() });
             }
@@ -829,8 +877,10 @@ async fn dry_run(env: &Env, user: &str, job: &db::Job, src: &Source<'_>, total: 
     // What an import of this server brought already, and the ASNs here that are not its.
     let (mut report, done, asns) = dbq(env, user, move |c| {
         let mut report = PaperlessReport { documents: total, ..PaperlessReport::default() };
-        setup(c, &l2, &o2, &mut report, true, super::now()).map_err(|e| format!("{e:?}"))?;
-        let done: HashSet<String> = match db::paperless_job(c, &source)? {
+        let real = db::paperless_job(c, &source)?;
+        let mut made = real.as_ref().map(|j| made_of(&j.options)).unwrap_or_default();
+        setup(c, &l2, &o2, &mut made, &mut report, true, super::now()).map_err(|e| format!("{e:?}"))?;
+        let done: HashSet<String> = match real {
             Some(j) => {
                 let mut st = c.prepare("SELECT item_id FROM files_import_items WHERE job_id = ?1 AND state = 'done'").map_err(|e| e.to_string())?;
                 st.query_map([j.id], |r| r.get(0)).map_err(|e| e.to_string())?.collect::<rusqlite::Result<_>>().map_err(|e| e.to_string())?
