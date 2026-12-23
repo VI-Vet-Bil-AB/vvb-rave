@@ -4450,7 +4450,8 @@
       "navigate": "Navigieren",
       "settings": "Einstellungen",
       "search": "Suchen",
-      "folders": "E-Mail-Ordner"
+      "folders": "E-Mail-Ordner",
+      "recent": "Zuletzt verwendet"
     },
     "labels": {
       "newMail": "Neue E-Mail",

@@ -4450,7 +4450,8 @@
       "navigate": "Vai a",
       "settings": "Impostazioni",
       "search": "Cerca",
-      "folders": "Cartelle di posta"
+      "folders": "Cartelle di posta",
+      "recent": "Usati di recente"
     },
     "labels": {
       "newMail": "Nuova email",

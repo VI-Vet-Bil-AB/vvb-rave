@@ -4450,7 +4450,8 @@
       "navigate": "Ir a",
       "settings": "Ajustes",
       "search": "Buscar",
-      "folders": "Carpetas de correo"
+      "folders": "Carpetas de correo",
+      "recent": "Usados recientemente"
     },
     "labels": {
       "newMail": "Nuevo correo",

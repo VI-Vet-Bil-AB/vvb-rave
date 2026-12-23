@@ -12,6 +12,7 @@ import { isDialogKey, shortcutHint, useShortcutBindings } from "@/lib/shortcuts/
 import { showAllIn } from "@/lib/globalSearch";
 import { usePaletteCommands, type PaletteCommand, type PaletteGroup } from "./paletteCommands";
 import { rankPalette } from "./paletteMatch";
+import { loadRecent, noteRecent } from "./paletteRecent";
 
 function useResolvedTheme() {
   const theme = useUiStore((s) => s.theme);
@@ -25,6 +26,8 @@ function useResolvedTheme() {
 const THEME_STORAGE_KEY = "rav-theme";
 
 const GROUPS: PaletteGroup[] = ["create", "actions", "navigate", "folders", "settings"];
+/** The search fallbacks: run with the text typed, so not kept as recently used. */
+const SEARCH_IDS: ReadonlySet<string> = new Set(["searchMailFor", "searchEverythingFor"]);
 /** Shown only once something is typed: the list stays short. */
 const ON_SEARCH: ReadonlySet<PaletteGroup> = new Set(["folders", "settings"]);
 
@@ -61,10 +64,11 @@ const GROUP_CLASS =
  * The command palette (Ctrl/⌘+P, Ctrl/⌘+Shift+P): every command works from
  * any view (see paletteCommands), with its key in the shortcut set in use.
  * Mail folders, the accounts' inboxes and the Settings sections show up
- * once something is typed. Typed text always
- * offers *Search mail for …* and *Search everything for …*: after the
- * commands that match it well, or first when none does (paletteMatch). A
- * leading `/` makes it a mail search (operators included) that Enter runs.
+ * once something is typed. Typed text always offers *Search mail for …*
+ * and *Search everything for …*: after the commands that match it well, or
+ * first when none does (paletteMatch). A leading `/` makes it a mail search
+ * (operators included) that Enter runs.
+ * With nothing typed, the last few entries used come first (paletteRecent).
  */
 export function CommandPalette() {
   const t = useTranslations("commandPalette");
@@ -79,9 +83,13 @@ export function CommandPalette() {
   // Opened from the global search with its key: starts with what was typed there.
   const seed = useUiStore((s) => s.commandPaletteSeed);
   const [wasOpen, setWasOpen] = useState(open);
+  const [recent, setRecent] = useState<string[]>(loadRecent);
   if (open !== wasOpen) {
     setWasOpen(open);
-    if (open) setSearch(seed);
+    if (open) {
+      setSearch(seed);
+      setRecent(loadRecent());
+    }
   }
 
   const toggleTheme = () => {
@@ -127,10 +135,16 @@ export function CommandPalette() {
     const searchMail = commands.filter((c) => c.id === "searchMail");
     sections = [{ key: "search", heading: t("groups.search"), items: mailQuery.length >= SEARCH_MIN_CHARS ? [searchMailFor(mailQuery)] : searchMail }];
   } else if (!typed) {
-    sections = GROUPS.filter((g) => !ON_SEARCH.has(g)).flatMap((group) => {
-      const items = commands.filter((c) => c.group === group);
-      return items.length > 0 ? [{ key: group, heading: heading(group), items }] : [];
-    });
+    // The recently used first (folders included), then the rest of the commands.
+    const used = recent.flatMap((id) => commands.filter((c) => c.id === id));
+    const usedIds = new Set(used.map((c) => c.id));
+    sections = [
+      ...(used.length > 0 ? [{ key: "recent", heading: t("groups.recent"), items: used }] : []),
+      ...GROUPS.filter((g) => !ON_SEARCH.has(g)).flatMap((group) => {
+        const items = commands.filter((c) => c.group === group && !usedIds.has(c.id));
+        return items.length > 0 ? [{ key: group, heading: heading(group), items }] : [];
+      }),
+    ];
   } else {
     const { strong, weak } = rankPalette(typed, commands);
     const fallback: Section[] =
@@ -145,6 +159,7 @@ export function CommandPalette() {
 
   // Closed first: a command may open a dialog of its own or put the focus in a field.
   const run = (command: PaletteCommand) => {
+    if (!SEARCH_IDS.has(command.id)) setRecent(noteRecent(command.id));
     close();
     command.run();
   };

@@ -4450,7 +4450,8 @@
       "navigate": "Gå til",
       "settings": "Indstillinger",
       "search": "Søg",
-      "folders": "Mailmapper"
+      "folders": "Mailmapper",
+      "recent": "Senest brugt"
     },
     "labels": {
       "newMail": "Ny mail",

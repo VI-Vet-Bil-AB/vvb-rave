@@ -4450,7 +4450,8 @@
       "navigate": "Navegar",
       "settings": "Definições",
       "search": "Pesquisar",
-      "folders": "Pastas de e-mail"
+      "folders": "Pastas de e-mail",
+      "recent": "Usados recentemente"
     },
     "labels": {
       "newMail": "Novo e-mail",

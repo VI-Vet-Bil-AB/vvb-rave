@@ -4450,7 +4450,8 @@
       "navigate": "Gå til",
       "settings": "Innstillinger",
       "search": "Søk",
-      "folders": "E-postmapper"
+      "folders": "E-postmapper",
+      "recent": "Nylig brukt"
     },
     "labels": {
       "newMail": "Ny e-post",

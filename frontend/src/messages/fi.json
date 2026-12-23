@@ -4450,7 +4450,8 @@
       "navigate": "Siirry",
       "settings": "Asetukset",
       "search": "Haku",
-      "folders": "Sähköpostikansiot"
+      "folders": "Sähköpostikansiot",
+      "recent": "Viimeksi käytetyt"
     },
     "labels": {
       "newMail": "Uusi sähköposti",

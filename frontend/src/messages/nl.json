@@ -4450,7 +4450,8 @@
       "navigate": "Navigeren",
       "settings": "Instellingen",
       "search": "Zoeken",
-      "folders": "E-mailmappen"
+      "folders": "E-mailmappen",
+      "recent": "Recent gebruikt"
     },
     "labels": {
       "newMail": "Nieuwe e-mail",

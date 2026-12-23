@@ -32,7 +32,8 @@ the words inside attachments, scans and photos.
   runs that search in Mail, operators and all. Mail folders open by name too, nested ones by their
   path (*Projects / Alpha*) and a shared mailbox's under its name, and with the inbox shown by
   account (Settings → Reading) each connected account's inbox by the account's name or address
-  (*Inbox · Work*); like the Settings sections they show once you type.
+  (*Inbox · Work*); like the Settings sections they show once you type. With nothing typed, the
+  five commands and folders you used last come first (kept in this browser).
 - Results as you type, ranked, across all folders, from Rave's own index (Tantivy).
 - Words inside PDF, Word, Excel, PowerPoint, OpenDocument, RTF and text attachments (read by Rave
   itself), and in scanned PDFs, faxes

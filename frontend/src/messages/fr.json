@@ -4450,7 +4450,8 @@
       "navigate": "Navigation",
       "settings": "Paramètres",
       "search": "Rechercher",
-      "folders": "Dossiers de messagerie"
+      "folders": "Dossiers de messagerie",
+      "recent": "Utilisés récemment"
     },
     "labels": {
       "newMail": "Nouvel e-mail",

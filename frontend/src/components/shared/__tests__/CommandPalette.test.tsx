@@ -163,6 +163,7 @@ describe("CommandPalette", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     Object.assign(env, { files: false, chat: false, demo: false, editors: false, unread: 0, folders: [], accounts: [], inboxByAccount: true });
+    localStorage.removeItem("rav-palette-recent");
     useUiStore.setState({
       commandPaletteOpen: true,
       viewMode: "mail",
@@ -408,6 +409,35 @@ describe("CommandPalette", () => {
     render(<CommandPalette />);
     type("work");
     expect(shown()).not.toContain("account:7");
+  });
+
+  it("lists the recently used first with nothing typed, the last used on top, five at most", () => {
+    env.folders = [{ name: "Projects/Alpha", delimiter: "/", attributes: [] }];
+    render(<CommandPalette />);
+    // Nothing used yet: New mail first, as before.
+    expect(shown()[0]).toBe("newMail");
+
+    fireEvent.click(command("Go to Calendar"));
+    reopen();
+    type("alpha");
+    fireEvent.click(command("Projects / Alpha"));
+    reopen();
+    // The searches are not kept.
+    type("budget");
+    fireEvent.click(command("Search mail for “budget”"));
+    reopen();
+    expect(shown().slice(0, 3)).toEqual(["folder:Projects/Alpha", "goToCalendar", "newMail"]);
+    expect(screen.getByRole("group", { name: "Recently used" })).toBeTruthy();
+    // Each once.
+    expect(shown().filter((id) => id === "goToCalendar")).toHaveLength(1);
+
+    for (const name of ["Go to Tasks", "Go to Contacts", "Keyboard shortcuts", "Go to Calendar", "New task"]) {
+      fireEvent.click(command(name));
+      act(() => useUiStore.setState({ shortcutsOpen: false }));
+      reopen();
+    }
+    expect(shown().slice(0, 5)).toEqual(["newTask", "goToCalendar", "keyboardShortcuts", "goToContacts", "goToTasks"]);
+    expect(shown()[5]).toBe("newMail");
   });
 
   it("shows each command's key in the shortcut set in use", () => {

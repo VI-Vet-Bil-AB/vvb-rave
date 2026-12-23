@@ -22,8 +22,8 @@ search switch to each other with their keys: Ctrl+K in the palette closes it and
 search, Ctrl+P in the global search does the opposite, and what you had typed comes along. Text
 that no command matches well offers *Search mail for "…"* and *Search everything for "…"* first,
 a leading `/` turns the palette into the mail search (`/is:unread from:anna`, Enter searches), and
-mail folders and the connected accounts' inboxes open by name.
-See [Search](search.md).
+mail folders and the connected accounts' inboxes open by name. With nothing typed, what you used
+last comes first. See [Search](search.md).
 
 While messages are selected (with `x`, the `*` keys or the checkboxes), archive, delete, spam,
 star, read/unread, move, tags, snooze and mute act on the selection instead of the open message.
