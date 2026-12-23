@@ -113,6 +113,9 @@ struct Look {
     /// one (`5050-5056 Example Finans AB` under `Betalningsmottagare`: not
     /// `Finans AB`, though nearer the label's column).
     names: bool,
+    /// Numbers: on the line below, a value starts a run of digit groups,
+    /// not inside one (`123 45 67-4`, not `45 67-4`).
+    numbers: bool,
     /// Words that, right after the label, say its value is not the one
     /// looked for (`Totalt exkl. moms`, `Summa moms`): the label is passed
     /// over, its line below too.
@@ -184,10 +187,10 @@ fn after_labels_with<T>(text: &str, lower: &str, labels: &[&str], parse: &dyn Fn
 }
 
 /// Whether a value starting after `before` would go on the word before
-/// it: a name after letters (as `look` says).
+/// it: a name after letters, a number after digits (as `look` says).
 fn continues(before: &str, look: Look) -> bool {
     let Some(w) = before.trim_end().rsplit(' ').next().filter(|w| !w.is_empty()) else { return false };
-    look.names && w.chars().all(char::is_alphabetic)
+    (look.names && w.chars().all(char::is_alphabetic)) || (look.numbers && w.chars().all(|c| c.is_ascii_digit()))
 }
 
 /// A date at the start of `s` that can be a due date (not years away).
@@ -462,10 +465,12 @@ fn rf_in(text: &str) -> Option<Reference> {
 /// Bankgiro and PlusGiro numbers after their labels (a Bankgiro first).
 pub fn giro(text: &str) -> Details {
     let lower = lower_same(text);
+    // A PlusGiro number is written in groups (`123 45 67-4`): one starts a run.
+    let groups = Look { numbers: true, ..Look::default() };
     let account = after_labels(text, &lower, vocab::BANKGIRO, &bankgiro_at_start)
         .into_iter()
         .next()
-        .or_else(|| after_labels(text, &lower, vocab::PLUSGIRO, &plusgiro_at_start).into_iter().next());
+        .or_else(|| after_labels_with(text, &lower, vocab::PLUSGIRO, &plusgiro_at_start, groups).into_iter().next());
     Details { account, ..Default::default() }
 }
 

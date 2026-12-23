@@ -109,11 +109,14 @@ pub const NOT_TO_PAY: &[&str] = &[
 ];
 
 /// Labels of an OCR number (a Swedish payment reference with a check digit).
-pub const OCR: &[&str] = &["ocr-nummer", "ocr-nr", "ocrnummer", "ocr nummer", "ocr-referens", "ocr"];
+pub const OCR: &[&str] = &[
+    "ocr-nummer", "ocr-nr", "ocrnummer", "ocr nummer", "ocr-referens", "ocr", "ocr/fakturanummer", "ocr/fakturanr", "ocr/referensnummer",
+    "ocr/referensnr", "ocr betalningsref",
+];
 
 /// Labels of a payment reference of other kinds.
 pub const REFERENCE: &[&str] = &[
-    "betalningsreferens", "referensnummer", "payment reference", "reference number", "verwendungszweck", "zahlungsreferenz",
+    "betalningsreferens", "betalningsref", "referensnummer", "payment reference", "reference number", "verwendungszweck", "zahlungsreferenz",
     "viitenumero", "viite", "kid-nummer", "kid", "betalingsreference", "betalingsreferanse", "betalingskenmerk", "betaalkenmerk",
     "référence de paiement", "référence du paiement", "riferimento di pagamento", "referencia de pago", "referência de pagamento",
     "платёжная ссылка", "номер для оплаты",
@@ -126,10 +129,12 @@ pub const PAYEE: &[&str] = &[
 ];
 
 /// Labels of a Bankgiro number.
-pub const BANKGIRO: &[&str] = &["bankgironummer", "bankgiro nr", "bankgiro", "bankgirot", "bg-nr", "bg nr", "bg"];
+pub const BANKGIRO: &[&str] = &["bankgironummer", "bankgironr", "bankgiro nr", "bankgirokonto", "bankgiro", "bankgirot", "bg-nr", "bg nr", "bg"];
 
 /// Labels of a PlusGiro number.
-pub const PLUSGIRO: &[&str] = &["plusgironummer", "plusgiro nr", "plusgiro", "postgironummer", "postgiro", "pg-nr", "pg nr", "pg"];
+pub const PLUSGIRO: &[&str] = &[
+    "plusgironummer", "plusgiro nr", "plusgirokonto", "plusgiro", "postgironummer", "postgirokonto", "postgiro", "pg-nr", "pg nr", "pg",
+];
 
 /// Labels of a BIC (SWIFT code).
 pub const BIC: &[&str] = &["bic/swift", "swift/bic", "bic", "swift", "swift-kod", "swift code"];

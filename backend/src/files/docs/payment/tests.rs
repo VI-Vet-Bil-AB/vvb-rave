@@ -556,3 +556,13 @@ fn the_amount_after_the_due_date_on_its_line() {
     let plan = text::labelled("Förfallodagar Belopp att betala\n17 januari 2027 1 250\n17 februari 2027 1 250\n", today());
     assert_eq!((plan.due_date, plan.amount.map(|a| a.value)), (Some(d(2027, 1, 17)), Some(1250.0)));
 }
+
+#[test]
+fn label_variants_of_slips_and_footers() {
+    // Under its label, a group nearer the label's column is inside it.
+    let pg = text::giro("Till PlusGirokonto Avgift\n123 45 67-4\n").account.unwrap();
+    assert_eq!((pg.kind, pg.number.as_str()), (AccountKind::Plusgiro, "12345674"));
+    assert_eq!(text::giro("BETALNING TILL BANKGIRONR 5050-5056").account, Some(bg("50505056")));
+    assert_eq!(text::labelled("OCR/Fakturanummer: 1234567890128", today()).reference, Some(ocr("1234567890128")));
+    assert_eq!(text::labelled("OCR Betalningsref. 1234567890128", today()).reference, Some(ocr("1234567890128")));
+}
