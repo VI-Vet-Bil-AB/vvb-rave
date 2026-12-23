@@ -498,7 +498,11 @@ pub async fn shared_content(
     let download = (session.is_external() && first && res.status().is_success()).then(|| (share.owner_hash.clone(), file_detail(&session, &f)));
     let _ = server(&services, move |c| {
         sh::touch_share(c, &sid, now())?;
-        if let Some((owner, detail)) = download {
+        // Once per file and person in [`VIEW_LOG_SECS`]: their preview loads
+        // the file again as they step back and forth.
+        if let Some((owner, detail)) = download
+            && !sh::logged_since(c, &owner, &sid, "external_download", &detail, now() - VIEW_LOG_SECS)?
+        {
             sh::log(c, &owner, None, Some(&sid), "external_download", Some(&detail), now());
         }
         Ok(())

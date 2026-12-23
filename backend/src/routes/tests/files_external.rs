@@ -1056,9 +1056,9 @@ async fn downloads_are_in_the_owners_log() {
     assert_eq!(downloads.len(), 1, "{v}");
     assert!(downloads[0]["detail"].as_str().unwrap().contains("\"invoice.pdf\""));
 
-    // Ranges that take the file from its first byte are downloads too: a
-    // suffix as long as the file, the start spelled another way. Only what
-    // was served counts.
+    // Ranges that take the file from its first byte are downloads too (a
+    // suffix as long as the file, the start spelled another way), but the
+    // same file by the same person is noted once in the window.
     let mut served = vec![];
     for range in ["bytes=-12", "bytes=00-", "bytes=0-3", "bytes=99-"] {
         let (s, _, body) = e.send(Some(&guest), "GET", &format!("/api/files/shared-with-me/{share}/content"), &[("range", range.into())], Body::empty()).await;
@@ -1070,11 +1070,11 @@ async fn downloads_are_in_the_owners_log() {
     assert!(served.contains(&"bytes=-12") && served.contains(&"bytes=0-3"), "{served:?}");
     let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/external-people", None).await;
     let n = v["people"][0]["activity"].as_array().unwrap().iter().filter(|a| a["event"] == "external_download").count();
-    assert_eq!(n, 1 + served.len(), "every way to the first byte is logged ({served:?}): {v}");
+    assert_eq!(n, 1, "the same file again within the window is not noted again ({served:?}): {v}");
 }
 
 /// The file itself is a download whatever the request says (`view=1` is
-/// only the page's); its text and previews are views, noted once a while;
+/// only the page's), noted once a while; its text and previews are views;
 /// thumbnails are not noted.
 #[tokio::test]
 async fn whole_files_are_downloads_and_text_and_previews_views() {
@@ -1098,7 +1098,7 @@ async fn whole_files_are_downloads_and_text_and_previews_views() {
     }
     e.send(Some(&guest), "GET", &format!("{base}/thumb?file={file}"), &[], Body::empty()).await;
     let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/external-people", None).await;
-    assert_eq!(events(&v, "external_download"), 2, "each whole file, view=1 or not: {v}");
+    assert_eq!(events(&v, "external_download"), 1, "the whole file, view=1 or not, once in the window: {v}");
     assert_eq!(events(&v, "external_preview"), 1, "the text twice: one view: {v}");
 }
 

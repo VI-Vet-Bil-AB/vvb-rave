@@ -828,7 +828,7 @@ did, and while no mail has gone out, your default sender identity is shown inste
   - **Downloads are noted**: each download and zip is in your activity for them, with the file
     (or the zip's name and how many files) and when. A file their page shows whole (a picture, a
     PDF or a text file opened in the preview) is a download too, since the whole file went to
-    them. Reading a file's text or a preview Rave made of it (an office file as PDF, a picture as
+    them; the same file again within 10 minutes is not noted twice. Reading a file's text or a preview Rave made of it (an office file as PDF, a picture as
     JPEG, a video converted for the browser) is noted as a view, at most once in 10 minutes per
     file; thumbnails in the grid are not noted.
 - **Only their page on the internet**: to let people outside Rave in without exposing the rest of
