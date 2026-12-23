@@ -1066,8 +1066,12 @@ fn apply_doc(c: &Connection, fid: i64, doc: &Value, notes: &[Value], lists: &Lis
             Err(e) => skip("note", format!("{:?}", db_err(e)?)),
         }
     }
-    // Paperless classified it: Rave's date reading and rules leave it be.
-    if let Err(e) = ds::mark_processed(c, fid, now) {
+    // Paperless classified it: with its text, Rave's date reading and rules
+    // leave it be; without (nothing read there), they run once when Rave
+    // reads text from it (OCR), as for any file processed without text.
+    let has_text = doc["content"].as_str().is_some_and(|t| !t.trim().is_empty());
+    let marked = if has_text { ds::mark_processed(c, fid, now) } else { ds::mark_processed_without_text(c, fid, now) };
+    if let Err(e) = marked {
         db_err(e)?;
     }
     out.skipped = skipped_values;

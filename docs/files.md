@@ -332,8 +332,9 @@ folder), *Fuzzy* and *Auto* matching (and rules Rave cannot express), custom fie
 *document link* (and types Rave does not know), saved views with other filters, values that do
 not fit their field, workflows, mail rules, users, groups, permissions, share links and
 Paperless' history. Lists the token may not read (for example custom fields) are named in the
-summary too. Imported files count as already processed, so Rave's own document rules and
-date reading do not run on them.
+summary too. A document that comes with Paperless' text counts as already processed, so
+Rave's own document rules and date reading do not run on it; one Paperless had no text for gets
+them once, when Rave reads text from it (OCR), as any file without text does.
 
 The server must be reachable from the Rave server: public servers over https, servers on your
 network only when the administrator lists them in `FILES_IMPORT_ALLOWED_PRIVATE_HOSTS` (see

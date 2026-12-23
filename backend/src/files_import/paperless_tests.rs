@@ -109,7 +109,9 @@ async fn doc(State(st): State<Shared>, h: HeaderMap, AxPath((id, rest)): AxPath<
     match rest.as_str() {
         "" => {
             let mut m = d.meta.clone();
-            m["content"] = json!(format!("Text of {}", d.meta["title"].as_str().unwrap_or_default()));
+            if m.get("content").is_none() {
+                m["content"] = json!(format!("Text of {}", d.meta["title"].as_str().unwrap_or_default()));
+            }
             versioned(m)
         }
         "notes" => versioned(Value::Array(d.notes.clone())),
@@ -245,7 +247,7 @@ fn paperless() -> Mock {
         3,
         Doc {
             meta: json!({
-                "id": 3, "title": "Notes/plain", "correspondent": null, "document_type": null, "tags": [3], "created": "2025-12-24",
+                "id": 3, "title": "Notes/plain", "content": "", "correspondent": null, "document_type": null, "tags": [3], "created": "2025-12-24",
                 "modified": "2025-12-24T09:00:00Z", "archive_serial_number": null, "original_file_name": "notes.txt", "archived_file_name": null,
                 "custom_fields": [{"field": 18, "value": null}]
             }),
@@ -417,7 +419,10 @@ async fn imports_documents_with_versions_fields_tags_and_notes() {
         .q(move |c| c.query_row("SELECT date_auto, processed_at FROM file_documents WHERE file_id = ?1", [bid], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string()))
         .await;
     assert_eq!(auto, 0);
-    assert!(processed.is_some());
+    assert!(processed.is_some_and(|t| t > 0), "processed with Paperless' text");
+    // No text at Paperless: Rave's rules run once text is read here.
+    let pid = plain.id;
+    assert!(fx.q(move |c| ds::is_awaiting_text(c, pid).map_err(|e| format!("{e:?}"))).await);
     // Notes: who and when in the text; a long text field became a note.
     let notes: Vec<String> = d.notes.iter().map(|n| n.body.clone()).collect();
     assert!(notes.iter().any(|n| n.starts_with("Paid by card") && n.contains("Alex Example, 2026-03-06 08:30 UTC")), "{notes:?}");
