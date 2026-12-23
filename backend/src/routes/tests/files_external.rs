@@ -766,13 +766,10 @@ async fn links_with_the_account_in_the_query_reach_thumbnails_previews_and_zips(
     };
 
     let (s, h, b) = link(&format!("{base}/thumb?file={pdf}&v={}", etag(pdf))).await;
-    if crate::ocr::render::available() {
-        assert_eq!((s, h["content-type"].to_str().unwrap()), (StatusCode::OK, "image/jpeg"), "{}", String::from_utf8_lossy(&b));
-        assert_eq!(b, jpeg, "the first page");
-        assert!(h["cache-control"].to_str().unwrap().contains("immutable"), "the list's etag: kept for good");
-    } else {
-        assert_eq!(s, StatusCode::UNSUPPORTED_MEDIA_TYPE, "{}", String::from_utf8_lossy(&b));
-    }
+    // PDF pages come from the worker in every build (`render::available` is about HEIC).
+    assert_eq!((s, h["content-type"].to_str().unwrap()), (StatusCode::OK, "image/jpeg"), "{}", String::from_utf8_lossy(&b));
+    assert_eq!(b, jpeg, "the first page");
+    assert!(h["cache-control"].to_str().unwrap().contains("immutable"), "the list's etag: kept for good");
     let (s, h, b) = link(&format!("{base}/thumb?file={photo}&v={}", etag(photo))).await;
     assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
     assert!(h["content-type"].to_str().unwrap().starts_with("image/"), "{h:?}");
