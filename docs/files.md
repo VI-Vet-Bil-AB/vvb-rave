@@ -146,12 +146,31 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   never pruned; restoring it brings back the picture with its old name and type. A JPEG is kept
   as it was inside the PDF (no quality lost, little added); other pictures are stored as JPEG
   (quality 80) or, for black and white pages, losslessly. It is a plain PDF (1.7), not PDF/A.
-  Each version is made searchable once, only when the reading found at least 40 letters, and
-  only for files read after the switch is on (no pass over files you already had). PDFs with a
-  text layer on any page, signed and encrypted PDFs, and PDFs with more than `OCR_MAX_PAGES`
-  pages are left alone. The new version counts against your Files quota; when the quota is
-  full the original stays and nothing is made. Search, thumbnails and the preview use the new
-  version.
+  Each version is made searchable once, only when the reading found at least 40 letters; the
+  switch covers files read after it is on. PDFs with a text layer on any page, signed and
+  encrypted PDFs, and PDFs with more than `OCR_MAX_PAGES` pages are left alone. The new version
+  counts against your Files quota; when the quota is full the original stays and nothing is
+  made. Search, thumbnails and the preview use the new version.
+  - **Files you already had**: *Make searchable* in a file's ⋯ menu (and on its details), on a
+    selection, or *Make scans in this folder searchable…* on a folder (with its subfolders or
+    not) does the same for files already there, whether the switch is on or not. Turning the
+    switch on asks once whether to do it for all your files; Settings → Files → *Make existing
+    scans searchable* starts that any time. It is offered only on pictures the OCR reads and on
+    PDFs of scanned pages without text (Rave takes a quick look at a PDF the first time it is
+    listed, and remembers what it found), never on a file made searchable before. It runs in the
+    background with its progress above the list: *Stop* ends it after the file it is on,
+    *Resume* goes on where it stood (also after a restart), and at the end it says how many were
+    made searchable, already had text, were not readable scans (signed, encrypted, no text
+    found), too large, did not fit the quota, or failed (those can be tried again). One job runs
+    at a time; starting another adds its files to it. It never takes all of the OCR's workers,
+    so new files' text is still read meanwhile.
+  - **Read the text again**: in the ⋯ menu of a scan or picture (and on its details, and on a
+    selection) the search reads the file's text again, the OCR included, whether it had text or
+    not: after a better OCR language was set, or when a photo was read badly. It runs in the
+    background ahead of the files waiting to be read; the old text is found until the new one is
+    in. With *Make scans searchable* on, a scan read again becomes a searchable PDF as a new one
+    would. A file made searchable before is a PDF with a text layer now: reading it again reads
+    that layer, not the original picture (restore the original version to read that again).
 - **Trash**: deleted files and folders (with what is in them) stay 30 days and can be restored
   where they were, or emptied at once. Deleting a folder for good leaves what was deleted from
   it before: that keeps its own entry in the trash.
