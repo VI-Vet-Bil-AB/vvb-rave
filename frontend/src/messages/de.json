@@ -4173,7 +4173,9 @@
       "textCut": "Die ersten {size} werden angezeigt. Lade die Datei herunter, um sie ganz zu sehen.",
       "tooLargeToPreview": "Die Datei ist zu groß für eine Vorschau. Lade sie herunter, um sie zu öffnen.",
       "videoUnplayable": "Das Format dieses Videos kann in diesem Browser nicht abgespielt werden (Handys nehmen oft in HEVC auf). Lade es herunter, um es anzusehen.",
-      "videoConverting": "Das Video wird für diesen Browser umgewandelt…"
+      "videoConverting": "Das Video wird für diesen Browser umgewandelt…",
+      "openFull": "Große Vorschau öffnen",
+      "previewOf": "Vorschau von {name}"
     },
     "remote": {
       "blocked": "Zum Schutz deiner Privatsphäre wurden externe Inhalte blockiert.",
@@ -4667,6 +4669,7 @@
       "title": "Dateien",
       "next": "Details: nächste Datei",
       "prev": "Details: vorherige Datei",
+      "select": "Vorheriges oder nächstes Element auswählen",
       "trash": "In den Papierkorb",
       "rename": "Umbenennen",
       "up": "Einen Ordner nach oben"
@@ -7407,7 +7410,9 @@
       "position": "Datei {index} von {total} in der Liste",
       "done": "Erledigt",
       "doneHint": "Tag {tag} entfernen und zur nächsten Datei gehen",
-      "doneToast": "{name} ist erledigt"
+      "doneToast": "{name} ist erledigt",
+      "name": "Name",
+      "extensionKept": "Die Endung {ext} bleibt erhalten"
     },
     "upload": {
       "progress": "{percent} % von {size}",
@@ -7638,13 +7643,29 @@
           "exists": "eine Regel dieses Namens gibt es schon",
           "invalid": "konnte nicht angelegt werden",
           "caseInsensitiveHere": "hier ohne Rücksicht auf Groß- und Kleinschreibung",
-          "deleted": "von einem früheren Import angelegt und hier seither gelöscht"
+          "deleted": "von einem früheren Import angelegt und hier seither gelöscht",
+          "sameSearch": "dieselbe Suche wie eine andere gespeicherte Ansicht des Servers",
+          "searchExists": "eine gespeicherte Ansicht mit dieser Suche gibt es hier schon",
+          "nameExists": "eine gespeicherte Ansicht mit diesem Namen gibt es hier schon"
         },
         "errTooMany": "Zu viele Importe in kurzer Zeit gestartet. Warte einige Minuten und versuche es erneut.",
         "errRedirect": "Der Server hat mit einer Weiterleitung geantwortet: Gib die Adresse an, unter der Paperless-ngx läuft (vielleicht https).",
         "lastFolder": "der Ordner des früheren Imports, {name}",
         "nestedTags": "Tags mit „/“ im Namen, hier verschachtelt (A/B liegt unter A)",
-        "matchedExisting": "{count, plural, one {# Dokument war hier schon eine Datei: Was ihr fehlte, wurde aus Paperless-ngx ergänzt} other {# Dokumente waren hier schon Dateien: Was ihnen fehlte, wurde aus Paperless-ngx ergänzt}}"
+        "matchedExisting": "{count, plural, one {# Dokument war hier schon eine Datei: Was ihr fehlte, wurde aus Paperless-ngx ergänzt} other {# Dokumente waren hier schon Dateien: Was ihnen fehlte, wurde aus Paperless-ngx ergänzt}}",
+        "names": {
+          "label": "Dateinamen:",
+          "title": "Titel (das Datum wird ergänzt, wenn der Name vergeben ist)",
+          "titleDate": "Titel und Datum",
+          "dateCorrespondentTitle": "Datum - Korrespondent - Titel"
+        },
+        "dryNames": "Namen: {names}. {count, plural, =0 {Kein Dokument teilt seinen Namen mit einem anderen.} one {# Dokument teilt seinen Namen mit einem anderen und erhält das Datum (dann eine Nummer).} other {# Dokumente teilen ihren Namen mit einem anderen und erhalten das Datum (dann eine Nummer).}}",
+        "dryNameExamples": "Zum Beispiel: {names}",
+        "dryContent": "Ob der Inhalt eines Dokuments schon in Dateien liegt, zeigt sich erst beim Import: Eine Datei im Zielordner mit demselben Inhalt bekommt ergänzt, was ihr fehlt; Inhalt, der anderswo in Dateien liegt, wird zusätzlich in den Zielordner gelegt, ohne mehr Platz zu belegen.",
+        "alsoElsewhere": "{count, plural, one {# Dokument gab es auch anderswo in Dateien; es wurde auch hier hinzugefügt (kein zusätzlicher Platz)} other {# Dokumente gab es auch anderswo in Dateien; sie wurden auch hier hinzugefügt (kein zusätzlicher Platz)}}",
+        "elsewhereItem": "{title}: derselbe Inhalt wie {name} in",
+        "myFiles": "Meine Dateien",
+        "renamed": "{count, plural, one {# Datei eines früheren Laufs wurde nach den gewählten Dateinamen umbenannt} other {# Dateien früherer Läufe wurden nach den gewählten Dateinamen umbenannt}}"
       }
     },
     "saveEditedImageHint": "Das bearbeitete Bild wird als neue Datei mit einem Link zu seiner Nachricht gespeichert.",
@@ -7920,7 +7941,21 @@
       },
       "showFields": "Dokumentfelder anzeigen",
       "showFieldsHint": "Dokumentdatum, Korrespondent, Typ, ASN und eigene Felder. Notizen werden nie angezeigt."
-    }
+    },
+    "previewPane": {
+      "toggle": "Vorschaubereich",
+      "label": "Vorschau",
+      "none": "Wählen Sie eine Datei aus, um sie hier zu sehen.",
+      "folder": "Ordner haben keine Vorschau. Öffnen Sie den Ordner, um seine Dateien zu sehen.",
+      "many": "{count} ausgewählt. Wählen Sie eine einzelne Datei aus, um sie hier zu sehen."
+    },
+    "sort": {
+      "button": "Sortieren: {by}",
+      "date": "Dokumentdatum",
+      "asc": "Aufsteigend",
+      "desc": "Absteigend"
+    },
+    "moreTags": "{count} weitere Tags: {tags}"
   },
   "imageMenu": {
     "label": "Bild",

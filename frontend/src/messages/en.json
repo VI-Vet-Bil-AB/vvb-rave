@@ -4173,7 +4173,9 @@
       "textCut": "Showing the first {size}. Download for the full file.",
       "tooLargeToPreview": "This file is too large to preview here. Download it to open it.",
       "videoUnplayable": "This video's format can't be played in this browser (phones often record in HEVC). Download it to watch.",
-      "videoConverting": "Converting the video for this browser…"
+      "videoConverting": "Converting the video for this browser…",
+      "openFull": "Open full preview",
+      "previewOf": "Preview of {name}"
     },
     "remote": {
       "blocked": "To protect your privacy, remote resources have been blocked.",
@@ -4667,6 +4669,7 @@
       "title": "Files",
       "next": "Details: next file",
       "prev": "Details: previous file",
+      "select": "Select the previous or next item",
       "trash": "Move to trash",
       "rename": "Rename",
       "up": "Up a folder"
@@ -7407,7 +7410,9 @@
       "position": "File {index} of {total} in the list",
       "done": "Done",
       "doneHint": "Remove the tag {tag} and go to the next file",
-      "doneToast": "{name} is done"
+      "doneToast": "{name} is done",
+      "name": "Name",
+      "extensionKept": "The extension {ext} stays"
     },
     "upload": {
       "progress": "{percent} % of {size}",
@@ -7638,13 +7643,29 @@
           "exists": "a rule of that name is here already",
           "invalid": "could not be made",
           "caseInsensitiveHere": "matched regardless of case here",
-          "deleted": "made by an earlier import and deleted here since"
+          "deleted": "made by an earlier import and deleted here since",
+          "sameSearch": "the same search as another saved view of the server",
+          "searchExists": "a saved view with this search is here already",
+          "nameExists": "a saved view with this name is here already"
         },
         "errTooMany": "Too many imports started in a short time. Wait a few minutes and try again.",
         "errRedirect": "The server answered with a redirect: give the address Paperless-ngx is served at (perhaps https).",
         "lastFolder": "the folder of the earlier import, {name}",
         "nestedTags": "Tags with “/” in their name, nested here (A/B is below A)",
-        "matchedExisting": "{count, plural, one {# document was already a file here: what that file lacked was filled in from Paperless-ngx} other {# documents were already files here: what those files lacked was filled in from Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# document was already a file here: what that file lacked was filled in from Paperless-ngx} other {# documents were already files here: what those files lacked was filled in from Paperless-ngx}}",
+        "names": {
+          "label": "File names:",
+          "title": "Title (the date added when the name is taken)",
+          "titleDate": "Title and date",
+          "dateCorrespondentTitle": "Date - correspondent - title"
+        },
+        "dryNames": "Names: {names}. {count, plural, =0 {No document shares its name with another.} one {# document shares its name with another and gets the date (then a number).} other {# documents share their name with another and get the date (then a number).}}",
+        "dryNameExamples": "For example: {names}",
+        "dryContent": "Whether a document's content is already in Files is seen only while importing: a file in the target folder with the same content gets what it lacks filled in; content found elsewhere in Files is added to the target folder too, without taking more space.",
+        "alsoElsewhere": "{count, plural, one {# document also existed elsewhere in Files; it was added here too (no extra space)} other {# documents also existed elsewhere in Files; they were added here too (no extra space)}}",
+        "elsewhereItem": "{title}: the same content as {name} in",
+        "myFiles": "My files",
+        "renamed": "{count, plural, one {# file brought by an earlier run was renamed to the chosen file names} other {# files brought by earlier runs were renamed to the chosen file names}}"
       }
     },
     "saveEditedImageHint": "The edited picture is saved as a new file with a link to its message.",
@@ -7920,7 +7941,21 @@
       },
       "showFields": "Show document fields",
       "showFieldsHint": "Document date, correspondent, type, ASN and custom fields. Notes are never shown."
-    }
+    },
+    "previewPane": {
+      "toggle": "Preview pane",
+      "label": "Preview",
+      "none": "Select a file to see it here.",
+      "folder": "Folders have no preview. Open the folder to see its files.",
+      "many": "{count} selected. Select one file to see it here."
+    },
+    "sort": {
+      "button": "Sort: {by}",
+      "date": "Document date",
+      "asc": "Ascending",
+      "desc": "Descending"
+    },
+    "moreTags": "{count} more tags: {tags}"
   },
   "imageMenu": {
     "label": "Picture",

@@ -393,10 +393,11 @@ export function FileGrid({
                       <>
                         {badge?.(item)}
                         {item.tags.length > 0 && (
-                          <span role="img" className="ml-auto flex shrink-0 gap-0.5" aria-label={item.tags.map((x) => x.name).join(", ")}>
+                          <span role="img" className="ml-auto flex shrink-0 items-center gap-0.5" aria-label={item.tags.map((x) => x.name).join(", ")} title={item.tags.map((x) => x.name).join(", ")}>
                             {item.tags.slice(0, 4).map((x) => (
-                              <span key={x.id} className="size-2 rounded-full" style={{ backgroundColor: x.color }} title={x.name} />
+                              <span key={x.id} className="size-2 rounded-full" style={{ backgroundColor: x.color }} />
                             ))}
+                            {item.tags.length > 4 && <span className="text-[10px] leading-none text-muted-foreground">+{item.tags.length - 4}</span>}
                           </span>
                         )}
                       </>

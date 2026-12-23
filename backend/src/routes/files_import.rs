@@ -11,7 +11,7 @@
 //! - `POST   /api/files/import/paperless`     import (or dry-run, or run again) a Paperless-ngx
 //!   server's documents (`url`, `token`, `folder_id` or `folder` (run again: the earlier
 //!   folder unless `new_folder`), `archive_current`,
-//!   `per_type`, `dry_run`); the token is checked with the server first
+//!   `per_type`, `names`, `dry_run`); the token is checked with the server first
 //! - `POST   /api/files/import/{id}/stop`     stop (what was imported stays)
 //! - `POST   /api/files/import/{id}/resume`   go on where it stood
 //! - `DELETE /api/files/import/{id}`          forget a finished or stopped import (its archive goes)
@@ -259,6 +259,11 @@ pub struct PaperlessImportBody {
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub per_type: Option<bool>,
+    /// How the files are named (default: the title, the date added when
+    /// the name is taken).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub names: Option<fi::paperless::NameScheme>,
     /// Read everything and report, write nothing.
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(optional))]
@@ -353,7 +358,7 @@ pub async fn start_paperless(Extension(session): Extension<SessionState>, servic
         None => (None, folder_name(body.folder.as_deref(), paperless_root_name(now))?),
     };
     let source = pa::source_of(&conn.base);
-    let options = fi::paperless::PaperlessOptions { archive_current: body.archive_current.unwrap_or(true), per_type: body.per_type.unwrap_or(false) };
+    let options = fi::paperless::PaperlessOptions { archive_current: body.archive_current.unwrap_or(true), per_type: body.per_type.unwrap_or(false), names: body.names.unwrap_or_default() };
     let start = idb::PaperlessStart {
         token_enc: pl.seal(&session.user_hash, &source, &token),
         source,

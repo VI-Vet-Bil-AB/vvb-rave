@@ -4173,7 +4173,9 @@
       "textCut": "Näytetään ensimmäiset {size}. Lataa koko tiedosto.",
       "tooLargeToPreview": "Tiedosto on liian suuri esikatseltavaksi tässä. Lataa se avataksesi sen.",
       "videoUnplayable": "Videon muotoa ei voi toistaa tässä selaimessa (puhelimet tallentavat usein HEVC-muodossa). Lataa se katsoaksesi.",
-      "videoConverting": "Muunnetaan videota tälle selaimelle…"
+      "videoConverting": "Muunnetaan videota tälle selaimelle…",
+      "openFull": "Avaa koko esikatselu",
+      "previewOf": "Esikatselu: {name}"
     },
     "remote": {
       "blocked": "Yksityisyytesi suojaamiseksi etäsisältö on estetty.",
@@ -4667,6 +4669,7 @@
       "title": "Tiedostot",
       "next": "Tiedot: seuraava tiedosto",
       "prev": "Tiedot: edellinen tiedosto",
+      "select": "Valitse edellinen tai seuraava kohde",
       "trash": "Siirrä roskakoriin",
       "rename": "Nimeä uudelleen",
       "up": "Yksi kansio ylöspäin"
@@ -7407,7 +7410,9 @@
       "position": "Tiedosto {index}/{total} luettelossa",
       "done": "Valmis",
       "doneHint": "Poista tunniste {tag} ja siirry seuraavaan tiedostoon",
-      "doneToast": "{name} on valmis"
+      "doneToast": "{name} on valmis",
+      "name": "Nimi",
+      "extensionKept": "Tiedostopääte {ext} säilyy"
     },
     "upload": {
       "progress": "{percent} % / {size}",
@@ -7638,13 +7643,29 @@
           "exists": "samanniminen sääntö on jo olemassa",
           "invalid": "ei voitu luoda",
           "caseInsensitiveHere": "täällä kirjainkoosta riippumatta",
-          "deleted": "aiemman tuonnin luoma ja sittemmin täällä poistettu"
+          "deleted": "aiemman tuonnin luoma ja sittemmin täällä poistettu",
+          "sameSearch": "sama haku kuin palvelimen toisessa tallennetussa näkymässä",
+          "searchExists": "tällä haulla on jo tallennettu näkymä täällä",
+          "nameExists": "tällä nimellä on jo tallennettu näkymä täällä"
         },
         "errTooMany": "Liian monta tuontia aloitettu lyhyessä ajassa. Odota muutama minuutti ja yritä uudelleen.",
         "errRedirect": "Palvelin vastasi uudelleenohjauksella: anna osoite, jossa Paperless-ngx toimii (ehkä https).",
         "lastFolder": "aiemman tuonnin kansio, {name}",
         "nestedTags": "Tunnisteet, joiden nimessä on ”/”, ovat täällä sisäkkäisiä (A/B on A:n alla)",
-        "matchedExisting": "{count, plural, one {# asiakirja oli jo tiedostona täällä: siltä puuttuneet tiedot täydennettiin Paperless-ngx:stä} other {# asiakirjaa oli jo tiedostoina täällä: niiltä puuttuneet tiedot täydennettiin Paperless-ngx:stä}}"
+        "matchedExisting": "{count, plural, one {# asiakirja oli jo tiedostona täällä: siltä puuttuneet tiedot täydennettiin Paperless-ngx:stä} other {# asiakirjaa oli jo tiedostoina täällä: niiltä puuttuneet tiedot täydennettiin Paperless-ngx:stä}}",
+        "names": {
+          "label": "Tiedostonimet:",
+          "title": "Otsikko (päivämäärä lisätään, kun nimi on varattu)",
+          "titleDate": "Otsikko ja päivämäärä",
+          "dateCorrespondentTitle": "Päivämäärä - kirjeenvaihtaja - otsikko"
+        },
+        "dryNames": "Nimet: {names}. {count, plural, =0 {Millään asiakirjalla ei ole samaa nimeä kuin toisella.} one {# asiakirjalla on sama nimi kuin toisella, joten se saa päivämäärän (sitten numeron).} other {# asiakirjalla on sama nimi kuin toisella, joten ne saavat päivämäärän (sitten numeron).}}",
+        "dryNameExamples": "Esimerkiksi: {names}",
+        "dryContent": "Se, onko asiakirjan sisältö jo Tiedostoissa, selviää vasta tuonnissa: kohdekansion tiedostoon, jolla on sama sisältö, täytetään siltä puuttuvat tiedot; muualta Tiedostoista löytyvä sisältö lisätään myös kohdekansioon viemättä lisää tilaa.",
+        "alsoElsewhere": "{count, plural, one {# asiakirja oli myös muualla Tiedostoissa; se lisättiin myös tänne (ei lisää tilaa)} other {# asiakirjaa oli myös muualla Tiedostoissa; ne lisättiin myös tänne (ei lisää tilaa)}}",
+        "elsewhereItem": "{title}: sama sisältö kuin {name}, kansiossa",
+        "myFiles": "Omat tiedostot",
+        "renamed": "{count, plural, one {# aiemman ajon tuoma tiedosto nimettiin uudelleen valittujen tiedostonimien mukaan} other {# aiempien ajojen tuomaa tiedostoa nimettiin uudelleen valittujen tiedostonimien mukaan}}"
       }
     },
     "saveEditedImageHint": "Muokattu kuva tallennetaan uutena tiedostona, jossa on linkki sen viestiin.",
@@ -7920,7 +7941,21 @@
       },
       "showFields": "Näytä asiakirjakentät",
       "showFieldsHint": "Asiakirjan päiväys, kirjeenvaihtaja, tyyppi, ASN ja omat kentät. Muistiinpanoja ei näytetä koskaan."
-    }
+    },
+    "previewPane": {
+      "toggle": "Esikatseluruutu",
+      "label": "Esikatselu",
+      "none": "Valitse tiedosto nähdäksesi sen tässä.",
+      "folder": "Kansioilla ei ole esikatselua. Avaa kansio nähdäksesi sen tiedostot.",
+      "many": "{count} valittu. Valitse yksi tiedosto nähdäksesi sen tässä."
+    },
+    "sort": {
+      "button": "Lajittele: {by}",
+      "date": "Asiakirjan päivämäärä",
+      "asc": "Nouseva",
+      "desc": "Laskeva"
+    },
+    "moreTags": "{count} tunnistetta lisää: {tags}"
   },
   "imageMenu": {
     "label": "Kuva",

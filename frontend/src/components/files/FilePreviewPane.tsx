@@ -1,0 +1,57 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Eye } from "lucide-react";
+import { useTranslations } from "@/lib/i18n";
+import type { FileEntry } from "@/types/files";
+import { FilePreview } from "./FilePreview";
+
+/** A file stays selected this long before the pane loads it (arrow keys held down do not fetch every file passed). */
+export const PANE_SETTLE_MS = 150;
+
+/**
+ * The preview pane of Files (desktop, toggled in the toolbar): the one file
+ * selected, shown in the page beside the list and its details, as
+ * Paperless-ngx shows a document beside its fields. A folder, several items
+ * or nothing selected: a line saying so. Nothing is fetched until a file
+ * has been selected a moment; `suspended` (the full preview open over it)
+ * shows nothing, so the file is not held twice.
+ */
+export function FilePreviewPane({
+  selection,
+  onExpand,
+  suspended = false,
+}: {
+  /** The selected items (the list's current version of each). */
+  selection: FileEntry[];
+  /** Open the full preview of this file. */
+  onExpand: (file: FileEntry) => void;
+  suspended?: boolean;
+}) {
+  const t = useTranslations("files.previewPane");
+  const file = selection.length === 1 && selection[0].kind === "file" ? selection[0] : null;
+  // The file shown: the selected one once it has stayed selected a moment.
+  const [shownId, setShownId] = useState<number | null>(null);
+  const fileId = file?.id ?? null;
+  useEffect(() => {
+    const timer = setTimeout(() => setShownId(fileId), fileId === null ? 0 : PANE_SETTLE_MS);
+    return () => clearTimeout(timer);
+  }, [fileId]);
+  const shown = file && file.id === shownId ? file : null;
+
+  const note =
+    selection.length === 0 ? t("none") : selection.length > 1 ? t("many", { count: selection.length }) : !file ? t("folder") : null;
+
+  return (
+    <section className="flex min-h-0 min-w-0 flex-1 flex-col border-l border-border bg-background" aria-label={t("label")} data-files-preview-pane="" data-testid="files-preview-pane">
+      {note !== null ? (
+        <div className="flex flex-1 flex-col items-center justify-center gap-2 p-6 text-center text-sm text-muted-foreground" data-testid="files-preview-pane-empty">
+          <Eye className="size-6 opacity-50" aria-hidden />
+          <p>{note}</p>
+        </div>
+      ) : shown && !suspended ? (
+        <FilePreview key={shown.id} embedded files={[shown]} initial={shown.id} onClose={() => undefined} onExpand={() => onExpand(shown)} />
+      ) : null}
+    </section>
+  );
+}

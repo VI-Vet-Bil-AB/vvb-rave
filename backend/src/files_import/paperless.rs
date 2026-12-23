@@ -6,8 +6,9 @@
 //!   keeps the default, that copy as the current version (the original
 //!   pinned before it; a picture's name ends in `.pdf` then), the same model
 //!   as *Make scans searchable* (`crate::files::searchable`). The title
-//!   becomes the name (with the original's extension; a taken name gets a
-//!   number), `created` the document date (as set by hand, so date reading
+//!   becomes the name (with the original's extension; a taken name gets the
+//!   document date, then a number; or as [`NameScheme`] chooses), `created`
+//!   the document date (as set by hand, so date reading
 //!   does not change it), and the correspondent, document type, tags, ASN,
 //!   custom fields and notes their Files counterparts (`crate::files::docs`).
 //!   Paperless' text is recorded as the file's text, so search works at once
@@ -31,9 +32,13 @@
 //!   upload limit, a retention lock on the folder.
 //! - **Once**: the ledger (`files_import_items`, `doc:<id>`) remembers each
 //!   document brought from this server; running the import again brings
-//!   only the others. A document whose original is already a live file here
-//!   (any of its versions) is skipped as a duplicate. Stop and Resume as
-//!   every Files import.
+//!   only the others, and names the files it brought again by the chosen
+//!   [`NameScheme`] unless the user renamed them. A document whose original
+//!   is already a live file in the target folder (any of its versions) is
+//!   skipped as a duplicate, what that file lacks filled in; one whose
+//!   original is a file only elsewhere comes as a file of its own on the
+//!   same stored bytes (Files' blobs are per content, so no more space), the
+//!   file elsewhere left be. Stop and Resume as every Files import.
 //! - **Dry run**: reads everything and reports what would come (documents,
 //!   bytes, what would be made, conflicts, what is left out), writing
 //!   nothing into Files.
@@ -83,6 +88,9 @@ pub struct PaperlessOptions {
     /// A folder per document type in the target folder.
     #[serde(default)]
     pub per_type: bool,
+    /// How the files are named.
+    #[serde(default)]
+    pub names: NameScheme,
 }
 
 fn yes() -> bool {
@@ -91,7 +99,7 @@ fn yes() -> bool {
 
 impl Default for PaperlessOptions {
     fn default() -> Self {
-        PaperlessOptions { archive_current: true, per_type: false }
+        PaperlessOptions { archive_current: true, per_type: false, names: NameScheme::Title }
     }
 }
 
@@ -156,7 +164,9 @@ pub struct PaperlessRule {
     pub reason: Option<String>,
 }
 
-/// A saved view as a Files saved view (`query`) or left out (`reason`, `detail`).
+/// A saved view as a Files saved view (`query`) or left out (`reason`:
+/// unsupported_filter | same_search | search_exists, `detail` the saved
+/// view here | name_exists | deleted | limit).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts-export", ts(export))]
@@ -230,11 +240,56 @@ pub struct PaperlessReport {
     /// Tags whose name has a `/`: nested tags here (`A/B` below `A`).
     #[serde(default)]
     pub nested_tags: Vec<String>,
-    /// Import: documents whose original was a file here already; what that
-    /// file had no value for was filled in from Paperless.
+    /// Import: documents whose original was a file in the target folder
+    /// already; what that file had no value for was filled in from Paperless.
     #[serde(default)]
     #[cfg_attr(feature = "ts-export", ts(type = "number"))]
     pub matched_existing: u64,
+    /// Import: documents whose original was a file elsewhere in Files (not
+    /// in the target folder): made in the target too, sharing the stored
+    /// bytes (no more space used); the files elsewhere are left as they are.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(type = "number"))]
+    pub also_elsewhere: u64,
+    /// Those documents and where their content was already.
+    #[serde(default)]
+    pub elsewhere: Vec<PaperlessElsewhere>,
+    /// Import run again: files earlier runs brought, named again by the
+    /// chosen way (those the user renamed are left as they are).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(type = "number"))]
+    pub renamed: u64,
+    /// Dry run: how the files would be named, the first documents' names
+    /// as examples, and how many documents share their title-based name
+    /// with another (they get the date, then a number).
+    #[serde(default)]
+    pub names: NameScheme,
+    #[serde(default)]
+    pub name_examples: Vec<String>,
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(type = "number"))]
+    pub name_collisions: u64,
+}
+
+/// A document added to the target folder whose content was a file
+/// elsewhere in Files already.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct PaperlessElsewhere {
+    /// The Paperless document's title.
+    pub title: String,
+    /// The file made in the target folder.
+    #[cfg_attr(feature = "ts-export", ts(type = "number"))]
+    pub file_id: i64,
+    /// The file that had the content already, its name and folder.
+    #[cfg_attr(feature = "ts-export", ts(type = "number"))]
+    pub other_id: i64,
+    pub other_name: String,
+    #[cfg_attr(feature = "ts-export", ts(type = "number | null"))]
+    pub other_folder_id: Option<i64>,
+    /// That folder's path from the top (`A/B`; empty: My files itself).
+    pub other_folder: String,
 }
 
 fn push_capped<T>(v: &mut Vec<T>, x: T) {
@@ -557,8 +612,16 @@ pub fn view_query(view: &Value, lists: &Lists) -> Result<String, String> {
 }
 
 /// The file name of a document: its title (Files' name rules) with the
-/// original's extension.
+/// original's extension (the first of [`DocName::candidates`] of a title).
+#[cfg(test)]
 pub fn file_name(title: &str, original_name: &str, mime: &str) -> String {
+    let (stem, ext) = name_parts(title, original_name, mime);
+    with_ext(&stem, ext.as_deref())
+}
+
+/// A document's name stem (its title, or the original's name without the
+/// extension) and the extension it keeps (the original's, else of its type).
+pub fn name_parts(title: &str, original_name: &str, mime: &str) -> (String, Option<String>) {
     let ext = original_name.rsplit_once('.').map(|(_, e)| e.to_ascii_lowercase()).filter(|e| !e.is_empty() && e.len() <= 8 && e.chars().all(|c| c.is_ascii_alphanumeric()));
     let ext = ext.or_else(|| {
         match mime {
@@ -574,11 +637,138 @@ pub fn file_name(title: &str, original_name: &str, mime: &str) -> String {
     });
     let stem = if title.trim().is_empty() { original_name.rsplit_once('.').map_or(original_name, |(s, _)| s) } else { title };
     let stem = crate::files::names::sanitize(stem, "document");
-    let has_ext = |e: &str| stem.to_ascii_lowercase().ends_with(&format!(".{e}"));
+    // A title that ends in the extension already ("Report.pdf"): the stem without it.
+    let stem = match &ext {
+        Some(e) => {
+            let tail = format!(".{e}");
+            match stem.len().checked_sub(tail.len()) {
+                Some(cut) if cut > 0 && stem.is_char_boundary(cut) && stem[cut..].eq_ignore_ascii_case(&tail) => stem[..cut].to_string(),
+                _ => stem,
+            }
+        }
+        None => stem,
+    };
+    (stem, ext)
+}
+
+fn with_ext(stem: &str, ext: Option<&str>) -> String {
     match ext {
-        Some(e) if !has_ext(&e) => crate::files::names::sanitize(&format!("{stem}.{e}"), "document"),
-        _ => stem,
+        Some(e) => crate::files::names::sanitize(&format!("{stem}.{e}"), "document"),
+        None => crate::files::names::sanitize(stem, "document"),
     }
+}
+
+/// How the imported documents are named.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export, rename = "PaperlessNames"))]
+pub enum NameScheme {
+    /// The title; the document date added when another file in the folder
+    /// has that name (`Broadband 2026-03-10.pdf`), a number only after that.
+    #[default]
+    Title,
+    /// The title and the date, always.
+    TitleDate,
+    /// Date - correspondent - title, as Paperless names its files (the
+    /// parts a document has no value for left out).
+    DateCorrespondentTitle,
+}
+
+/// A title longer than this (characters) is cut, so the name stays readable
+/// and a date or number still fits.
+const MAX_TITLE_CHARS: usize = 150;
+
+/// What a document's name is made of.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DocName {
+    pub stem: String,
+    pub ext: Option<String>,
+    /// The document date (`YYYY-MM-DD`).
+    pub date: Option<String>,
+    pub correspondent: Option<String>,
+}
+
+impl DocName {
+    pub fn of(doc: &Value, lists: &Lists, mime: &str) -> DocName {
+        let (stem, ext) = name_parts(&text_of(&doc["title"]), &text_of(&doc["original_file_name"]), mime);
+        DocName {
+            stem,
+            ext,
+            date: created_date(&doc["created"]),
+            correspondent: id_of(&doc["correspondent"]).and_then(|i| lists.correspondents.get(&i)).map(|n| n.name.clone()),
+        }
+    }
+
+    /// The names to try in turn; when all are taken, the last one numbered.
+    pub fn candidates(&self, scheme: NameScheme) -> Vec<String> {
+        let title: String = self.stem.chars().take(MAX_TITLE_CHARS).collect();
+        let title = title.trim_end().to_string();
+        let dated = match &self.date {
+            Some(d) => format!("{title} {d}"),
+            None => title.clone(),
+        };
+        let stems = match scheme {
+            NameScheme::Title => vec![title.clone(), dated],
+            NameScheme::TitleDate => vec![dated],
+            NameScheme::DateCorrespondentTitle => {
+                let corr = self.correspondent.as_deref().map(|c| c.chars().take(80).collect::<String>());
+                let parts: Vec<String> = [self.date.clone(), corr, Some(title.clone())].into_iter().flatten().map(|p| p.trim().to_string()).filter(|p| !p.is_empty()).collect();
+                vec![parts.join(" - ")]
+            }
+        };
+        let mut out: Vec<String> = Vec::new();
+        for s in stems {
+            let n = with_ext(&s, self.ext.as_deref());
+            if !out.iter().any(|o| crate::files::names::name_key(o) == crate::files::names::name_key(&n)) {
+                out.push(n);
+            }
+        }
+        out
+    }
+
+    /// Whether `name` is one this scheme gives (any candidate, or the last
+    /// one numbered): a file named so is not renamed by a later run.
+    pub fn fits(&self, scheme: NameScheme, name: &str) -> bool {
+        let key = crate::files::names::name_key(name);
+        let cands = self.candidates(scheme);
+        cands.iter().any(|c| crate::files::names::name_key(c) == key) || cands.last().is_some_and(|last| crate::files::names::name_key(&unnumbered(name)) == crate::files::names::name_key(last))
+    }
+}
+
+/// `name` without a ` (n)` before its extension.
+fn unnumbered(name: &str) -> String {
+    let (stem, ext) = match name.rfind('.') {
+        Some(dot) if dot > 0 => (&name[..dot], &name[dot..]),
+        _ => (name, ""),
+    };
+    if let Some(open) = stem.rfind(" (")
+        && stem.ends_with(')')
+        && stem[open + 2..stem.len() - 1].chars().all(|c| c.is_ascii_digit())
+        && stem.len() > open + 3
+    {
+        return format!("{}{ext}", &stem[..open]);
+    }
+    name.to_string()
+}
+
+/// The first of `candidates` free in `parent` (the file `me` taking it
+/// counts as free), else the last one numbered.
+fn pick_name(c: &Connection, parent: Option<i64>, candidates: &[String], me: Option<i64>) -> Result<String, FilesError> {
+    let free = |n: &str| -> Result<bool, FilesError> { Ok(fdb::child_named(c, parent, n)?.is_none_or(|f| Some(f.id) == me)) };
+    for n in candidates {
+        if free(n)? {
+            return Ok(n.clone());
+        }
+    }
+    let last = candidates.last().cloned().unwrap_or_else(|| "document".into());
+    for i in 2..10_000 {
+        let Some(n) = crate::files::names::numbered_within(&last, i, crate::files::names::MAX_NAME_BYTES) else { break };
+        if free(&n)? {
+            return Ok(n);
+        }
+    }
+    Err(FilesError::Exists(last))
 }
 
 // ---------------------------------------------------------------------------
@@ -641,7 +831,7 @@ async fn run_connected(env: &Env, user: &str, job: &db::Job, rs: &mut RunState, 
             })
         })
         .await?;
-        if let Some(o) = list_documents(env, user, job, pl, &conn, rs, stop).await? {
+        if let Some(o) = list_documents(env, user, job, &Source { pl, conn: &conn, lists: &lists, options: &options }, rs, stop).await? {
             return Ok(o);
         }
     }
@@ -657,8 +847,73 @@ fn last_page(count: u64) -> u32 {
     u32::try_from(count.saturating_add(10)).unwrap_or(u32::MAX)
 }
 
+/// The extension of a file name (none for `.bashrc` or a name without one).
+fn ext_of(name: &str) -> Option<String> {
+    name.rsplit_once('.').filter(|(stem, e)| !stem.is_empty() && !e.is_empty()).map(|(_, e)| e.to_string())
+}
+
+/// Whether file name `name` is still the one an import gave document `dn`:
+/// the name the ledger kept, or (a file brought before it was kept) the
+/// title as the name, numbered or not.
+fn still_given(given: Option<&str>, dn: &DocName, name: &str) -> bool {
+    use crate::files::names::name_key;
+    match given.filter(|g| !g.is_empty()) {
+        Some(g) => name_key(g) == name_key(name),
+        None => name_key(&unnumbered(name)) == name_key(&with_ext(&dn.stem, ext_of(name).as_deref())),
+    }
+}
+
+/// The files earlier runs brought for these documents, named by the chosen
+/// way when their name is still the one the import gave them (one the user
+/// renamed is left as it is), in the folder they are in now and keeping
+/// their extension. Returns the renamed files (folder, id).
+fn rename_given(c: &Connection, job: i64, docs: &[(String, DocName)], scheme: NameScheme, now: i64) -> Result<Vec<(Option<i64>, i64)>, FilesError> {
+    let mut out = Vec::new();
+    for (iid, dn) in docs {
+        let row: Option<(Option<i64>, Option<String>)> = c
+            .query_row(
+                "SELECT local_id, imported_md5 FROM files_import_items WHERE job_id = ?1 AND item_id = ?2 AND state = 'done'",
+                rusqlite::params![job, iid],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .optional()?;
+        let Some((Some(fid), given)) = row else { continue };
+        let f = match fdb::get_live(c, fid) {
+            Ok(f) if !f.is_folder() => f,
+            Ok(_) => continue,
+            Err(FilesError::Db(e)) => return Err(FilesError::Db(e)),
+            Err(_) => continue,
+        };
+        if !still_given(given.as_deref(), dn, &f.name) {
+            continue;
+        }
+        let dn = DocName { ext: ext_of(&f.name), ..dn.clone() };
+        if dn.fits(scheme, &f.name) {
+            continue;
+        }
+        let name = pick_name(c, f.parent_id, &dn.candidates(scheme), Some(f.id))?;
+        if name == f.name {
+            continue;
+        }
+        match fdb::rename_move(c, f.id, Some(&name), None, now) {
+            Ok(_) => {}
+            Err(FilesError::Db(e)) => return Err(FilesError::Db(e)),
+            // Refused (a rule of the folder): it keeps its name.
+            Err(_) => continue,
+        }
+        // A rename by the import is not a change of the document.
+        super::keep_modified(c, f.id, Some(f.modified_at))?;
+        c.execute("UPDATE files_import_items SET imported_md5 = ?3 WHERE job_id = ?1 AND item_id = ?2", rusqlite::params![job, iid, name])?;
+        out.push((f.parent_id, f.id));
+    }
+    Ok(out)
+}
+
 /// Read the documents' pages into the ledger (from where the listing stood).
-async fn list_documents(env: &Env, user: &str, job: &db::Job, pl: &api::Paperless, conn: &Conn, rs: &mut RunState, stop: &AtomicBool) -> Result<Option<Outcome>, Fail> {
+/// Files earlier runs brought are named again by the chosen way ([`rename_given`]).
+async fn list_documents(env: &Env, user: &str, job: &db::Job, src: &Source<'_>, rs: &mut RunState, stop: &AtomicBool) -> Result<Option<Outcome>, Fail> {
+    let Source { pl, conn, lists, options } = *src;
+    let scheme = options.names;
     let (id, run) = (job.id, job.run);
     let mut page: u32 = job.page_token.as_deref().and_then(|p| p.parse().ok()).unwrap_or(1).max(1);
     loop {
@@ -681,13 +936,26 @@ async fn list_documents(env: &Env, user: &str, job: &db::Job, pl: &api::Paperles
                 })
             })
             .collect();
+        let names: Vec<(String, DocName)> = docs.iter().filter_map(|d| Some((format!("doc:{}", id_of(&d["id"])?), DocName::of(d, lists, "")))).collect();
         let next = (more && !docs.is_empty() && page < last_page(count)).then(|| (page + 1).to_string());
         let (n2, now) = (next.clone(), super::now());
-        dbq(env, user, move |c| {
+        let renamed = dbq(env, user, move |c| {
             db::upsert_listed(c, id, run, &items, now)?;
-            db::set_listing(c, id, n2.as_deref(), None, now)
+            let renamed = crate::db::write_atomic(c, |c| {
+                let r = rename_given(c, id, &names, scheme, now).map_err(|e| format!("{e:?}"))?;
+                if !r.is_empty() {
+                    update_report(c, id, |rep| rep.renamed += r.len() as u64)?;
+                }
+                Ok(r)
+            })?;
+            db::set_listing(c, id, n2.as_deref(), None, now)?;
+            Ok(renamed)
         })
         .await?;
+        if !renamed.is_empty() {
+            let (folders, ids) = renamed.into_iter().map(|(f, i)| (f.unwrap_or(0), i)).unzip();
+            super::publish(env, user, folders, ids).await;
+        }
         match next {
             Some(_) => page += 1,
             None => break,
@@ -786,6 +1054,7 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, made: &
     }
     // Matching rules: made turned off, for the user to review.
     let existing: HashSet<String> = rules::list(c)?.into_iter().map(|r| r.name.to_lowercase()).collect();
+    let mut names_this_run: HashSet<String> = HashSet::new();
     let mut sources: Vec<(&str, &PNamed)> = Vec::new();
     sources.extend(lists.tags.values().map(|n| ("tag", n)));
     sources.extend(lists.correspondents.values().map(|n| ("correspondent", n)));
@@ -806,7 +1075,9 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, made: &
                 continue;
             }
         };
-        if existing.contains(&name.to_lowercase()) {
+        // There already, or a list's second of the name (Paperless keeps
+        // names per owner) in this run.
+        if existing.contains(&name.to_lowercase()) || !names_this_run.insert(name.to_lowercase()) {
             push_capped(&mut report.rules, PaperlessRule { name, created: false, reason: Some("exists".into()) });
             continue;
         }
@@ -848,32 +1119,66 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, made: &
             Err(e) => return Err(e),
         }
     }
-    // Saved views.
+    // Saved views. Paperless lets several views have one name (two
+    // users', or one user's twice): within a run each gets a name of its
+    // own (`Name (2)`), so that the second is not taken for the first,
+    // made by an earlier run and deleted since.
+    let mut names_here: HashSet<String> = HashSet::new();
+    let mut searches_here: HashSet<String> = HashSet::new();
     for v in &lists.views {
-        let name: String = text_of(&v["name"]).chars().take(100).collect();
-        if name.is_empty() {
+        let first: String = text_of(&v["name"]).chars().take(100).collect();
+        if first.is_empty() {
             continue;
         }
-        match view_query(v, lists) {
-            Ok(q) => {
-                let here: bool = c
-                    .query_row("SELECT EXISTS(SELECT 1 FROM saved_searches WHERE kind = 'files' AND query = ?1)", [&q], |r| r.get(0))
-                    .map_err(|e| DocError::Db(e.to_string()))?;
-                if !here && made.views.contains(&name.to_lowercase()) {
-                    push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: Some(q), reason: Some("deleted".into()), detail: String::new() });
-                    continue;
-                }
-                if !dry && let Err(e) = crate::routes::saved_searches::insert(c, &name, &q, "files") {
-                    push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: Some(q), reason: Some("limit".into()), detail: e });
-                    continue;
-                }
-                if !dry {
-                    made.views.insert(name.to_lowercase());
-                }
-                push_capped(&mut report.saved_views, PaperlessView { name, created: !dry, query: Some(q), reason: None, detail: String::new() });
+        let mut name = first.clone();
+        for n in 2.. {
+            if !names_here.contains(&name.to_lowercase()) {
+                break;
             }
-            Err(detail) => push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: None, reason: Some("unsupported_filter".into()), detail }),
+            name = format!("{} ({n})", first.chars().take(94).collect::<String>());
         }
+        names_here.insert(name.to_lowercase());
+        let q = match view_query(v, lists) {
+            Ok(q) => q,
+            Err(detail) => {
+                push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: None, reason: Some("unsupported_filter".into()), detail });
+                continue;
+            }
+        };
+        let left_out = |name: String, why: &str, detail: String| PaperlessView { name, created: false, query: Some(q.clone()), reason: Some(why.into()), detail };
+        // Another view of this run says the same.
+        if !searches_here.insert(q.clone()) {
+            push_capped(&mut report.saved_views, left_out(name, "same_search", String::new()));
+            continue;
+        }
+        let db = |e: rusqlite::Error| DocError::Db(e.to_string());
+        let search_here: Option<String> =
+            c.query_row("SELECT name FROM saved_searches WHERE kind = 'files' AND query = ?1 LIMIT 1", [&q], |r| r.get(0)).optional().map_err(db)?;
+        if let Some(other) = search_here {
+            // Made by an earlier run (or by the user): there already.
+            push_capped(&mut report.saved_views, left_out(name, "search_exists", other));
+            continue;
+        }
+        let name_here: bool =
+            c.query_row("SELECT EXISTS(SELECT 1 FROM saved_searches WHERE kind = 'files' AND lower(name) = lower(?1))", [&name], |r| r.get(0)).map_err(db)?;
+        if name_here {
+            // A view of this name with another search: the user's, or this
+            // import's from before the view changed in Paperless.
+            push_capped(&mut report.saved_views, left_out(name, "name_exists", String::new()));
+            continue;
+        }
+        if made.views.contains(&name.to_lowercase()) {
+            push_capped(&mut report.saved_views, left_out(name, "deleted", String::new()));
+            continue;
+        }
+        if !dry && let Err(e) = crate::routes::saved_searches::insert(c, &name, &q, "files") {
+            push_capped(&mut report.saved_views, left_out(name, "limit", e));
+            continue;
+        }
+        if !dry {
+            made.views.insert(name.to_lowercase());
+        }
+        push_capped(&mut report.saved_views, PaperlessView { name, created: !dry, query: Some(q), reason: None, detail: String::new() });
     }
     Ok(())
 }
@@ -905,6 +1210,10 @@ async fn dry_run(env: &Env, user: &str, job: &db::Job, src: &Source<'_>, total: 
         Ok((report, done, asns))
     })
     .await?;
+    report.names = options.names;
+    // The names the documents would get among themselves (the folder's
+    // files are seen only by the import): (folder, name) taken.
+    let mut taken: HashSet<(String, String)> = HashSet::new();
     let mut page = 1u32;
     loop {
         if stopped(env, user, stop) || still_running(env, user, id).await? != Some(true) {
@@ -923,9 +1232,16 @@ async fn dry_run(env: &Env, user: &str, job: &db::Job, src: &Source<'_>, total: 
             {
                 push_capped(&mut report.asn_conflicts, PaperlessAsnConflict { asn, title: text_of(&d["title"]), other: other.clone() });
             }
+            let mut dn = DocName::of(d, lists, "");
             match pl.metadata(conn, doc).await {
                 Ok(m) => {
                     report.bytes += m["original_size"].as_u64().unwrap_or(0);
+                    if dn.ext.is_none() {
+                        dn = DocName::of(d, lists, m["original_mime_type"].as_str().unwrap_or_default());
+                    }
+                    if options.archive_current && m["has_archive_version"].as_bool() == Some(true) {
+                        dn.ext = Some("pdf".into());
+                    }
                     if m["has_archive_version"].as_bool() == Some(true) {
                         report.with_archive += 1;
                         if options.archive_current {
@@ -935,6 +1251,26 @@ async fn dry_run(env: &Env, user: &str, job: &db::Job, src: &Source<'_>, total: 
                 }
                 Err(ApiError::NotFound) => {}
                 Err(e) => return Err(e.fail()),
+            }
+            let folder = id_of(&d["document_type"]).and_then(|i| lists.types.get(&i)).filter(|_| options.per_type).map(|t| t.name.to_lowercase()).unwrap_or_default();
+            let cands = dn.candidates(options.names);
+            let mut name = cands.iter().find(|n| !taken.contains(&(folder.clone(), crate::files::names::name_key(n)))).cloned();
+            if name.is_none() {
+                let last = cands.last().cloned().unwrap_or_default();
+                name = (2..10_000)
+                    .filter_map(|i| crate::files::names::numbered_within(&last, i, crate::files::names::MAX_NAME_BYTES))
+                    .find(|n| !taken.contains(&(folder.clone(), crate::files::names::name_key(n))));
+            }
+            if let Some(name) = name {
+                let collided = cands.first() != Some(&name);
+                if collided {
+                    report.name_collisions += 1;
+                }
+                taken.insert((folder, crate::files::names::name_key(&name)));
+                // A few names, and those that met another (the point of the choice).
+                if report.name_examples.len() < if collided { 10 } else { 5 } {
+                    report.name_examples.push(name);
+                }
             }
             report.notes += match &d["notes"] {
                 Value::Array(a) => a.len() as u64,
@@ -961,6 +1297,11 @@ async fn bring(env: &Env, user: &str, job: &db::Job, src: &Source<'_>, rs: &mut 
     let id = job.id;
     let (j, now) = (job.clone(), super::now());
     let root = dbq(env, user, move |c| fdb::tx(c, |c| super::ensure_roots(c, &j, false, now).map(|r| r.0)).map_err(|e| format!("{e:?}"))).await?;
+    // Documents an earlier version skipped for content outside the folder come now.
+    let back = dbq(env, user, move |c| fdb::tx(c, |c| requeue_elsewhere(c, id, root, now)).map_err(|e| format!("{e:?}"))).await?;
+    if back > 0 {
+        tracing::info!(job = id, documents = back, "Files import: Paperless-ngx documents skipped for content elsewhere come into the folder now");
+    }
     let mut sink = Sink::open(env, user).await?;
     let mut texts: Vec<(String, String)> = Vec::new();
     let ctx = Ctx { pl, conn, lists, options, job: id, root };
@@ -1025,18 +1366,87 @@ fn skipped(reason: &str) -> Settle {
 
 async fn settle(env: &Env, user: &str, job: i64, item_id: &str, s: Settle) -> Result<(), Fail> {
     let (item_id, now) = (item_id.to_string(), super::now());
-    dbq(env, user, move |c| db::settle(c, job, &item_id, &s, now)).await
+    dbq(env, user, move |c| settle_tx(c, job, &item_id, &s, now)).await
 }
 
-/// A live file that has these bytes in any of its versions (an earlier
-/// import's original under its archive copy counts too).
-fn live_with_any_version(c: &Connection, sha: &str) -> Result<Option<i64>, FilesError> {
-    Ok(c.query_row(
-        "SELECT f.id FROM file_versions v JOIN files f ON f.id = v.file_id WHERE v.sha256 = ?1 AND f.kind = 'file' AND f.trashed_at IS NULL LIMIT 1",
-        [sha],
-        |r| r.get(0),
-    )
-    .optional()?)
+/// Settle an item; one brought (done) also keeps the name its file has
+/// now, the name the import gave it. Paperless items have no checksum of
+/// their own, so the ledger's `imported_md5` holds that name (empty for
+/// files brought before it was kept; see [`still_given`]).
+fn settle_tx(c: &Connection, job: i64, item_id: &str, s: &Settle, now: i64) -> Result<(), String> {
+    db::settle(c, job, item_id, s, now)?;
+    if s.state == item::DONE {
+        c.execute(
+            "UPDATE files_import_items SET imported_md5 = (SELECT name FROM files WHERE id = local_id) WHERE job_id = ?1 AND item_id = ?2 AND local_id IS NOT NULL",
+            rusqlite::params![job, item_id],
+        )
+        .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+
+/// The live files that have these bytes in any of their versions (an
+/// earlier import's original under its archive copy counts too), by where
+/// they are: one inside the target folder `root` (its folders included),
+/// and else one elsewhere in Files.
+#[derive(Debug, Default, PartialEq)]
+struct Twins {
+    inside: Option<i64>,
+    elsewhere: Option<i64>,
+}
+
+fn twins(c: &Connection, sha: &str, root: i64) -> Result<Twins, FilesError> {
+    let mut st = c.prepare(
+        "SELECT DISTINCT f.id FROM file_versions v JOIN files f ON f.id = v.file_id
+         WHERE v.sha256 = ?1 AND f.kind = 'file' AND f.trashed_at IS NULL ORDER BY f.id LIMIT 100",
+    )?;
+    let ids: Vec<i64> = st.query_map([sha], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+    let mut out = Twins::default();
+    for id in ids {
+        if fdb::path_of(c, id)?.iter().any(|f| f.id == root) {
+            out.inside = Some(id);
+            return Ok(out);
+        }
+        out.elsewhere = out.elsewhere.or(Some(id));
+    }
+    Ok(out)
+}
+
+/// The ledger's mark of a document skipped because its content was a file
+/// in the target folder already (filled in from it). A skip without it
+/// is an earlier version's, which also skipped content found elsewhere.
+const FILLED: &str = "filled";
+
+/// Documents an earlier run skipped as duplicates of a file outside the
+/// target folder `root` (or of one gone since), back to pending: they now
+/// come into the target as files of their own. Those skipped for a file in
+/// the target ([`FILLED`]) stay as they are.
+fn requeue_elsewhere(c: &Connection, job: i64, root: i64, now: i64) -> Result<usize, FilesError> {
+    let mut st = c.prepare(
+        "SELECT item_id, local_id FROM files_import_items
+         WHERE job_id = ?1 AND kind = 'file' AND state = 'skipped' AND reason = ?2 AND imported_modified IS NULL",
+    )?;
+    let old: Vec<(String, Option<i64>)> = st.query_map(rusqlite::params![job, super::DUPLICATE], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<rusqlite::Result<_>>()?;
+    let mut n = 0;
+    for (item_id, local) in old {
+        let inside = match local {
+            Some(id) => match fdb::get_live(c, id) {
+                Ok(_) => fdb::path_of(c, id)?.iter().any(|f| f.id == root),
+                Err(FilesError::Db(e)) => return Err(FilesError::Db(e)),
+                Err(_) => false,
+            },
+            None => false,
+        };
+        if inside {
+            continue;
+        }
+        n += c.execute(
+            "UPDATE files_import_items SET state = 'pending', reason = NULL, local_id = NULL, tries = 0, updated_at = ?3 WHERE job_id = ?1 AND item_id = ?2",
+            rusqlite::params![job, item_id, now],
+        )?;
+    }
+    Ok(n)
 }
 
 /// A failed try at a document: tried again at the next runs, then failed.
@@ -1303,20 +1713,22 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
             }
         };
         let sent = api::content_type(&resp).unwrap_or_default();
-        let name = file_name(&title, &text_of(&doc["original_file_name"]), &sent);
-        let mime = crate::files::kinds::mime_for(&name, Some(&sent));
+        let dn = DocName::of(&doc, ctx.lists, &sent);
+        let mime = crate::files::kinds::mime_for(&dn.candidates(NameScheme::Title)[0], Some(&sent));
+        let scheme = ctx.options.names;
         let type_name = id_of(&doc["document_type"]).and_then(|i| ctx.lists.types.get(&i)).map(|t| t.name.clone()).filter(|_| ctx.options.per_type);
         let (lists, root, quota, iid) = (ctx.lists.clone(), ctx.root, sink.quota, it.item_id.clone());
         let doc2 = doc.clone();
         let written = sink
             .write(api::body_stream(resp, api::DOWNLOAD_TIMEOUT), mime, format!("paperless:{doc_id}"), move |c, content| {
                 let now = super::now();
-                if let Some(existing) = live_with_any_version(c, &content.sha256)? {
-                    // Already here: what it lacks of the document's fields is filled in.
+                let found = twins(c, &content.sha256, root)?;
+                if let Some(existing) = found.inside {
+                    // Already in the target folder: what it lacks of the document's fields is filled in.
                     let applied = fill_doc(c, existing, &doc2, &notes, &lists, now)?;
                     note_applied(c, job, applied)?;
                     update_report(c, job, |r| r.matched_existing += 1).map_err(FilesError::Db)?;
-                    let s = Settle { local_id: Some(existing), ..skipped(super::DUPLICATE) };
+                    let s = Settle { local_id: Some(existing), imported: Some((Some(FILLED.into()), None)), ..skipped(super::DUPLICATE) };
                     db::settle(c, job, &iid, &s, now).map_err(FilesError::Db)?;
                     return Ok(None);
                 }
@@ -1324,18 +1736,38 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
                     Some(t) => super::folder_at(c, Some(root), t, now)?,
                     None => root,
                 };
+                // Content elsewhere in Files: a file of its own here all the
+                // same, on the same stored bytes (no more space: the blob is
+                // known, so it is counted once); the file elsewhere is left be.
+                let name = pick_name(c, Some(parent), &dn.candidates(scheme), None)?;
                 let (f, _) = fdb::add_file(c, Some(parent), &name, content, OnExisting::Rename, quota, now)?;
                 let applied = apply_doc(c, f.id, &doc2, &notes, &lists, true, now)?;
                 note_applied(c, job, applied)?;
                 super::keep_modified(c, f.id, modified_at)?;
+                let bytes = if let Some(other) = found.elsewhere {
+                    let o = fdb::get(c, other)?;
+                    let folder = match o.parent_id {
+                        Some(p) => fdb::path_of(c, p)?.iter().map(|x| x.name.as_str()).collect::<Vec<_>>().join("/"),
+                        None => String::new(),
+                    };
+                    let entry = PaperlessElsewhere { title: text_of(&doc2["title"]), file_id: f.id, other_id: o.id, other_name: o.name, other_folder_id: o.parent_id, other_folder: folder };
+                    update_report(c, job, |r| {
+                        r.also_elsewhere += 1;
+                        push_capped(&mut r.elsewhere, entry);
+                    })
+                    .map_err(FilesError::Db)?;
+                    0
+                } else {
+                    content.size
+                };
                 let v = f.current_version_id;
                 let s = if want_archive {
                     // The archive copy next; the ledger knows the original is in.
-                    Settle { state: item::PENDING, reason: None, local_id: Some(f.id), local_version_id: v, imported: Some((Some(ORIGINAL_ONLY.into()), None)), bytes: content.size }
+                    Settle { state: item::PENDING, reason: None, local_id: Some(f.id), local_version_id: v, imported: Some((Some(ORIGINAL_ONLY.into()), None)), bytes }
                 } else {
-                    Settle { state: item::DONE, reason: None, local_id: Some(f.id), local_version_id: v, imported: Some((None, None)), bytes: content.size }
+                    Settle { state: item::DONE, reason: None, local_id: Some(f.id), local_version_id: v, imported: Some((None, None)), bytes }
                 };
-                db::settle(c, job, &iid, &s, now).map_err(FilesError::Db)?;
+                settle_tx(c, job, &iid, &s, now).map_err(FilesError::Db)?;
                 Ok(Some((f.parent_id, f.id, v.unwrap_or_default(), content.sha256.clone())))
             })
             .await;
@@ -1381,13 +1813,23 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
     };
     let (quota, iid) = (sink.quota, it.item_id.clone());
     let name_now = dbq(env, user, move |c| fdb::get(c, fid).map(|f| f.name).map_err(|e| format!("{e:?}"))).await?;
+    // A picture's name ends in .pdf with the searchable copy: named by the
+    // chosen way again rather than numbered when that name is taken.
+    let pdf_name = DocName { ext: Some("pdf".into()), ..DocName::of(&doc, ctx.lists, "") };
+    let scheme = ctx.options.names;
     let written = sink
         .write(api::body_stream(resp, api::DOWNLOAD_TIMEOUT), "application/pdf".into(), String::new(), move |c, content| {
             let now = super::now();
-            let cand = crate::files::searchable::Candidate { id: fid, name: name_now, version };
+            let cand = crate::files::searchable::Candidate { id: fid, name: name_now.clone(), version };
             let f = crate::files::searchable::record(c, &cand, &content.sha256, content.size, quota, now)?;
             let v = match &f {
                 Some(f) => {
+                    if f.name != name_now && !pdf_name.fits(scheme, &f.name) {
+                        let better = pick_name(c, f.parent_id, &pdf_name.candidates(scheme), Some(f.id))?;
+                        if better != f.name {
+                            fdb::rename_move(c, f.id, Some(&better), None, now)?;
+                        }
+                    }
                     // Paperless' time of change, not the import's.
                     super::keep_modified(c, f.id, modified_at)?;
                     f.current_version_id
@@ -1395,7 +1837,7 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
                 None => None,
             };
             let s = Settle { state: item::DONE, reason: None, local_id: Some(fid), local_version_id: v, imported: Some((None, None)), bytes: if f.is_some() { content.size } else { 0 } };
-            db::settle(c, job, &iid, &s, now).map_err(FilesError::Db)?;
+            settle_tx(c, job, &iid, &s, now).map_err(FilesError::Db)?;
             Ok(f.map(|f| (f.parent_id, content.sha256.clone())))
         })
         .await;
@@ -1409,7 +1851,7 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
             let (t2, now) = (title.clone(), super::now());
             dbq(env, user, move |c| {
                 update_report(c, job, |r| push_capped(&mut r.archive_skipped, t2))?;
-                db::settle(c, job, &it_id(doc_id), &done(0, None), now)
+                settle_tx(c, job, &it_id(doc_id), &done(0, None), now)
             })
             .await?;
             Ok(index_text(original_sha, &content))

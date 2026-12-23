@@ -273,7 +273,7 @@ export function ImportJobCard({ job, onOpenFolder }: { job: FilesImportView; onO
       )}
       {job.state === "error" && <JobError job={job} />}
       {job.needs_token && job.state !== "error" && <p className="text-xs text-muted-foreground">{t("paperless.errTokenNeeded")}</p>}
-      {job.kind === "paperless" && r && <PaperlessReportView job={job} report={r} />}
+      {job.kind === "paperless" && r && <PaperlessReportView job={job} report={r} onOpenFolder={onOpenFolder} />}
       {job.state === "error" && job.error_code === "FILES_IMPORT_NEEDS_SCOPE" && job.account_email && <ApproveButton email={job.account_email} />}
       {(c.skipped > 0 || c.failed > 0 || job.shared_left_out > 0) && (
         <div className="space-y-1 text-xs text-muted-foreground">

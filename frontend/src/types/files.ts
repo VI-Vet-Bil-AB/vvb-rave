@@ -36,7 +36,9 @@ export type { FilesImportListResponse } from "./generated/FilesImportListRespons
 export type { FilesImportStartResponse } from "./generated/FilesImportStartResponse";
 export type { ImportCounts } from "./generated/ImportCounts";
 export type { ImportNotImported } from "./generated/ImportNotImported";
+export type { PaperlessElsewhere } from "./generated/PaperlessElsewhere";
 export type { PaperlessImportBody } from "./generated/PaperlessImportBody";
+export type { PaperlessNames } from "./generated/PaperlessNames";
 export type { PaperlessOptions } from "./generated/PaperlessOptions";
 export type { PaperlessReport } from "./generated/PaperlessReport";
 export type { ImmichAsset } from "./generated/ImmichAsset";

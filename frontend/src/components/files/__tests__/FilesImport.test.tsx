@@ -173,10 +173,11 @@ describe("Files → Import", () => {
     expect(token.type).toBe("password");
     fireEvent.change(token, { target: { value: "0123456789abcdef" } });
     fireEvent.click(within(form).getByLabelText("A folder per document type"));
+    fireEvent.change(within(form).getByLabelText("File names:"), { target: { value: "date_correspondent_title" } });
     fireEvent.click(dry);
     await waitFor(() => expect(calls.some((c) => c.url === "/files/import/paperless")).toBe(true));
     const body = calls.find((c) => c.url === "/files/import/paperless")?.body as Record<string, unknown>;
-    expect(body).toMatchObject({ url: "https://paperless.example.com", token: "0123456789abcdef", folder_id: null, archive_current: true, per_type: true, dry_run: true });
+    expect(body).toMatchObject({ url: "https://paperless.example.com", token: "0123456789abcdef", folder_id: null, archive_current: true, per_type: true, names: "date_correspondent_title", dry_run: true });
     expect(String(body.folder)).toMatch(/^Paperless-ngx \(imported \d{4}-\d{2}-\d{2}\)$/);
     expect(token.value).toBe("0123456789abcdef");
     fireEvent.click(within(form).getByRole("button", { name: "Import" }));
@@ -252,16 +253,21 @@ describe("Files → Import", () => {
       asn_conflicts: [{ asn: 7, title: "Power bill", other: "binder.pdf" }],
       values_skipped: [], archive_skipped: [],
       rules: [{ name: "Paperless tag: Bills", created: false, reason: null }, { name: "Paperless tag: Guess", created: false, reason: "auto" }, { name: "Paperless tag: Old", created: false, reason: "deleted" }],
-      saved_views: [{ name: "Power bills", created: false, query: "tag:Bills", reason: null, detail: "" }, { name: "Inbox", created: false, query: null, reason: "unsupported_filter", detail: "rule 7" }],
+      saved_views: [{ name: "Power bills", created: false, query: "tag:Bills", reason: null, detail: "" }, { name: "Inbox", created: false, query: null, reason: "unsupported_filter", detail: "rule 7" }, { name: "Bills", created: false, query: "tag:Bills", reason: "name_exists", detail: "" }],
       storage_paths: ["By year"], not_readable: [], nested_tags: ["Home/Insurance"], matched_existing: 0,
+      also_elsewhere: 0, elsewhere: [], renamed: 0, names: "title" as const, name_examples: ["Broadband.pdf", "Broadband 2026-02-10.pdf"], name_collisions: 1,
     };
+    const elsewhere = [
+      { title: "Broadband", file_id: 501, other_id: 41, other_name: "scan_0001.pdf", other_folder_id: 40, other_folder: "Google Drive (imported 2026-11-01)/Bills" },
+      { title: "Insurance", file_id: 502, other_id: 42, other_name: "insurance.pdf", other_folder_id: null, other_folder: "" },
+    ];
     stub({
       jobs: [
         job({ id: 12, kind: "paperless", state: "done", dry_run: true, source_url: "https://paperless.example.com", root_name: null, report }),
-        job({ id: 13, kind: "paperless", state: "stopped", source_url: "https://paperless.example.com", needs_token: true, report: { ...report, documents: 3, listed: 3, matched_existing: 2 } }),
+        job({ id: 13, kind: "paperless", state: "stopped", source_url: "https://paperless.example.com", needs_token: true, report: { ...report, documents: 3, listed: 3, matched_existing: 2, also_elsewhere: 2, elsewhere, renamed: 3 } }),
       ],
     });
-    renderDialog();
+    const onOpenFolder = renderDialog();
     const dry = await screen.findByTestId("files-import-12");
     expect(within(dry).getByText("Dry run done: nothing was written")).toBeTruthy();
     expect(within(dry).getByText(/3 documents \(1 imported before\)/)).toBeTruthy();
@@ -270,11 +276,28 @@ describe("Files → Import", () => {
     expect(within(dry).getByText("Paperless tag: Guess — automatic (learned) matching has no counterpart")).toBeTruthy();
     expect(within(dry).getByText("Paperless tag: Old — made by an earlier import and deleted here since")).toBeTruthy();
     expect(within(dry).getByText("Power bills: tag:Bills")).toBeTruthy();
+    expect(within(dry).getByText("Bills — a saved view with this name is here already")).toBeTruthy();
     expect(within(dry).getByText("By year")).toBeTruthy();
     expect(within(dry).getByText("Tags with “/” in their name, nested here (A/B is below A)")).toBeTruthy();
     expect(within(dry).getByText("Home/Insurance")).toBeTruthy();
+    expect(
+      within(dry).getByText(
+        "Names: Title (the date added when the name is taken). 1 document shares its name with another and gets the date (then a number). For example: Broadband.pdf, Broadband 2026-02-10.pdf",
+      ),
+    ).toBeTruthy();
+    expect(within(dry).getByText(/^Whether a document's content is already in Files is seen only while importing/)).toBeTruthy();
+    expect(within(dry).queryByTestId("paperless-elsewhere")).toBeNull();
     const stopped = screen.getByTestId("files-import-13");
     expect(within(stopped).getByText("2 documents were already files here: what those files lacked was filled in from Paperless-ngx")).toBeTruthy();
+    const also = within(stopped).getByTestId("paperless-elsewhere");
+    expect(within(also).getByText("2 documents also existed elsewhere in Files; they were added here too (no extra space)")).toBeTruthy();
+    expect(also.textContent).toContain("Broadband: the same content as scan_0001.pdf in Google Drive (imported 2026-11-01)/Bills");
+    expect(also.textContent).toContain("Insurance: the same content as insurance.pdf in My files");
+    fireEvent.click(within(also).getByRole("button", { name: "Google Drive (imported 2026-11-01)/Bills" }));
+    expect(onOpenFolder).toHaveBeenCalledWith(40);
+    expect(within(also).queryByRole("button", { name: "My files" })).toBeNull();
+    expect(within(stopped).getByText("3 files brought by earlier runs were renamed to the chosen file names")).toBeTruthy();
+    expect(within(stopped).queryByText(/Names: /)).toBeNull();
     expect(within(stopped).queryByRole("button", { name: "Resume" })).toBeNull();
     expect(within(stopped).getByText("Enter the API token and choose Import to go on where it stopped.")).toBeTruthy();
     expect((screen.getByLabelText("Server address") as HTMLInputElement).value).toBe("https://paperless.example.com");

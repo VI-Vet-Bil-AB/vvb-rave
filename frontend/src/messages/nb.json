@@ -4173,7 +4173,9 @@
       "textCut": "Viser de første {size}. Last ned for hele filen.",
       "tooLargeToPreview": "Filen er for stor til å forhåndsvises her. Last den ned for å åpne den.",
       "videoUnplayable": "Videoens format kan ikke spilles av i denne nettleseren (telefoner tar ofte opp i HEVC). Last den ned for å se den.",
-      "videoConverting": "Konverterer videoen for denne nettleseren…"
+      "videoConverting": "Konverterer videoen for denne nettleseren…",
+      "openFull": "Åpne stor forhåndsvisning",
+      "previewOf": "Forhåndsvisning av {name}"
     },
     "remote": {
       "blocked": "For å beskytte personvernet ditt er eksterne ressurser blokkert.",
@@ -4667,6 +4669,7 @@
       "title": "Filer",
       "next": "Detaljer: neste fil",
       "prev": "Detaljer: forrige fil",
+      "select": "Velg forrige eller neste element",
       "trash": "Flytt til papirkurven",
       "rename": "Gi nytt navn",
       "up": "Én mappe opp"
@@ -7407,7 +7410,9 @@
       "position": "Fil {index} av {total} i listen",
       "done": "Ferdig",
       "doneHint": "Fjern taggen {tag} og gå til neste fil",
-      "doneToast": "{name} er ferdig"
+      "doneToast": "{name} er ferdig",
+      "name": "Navn",
+      "extensionKept": "Filtypen {ext} beholdes"
     },
     "upload": {
       "progress": "{percent} % av {size}",
@@ -7638,13 +7643,29 @@
           "exists": "en regel med det navnet finnes allerede",
           "invalid": "kunne ikke opprettes",
           "caseInsensitiveHere": "samsvarer her uansett store og små bokstaver",
-          "deleted": "laget av en tidligere import og slettet her siden"
+          "deleted": "laget av en tidligere import og slettet her siden",
+          "sameSearch": "samme søk som en annen lagret visning på serveren",
+          "searchExists": "en lagret visning med dette søket finnes allerede her",
+          "nameExists": "en lagret visning med dette navnet finnes allerede her"
         },
         "errTooMany": "For mange importer startet på kort tid. Vent noen minutter og prøv igjen.",
         "errRedirect": "Serveren svarte med en omdirigering: oppgi adressen Paperless-ngx kjører på (kanskje https).",
         "lastFolder": "mappen fra den tidligere importen, {name}",
         "nestedTags": "Tagger med «/» i navnet, nøstet her (A/B ligger under A)",
-        "matchedExisting": "{count, plural, one {# dokument fantes allerede som fil her: det filen manglet, ble fylt inn fra Paperless-ngx} other {# dokumenter fantes allerede som filer her: det filene manglet, ble fylt inn fra Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# dokument fantes allerede som fil her: det filen manglet, ble fylt inn fra Paperless-ngx} other {# dokumenter fantes allerede som filer her: det filene manglet, ble fylt inn fra Paperless-ngx}}",
+        "names": {
+          "label": "Filnavn:",
+          "title": "Tittel (datoen legges til når navnet er tatt)",
+          "titleDate": "Tittel og dato",
+          "dateCorrespondentTitle": "Dato - korrespondent - tittel"
+        },
+        "dryNames": "Navn: {names}. {count, plural, =0 {Ingen dokumenter deler navn med et annet.} one {# dokument deler navn med et annet og får datoen (deretter et nummer).} other {# dokumenter deler navn med et annet og får datoen (deretter et nummer).}}",
+        "dryNameExamples": "For eksempel: {names}",
+        "dryContent": "Om innholdet i et dokument allerede finnes i Filer, ses først under importen: en fil i målmappen med samme innhold får det den mangler fylt inn; innhold som finnes et annet sted i Filer, legges også til i målmappen, uten å ta mer plass.",
+        "alsoElsewhere": "{count, plural, one {# dokument fantes også et annet sted i Filer; det ble lagt til her også (ingen ekstra plass)} other {# dokumenter fantes også et annet sted i Filer; de ble lagt til her også (ingen ekstra plass)}}",
+        "elsewhereItem": "{title}: samme innhold som {name} i",
+        "myFiles": "Mine filer",
+        "renamed": "{count, plural, one {# fil fra en tidligere kjøring fikk nytt navn etter de valgte filnavnene} other {# filer fra tidligere kjøringer fikk nye navn etter de valgte filnavnene}}"
       }
     },
     "saveEditedImageHint": "Det redigerte bildet lagres som en ny fil med en lenke til meldingen.",
@@ -7920,7 +7941,21 @@
       },
       "showFields": "Vis dokumentfelt",
       "showFieldsHint": "Dokumentdato, korrespondent, type, ASN og egne felt. Notater vises aldri."
-    }
+    },
+    "previewPane": {
+      "toggle": "Forhåndsvisningsrute",
+      "label": "Forhåndsvisning",
+      "none": "Velg en fil for å se den her.",
+      "folder": "Mapper har ingen forhåndsvisning. Åpne mappen for å se filene i den.",
+      "many": "{count} valgt. Velg én fil for å se den her."
+    },
+    "sort": {
+      "button": "Sorter: {by}",
+      "date": "Dokumentdato",
+      "asc": "Stigende",
+      "desc": "Synkende"
+    },
+    "moreTags": "{count} etiketter til: {tags}"
   },
   "imageMenu": {
     "label": "Bilde",
