@@ -1717,8 +1717,12 @@ pub fn search_messages_sqlite(
     let mut param_values: Vec<Box<dyn rusqlite::types::ToSql>> = Vec::new();
     let mut idx = 1u32;
 
-    // Exclude Trash/Spam/Junk from search results (same as tantivy).
-    conditions.push(crate::folder_kind::sql_not_excluded(conn, "folder"));
+    // Exclude Trash/Spam/Junk from search results (same as tantivy), unless
+    // the search names the folder (`in:Trash`, `label:spam`): then its
+    // cached headers are searched.
+    if folder.is_none() {
+        conditions.push(crate::folder_kind::sql_not_excluded(conn, "folder"));
+    }
 
     if !text.is_empty() {
         let pattern = format!("%{text}%");
@@ -2341,6 +2345,22 @@ mod tests {
         };
         assert_eq!(only(PostFilters { tags: vec![urgent.clone()], ..Default::default() }), [2]);
         assert_eq!(only(PostFilters { not_tags: vec![urgent], ..Default::default() }), [1]);
+    }
+
+    #[test]
+    fn search_leaves_out_trash_unless_it_names_it() {
+        let conn = open_test_db();
+        insert_search_sample(&conn, "INBOX", 1, "a@x", "Invoice", "");
+        insert_search_sample(&conn, "Trash", 2, "b@x", "Old invoice", "");
+        let uids = |folder: Option<&str>| -> Vec<u32> {
+            search_messages_sqlite(&conn, "invoice", SearchFilters { folder, ..Default::default() }, 10)
+                .unwrap()
+                .into_iter()
+                .map(|m| m.uid)
+                .collect()
+        };
+        assert_eq!(uids(None), [1]);
+        assert_eq!(uids(Some("Trash")), [2]);
     }
 
     #[test]
