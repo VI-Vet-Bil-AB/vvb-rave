@@ -17,7 +17,7 @@
 //!   predefined ones and character references, no recursion;
 //! - at most `SLOTS` files at a time, each in a blocking thread; a panic in
 //!   a parser is caught and the file counted as unreadable;
-//! - the worker process, `ocr-worker --kind pdf-text|doc-text|ppt-text`
+//! - the worker process, `ocr-worker --kind pdf-text|pdf-pages|doc-text|ppt-text`
 //!   ([`Worker`]), with the OCR worker's limits (`OCR_MEMORY_MB` of address
 //!   space, CPU time, no files written), killed when its time is up: PDFs
 //!   (hayro, the PDF interpreter, has no limit of its own on the bytes it
@@ -222,6 +222,8 @@ impl Out {
 pub(crate) enum WorkerKind {
     /// A PDF's text layer.
     Pdf,
+    /// A PDF's page count (`pdf-pages`).
+    PdfPages,
     /// A Word document through craft-doc-binary.
     Doc,
     /// A PowerPoint file through craft-ppt-binary.
@@ -232,13 +234,14 @@ impl WorkerKind {
     pub(crate) fn arg(self) -> &'static str {
         match self {
             WorkerKind::Pdf => "pdf-text",
+            WorkerKind::PdfPages => "pdf-pages",
             WorkerKind::Doc => "doc-text",
             WorkerKind::Ppt => "ppt-text",
         }
     }
 
     pub(crate) fn from_arg(arg: &str) -> Option<Self> {
-        [WorkerKind::Pdf, WorkerKind::Doc, WorkerKind::Ppt].into_iter().find(|k| k.arg() == arg)
+        [WorkerKind::Pdf, WorkerKind::PdfPages, WorkerKind::Doc, WorkerKind::Ppt].into_iter().find(|k| k.arg() == arg)
     }
 }
 
@@ -433,6 +436,33 @@ impl Builtin {
     }
 }
 
+impl Builtin {
+    /// How many pages the PDF `data` has, read in the worker process (its
+    /// page tree only) in one of the readers' slots, waiting for one until
+    /// `deadline`. `Err(Busy)`: no slot, later; `Ok(None)`: not readable
+    /// (or no worker to read it).
+    pub async fn pdf_pages(&self, data: &[u8], deadline: Instant) -> Result<Option<u32>, BuiltinError> {
+        let Some(worker) = &self.worker else { return Ok(None) };
+        let _permit = match tokio::time::timeout_at(deadline.into(), self.slots.clone().acquire_owned()).await {
+            Ok(Ok(p)) => p,
+            _ => return Err(BuiltinError::Busy),
+        };
+        let until = Instant::now() + self.timeout.min(Duration::from_secs(10));
+        match worker.read(WorkerKind::PdfPages, data, 32, until).await {
+            Ok(text) => Ok(text.trim().parse().ok()),
+            Err(WorkerFail::Unreadable(_)) => Ok(None),
+            Err(WorkerFail::Late) | Err(WorkerFail::Limit(_)) => Ok(None),
+        }
+    }
+}
+
+/// The page count a Word, PowerPoint or OpenDocument file of this
+/// (effective) type keeps of itself (`zipxml::office_pages`); read in the
+/// server, only its small metadata part inflated.
+pub fn office_pages(data: &[u8], content_type: &str) -> Option<u32> {
+    kind_of(content_type).and_then(|k| zipxml::office_pages(data, k))
+}
+
 /// Why the built-in extractors gave no text (see `ExtractError`).
 #[derive(Debug, PartialEq, Eq)]
 pub enum BuiltinError {
@@ -480,6 +510,7 @@ pub(crate) fn worker_text(kind: WorkerKind, data: &[u8], limit: usize, deadline:
     let mut out = Out::new(limit, deadline);
     let result = match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match kind {
         WorkerKind::Pdf => pdf::read(data, &mut out),
+        WorkerKind::PdfPages => pdf::pages(data, &mut out),
         WorkerKind::Doc => craft::doc(data, &mut out),
         WorkerKind::Ppt => craft::ppt(data, &mut out),
     })) {

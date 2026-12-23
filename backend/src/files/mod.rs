@@ -42,6 +42,7 @@ pub mod marker;
 pub mod password_checks;
 pub mod names;
 pub mod ops;
+pub mod pages;
 pub mod query;
 pub mod relocate;
 pub mod retention;

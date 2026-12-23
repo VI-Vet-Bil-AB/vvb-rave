@@ -137,6 +137,11 @@ impl Extractor {
         Self { builtin, ocr }
     }
 
+    /// Rave's own readers (`None` in tests without them).
+    pub fn builtin(&self) -> Option<&Builtin> {
+        self.builtin.as_deref()
+    }
+
     fn builtin_reads(&self, content_type: &str, size: u64) -> Option<&Builtin> {
         self.builtin.as_deref().filter(|b| b.allows(content_type, size))
     }

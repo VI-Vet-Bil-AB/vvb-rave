@@ -154,6 +154,8 @@ pub fn spawn(config: Arc<AppConfig>, engine: Arc<SearchEngine>, pools: Arc<DbPoo
     tokio::spawn(async move {
         tokio::time::sleep(START_DELAY).await;
         ix.backfill().await;
+        // Page counts of the contents from before them (V160), beside the reader.
+        tokio::spawn(super::pages::backfill(ix.pools.clone(), ix.data_dir.clone(), ix.files_dir.clone()));
         ix.read_loop().await;
     });
 }
@@ -350,6 +352,12 @@ impl Indexer {
                     }
                     Ok(data) if !x.allows(&ct, data.len() as u64) => Outcome::Nothing,
                     Ok(data) => {
+                        // Its pages (a PDF's, an office document's), with the text.
+                        if super::pages::countable(&ct)
+                            && let super::pages::Counted::Pages(n) = super::pages::count(x, &data, &ct).await
+                        {
+                            super::pages::record(&self.pools, user, &d.sha, n).await;
+                        }
                         let deadline = std::time::Instant::now() + x.timeout();
                         match x.extract_by(&data, &ct, MAX_TEXT, Some(deadline), None).await {
                             Ok(text) => {

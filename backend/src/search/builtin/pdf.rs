@@ -57,6 +57,17 @@ pub fn read(data: &[u8], out: &mut Out) -> Result<(), Fail> {
     Ok(())
 }
 
+/// How many pages the PDF has (its page tree; no page is run), for the
+/// Files grid (`crate::files::pages`), written as a number.
+pub fn pages(data: &[u8], out: &mut Out) -> Result<(), Fail> {
+    let pdf = Pdf::new(data.to_vec()).map_err(|e| match e {
+        LoadPdfError::Decryption(_) => Fail::bad("encrypted PDF"),
+        LoadPdfError::Invalid => Fail::bad("not a readable PDF"),
+    })?;
+    out.push(&pdf.pages().len().to_string());
+    Ok(())
+}
+
 /// Where the last glyph ended: its baseline origin, the point after it, and
 /// the font size, in page space.
 #[derive(Clone, Copy)]

@@ -142,10 +142,22 @@ pub struct GuestItem {
     pub snippet: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub snippet_highlights: Option<Vec<[u32; 2]>>,
+    /// A document's pages, when counted (`crate::files::pages`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub pages: Option<i64>,
 }
 
 fn guest_item(f: &FileRow, document: Option<GuestDocument>) -> GuestItem {
-    GuestItem { entry: shared_entry(f), etag: f.etag.clone(), created_at: f.created_at, document, path: None, snippet: None, snippet_highlights: None }
+    GuestItem { entry: shared_entry(f), etag: f.etag.clone(), created_at: f.created_at, document, path: None, snippet: None, snippet_highlights: None, pages: None }
+}
+
+/// Each item's page count, where it has one.
+fn add_pages(c: &rusqlite::Connection, items: &mut [GuestItem]) -> fdb::R<()> {
+    let mut pages = fdb::pages_of(c, &items.iter().map(|i| i.entry.id).collect::<Vec<_>>())?;
+    for it in items.iter_mut() {
+        it.pages = pages.remove(&it.entry.id);
+    }
+    Ok(())
 }
 
 /// The document fields of `ids` (none when the share does not show them).
@@ -212,7 +224,9 @@ pub async fn items(
         let path = sh::crumbs_within(c, root.id, folder)?.into_iter().map(|(id, name)| SharedCrumb { id, name }).collect();
         let (rows, total) = if f.is_folder() { fdb::list_children(c, Some(f.id), sort, desc, 0, PAGE)? } else { (vec![f], 1) };
         let mut docs = documents(c, &rows.iter().map(|r| r.id).collect::<Vec<_>>(), shown)?;
-        Ok((path, rows.iter().map(|r| guest_item(r, docs.remove(&r.id))).collect::<Vec<_>>(), total))
+        let mut items = rows.iter().map(|r| guest_item(r, docs.remove(&r.id))).collect::<Vec<_>>();
+        add_pages(c, &mut items)?;
+        Ok((path, items, total))
     })
     .await
     .map_err(|_| share_not_found())?;
@@ -271,7 +285,10 @@ pub async fn details(
         } else {
             vec![]
         };
-        Ok(DetailsResponse { item: guest_item(&f, docs.remove(&f.id)), fields_shown: shown, fields, versions: versions.len(), version_at })
+        let mut item = [guest_item(&f, docs.remove(&f.id))];
+        add_pages(c, &mut item)?;
+        let [item] = item;
+        Ok(DetailsResponse { item, fields_shown: shown, fields, versions: versions.len(), version_at })
     })
     .await
     .map_err(|_| share_not_found())?;
@@ -466,10 +483,11 @@ pub async fn search(
         let page_ids: Vec<i64> = found.iter().map(|(_, f)| f.id).collect();
         let mut docs = documents(c, &page_ids, shown)?;
         let text_ids: Vec<i64> = found.iter().filter(|(_, f)| hits.contains_key(&f.id)).map(|(_, f)| f.id).collect();
-        let items = found
+        let mut items = found
             .into_iter()
             .map(|(_, f)| GuestItem { path: Some(paths.get(&f.id).cloned().unwrap_or_default()), ..guest_item(&f, docs.remove(&f.id)) })
             .collect::<Vec<_>>();
+        add_pages(c, &mut items)?;
         Ok((items, total, text_ids))
     })
     .await
