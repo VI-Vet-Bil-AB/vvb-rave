@@ -37,6 +37,7 @@ use serde::{Deserialize, Serialize};
 
 use super::AppServices;
 use super::files::parse_id;
+use super::oidc::{session_sender, SenderError};
 use crate::auth::external_scope::ExternalListener;
 use crate::auth::session::SessionState;
 use crate::error::{AppError, codes};
@@ -112,41 +113,42 @@ async fn log_to(services: &AppServices, owners: Vec<String>, share_id: Option<St
 // Mail
 // ---------------------------------------------------------------------------
 
-/// Send a plain-text mail from the signed-in user to `to`.
-async fn send_mail(services: &AppServices, session: &SessionState, to: &str, subject: String, text: String) -> Result<(), String> {
-    let creds = super::oidc::session_smtp_credentials(services, session).await?;
-    let message = crate::smtp::client::SendableMessage {
-        from: session.email.clone(),
-        to: vec![to.to_string()],
-        cc: vec![],
-        bcc: vec![],
-        subject,
-        text_body: text,
-        html_body: None,
-        in_reply_to: None,
-        reply_to: Some(session.email.clone()),
-        references: None,
-        attachments: vec![],
-        auto_submitted: false,
-        filter_forward: false,
-        pgp: None,
-        calendar: None,
-    };
-    services.smtp_client.send_message(&creds, &message).await.map(|_| ()).map_err(|e| e.to_string())
+/// Why a mail to a person outside Rave did not go out, as the inviter is
+/// told: [`codes::EXTERNAL_NO_SENDER`] (nothing to send through) or
+/// [`codes::EXTERNAL_MAIL_FAILED`] with the reason in `detail`.
+#[derive(Debug, Serialize, PartialEq)]
+pub struct MailError {
+    pub code: &'static str,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub detail: Option<String>,
+}
+
+impl From<&SenderError> for MailError {
+    fn from(e: &SenderError) -> Self {
+        match e {
+            SenderError::NoSender => MailError { code: codes::EXTERNAL_NO_SENDER, detail: None },
+            SenderError::Failed(reason) => MailError { code: codes::EXTERNAL_MAIL_FAILED, detail: Some(reason.chars().take(300).collect()) },
+        }
+    }
 }
 
 /// A new onboarding link for the account (the old one stops working), sent
 /// by mail to the person only: the token is never shown to the inviter, who
-/// could otherwise choose the password of someone others share with too.
-async fn send_invitation(services: &AppServices, session: &SessionState, base: &str, user: &ExternalUser, what: Option<&str>) -> Result<(), String> {
+/// could otherwise choose the password of someone others share with too. The
+/// mail goes out as the inviter's own mail would (`oidc::session_sender`).
+async fn send_invitation(services: &AppServices, session: &SessionState, base: &str, user: &ExternalUser, what: Option<&str>) -> Result<(), SenderError> {
+    // Who it is from first: no new link (the old one stops working) when
+    // nothing can carry it.
+    let sender = session_sender(services, session).await?;
     let token = sh::new_token();
     let expires = now() + ext::INVITE_TTL_SECS;
     let (id, hash) = (user.id.clone(), sh::token_sha256(&token));
-    if !server_db(services, move |c| ext::set_invite(c, &id, &hash, expires)).await? {
-        return Err("the account is disabled".into());
+    if !server_db(services, move |c| ext::set_invite(c, &id, &hash, expires)).await.map_err(SenderError::Failed)? {
+        return Err(SenderError::Failed("the account is disabled".into()));
     }
+    let from = &sender.address;
     let until = chrono::DateTime::from_timestamp(expires, 0).unwrap_or_default().format("%Y-%m-%d %H:%M UTC");
-    let shared = what.map(|w| format!("{} has shared \"{w}\" with you in Rave.\n", session.email)).unwrap_or_else(|| format!("{} has invited you to see files in Rave.\n", session.email));
+    let shared = what.map(|w| format!("{from} has shared \"{w}\" with you in Rave.\n")).unwrap_or_else(|| format!("{from} has invited you to see files in Rave.\n"));
     let text = format!(
         "Hello {name},\n\n{shared}\nOpen this link to choose your password:\n\n{base}/guest#invite={token}\n\n\
          The link works once, until {until}. After that, sign in at {base}/guest with {email} and your password.\n\
@@ -154,19 +156,21 @@ async fn send_invitation(services: &AppServices, session: &SessionState, base: &
         name = user.name,
         email = user.email,
     );
-    send_mail(services, session, &user.email, format!("{} shared files with you", session.email), text).await
+    sender.send(services, &user.email, format!("{from} shared files with you"), text).await
 }
 
 /// A note that something more was shared (the person has a password, or a
 /// live link already).
-async fn send_notice(services: &AppServices, session: &SessionState, base: &str, user: &ExternalUser, what: &str, has_password: bool) -> Result<(), String> {
+async fn send_notice(services: &AppServices, session: &SessionState, base: &str, user: &ExternalUser, what: &str, has_password: bool) -> Result<(), SenderError> {
+    let sender = session_sender(services, session).await?;
+    let from = &sender.address;
     let how = if has_password {
         format!("Sign in at {base}/guest with {} and your password to see it.", user.email)
     } else {
         "Use the link in the invitation email you got to choose your password, then you can see it.".to_string()
     };
-    let text = format!("Hello {},\n\n{} has shared \"{what}\" with you in Rave.\n{how}\n", user.name, session.email);
-    send_mail(services, session, &user.email, format!("{} shared \"{what}\" with you", session.email), text).await
+    let text = format!("Hello {},\n\n{from} has shared \"{what}\" with you in Rave.\n{how}\n", user.name);
+    sender.send(services, &user.email, format!("{from} shared \"{what}\" with you"), text).await
 }
 
 // ---------------------------------------------------------------------------
@@ -202,6 +206,9 @@ pub struct InviteResponse {
     pub person: Person,
     /// Whether the mail (invitation or note) went out.
     pub sent: bool,
+    /// Why not, when it did not (the share is made regardless).
+    #[serde(rename = "mailError", skip_serializing_if = "Option::is_none")]
+    pub mail_error: Option<MailError>,
 }
 
 /// `POST /api/files/{id}/external-shares`: share an item read-only with a
@@ -282,16 +289,16 @@ pub async fn invite(
     } else {
         Ok(())
     };
-    let sent = match sent {
-        Ok(()) => true,
+    let mail_error = match sent {
+        Ok(()) => None,
         Err(e) => {
             tracing::warn!(error = %e, "Files: could not mail a person outside Rave");
-            false
+            Some(MailError::from(&e))
         }
     };
     tracing::info!(share = %share.id, new_account, "Files: shared with a person outside Rave");
     let person = people_of(&services, &session).await?.into_iter().find(|p| p.id == user.id).ok_or_else(not_found)?;
-    Ok((StatusCode::CREATED, Json(InviteResponse { share: share_entry(&share, Some(shared_entry(&item))), person, sent })).into_response())
+    Ok((StatusCode::CREATED, Json(InviteResponse { share: share_entry(&share, Some(shared_entry(&item))), person, sent: mail_error.is_none(), mail_error })).into_response())
 }
 
 /// An item shared with a person, as their inviter sees it.
@@ -563,7 +570,16 @@ pub async fn resend(Extension(session): Extension<SessionState>, services: AppSe
     }
     if let Err(e) = send_invitation(&services, &session, &base, &u, None).await {
         tracing::warn!(error = %e, "Files: could not send an invitation again");
-        return Err(status(StatusCode::BAD_GATEWAY, codes::EXTERNAL_MAIL_FAILED, "The invitation email could not be sent"));
+        let MailError { code, detail } = MailError::from(&e);
+        let err = if code == codes::EXTERNAL_NO_SENDER {
+            status(StatusCode::BAD_GATEWAY, code, "There is no way to send mail from your address: no SMTP server, and your default identity has no Send through of its own")
+        } else {
+            status(StatusCode::BAD_GATEWAY, code, "The invitation email could not be sent")
+        };
+        return Err(match detail {
+            Some(d) => err.with_detail(d),
+            None => err,
+        });
     }
     log_to(&services, vec![session.user_hash.clone()], None, "external_resent", u.email.clone()).await;
     let person = people_of(&services, &session).await?.into_iter().find(|p| p.id == u.id).ok_or_else(not_found)?;

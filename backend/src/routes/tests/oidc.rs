@@ -1864,8 +1864,13 @@ async fn invitation_email_is_sent_when_smtp_is_configured() {
     let e = env_with(|c| {
         invitation_dir_config(c);
         c.smtp_host = Some("smtp.example.com".into());
+        c.identity_smtp_enabled = true;
+        c.fetch_allow_private_hosts = true;
     })
     .await;
+    // With SMTP_HOST set, a default identity with a route of its own does
+    // not change it: the server, the login, from the login address.
+    seed_relay_identity(&e.t.data, &e.t.hash, "alice@sales.example.com", "Alice Sales");
     let provider = create_provider(&e, "example", "https://idp.example").await;
     assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
     let created = call(
@@ -1881,8 +1886,44 @@ async fn invitation_email_is_sent_when_smtp_is_configured() {
     assert_eq!(e.smtp.sent_count(), 1);
     let message = e.smtp.last_sent().unwrap();
     assert_eq!(message.from, "alice@example.com");
+    assert_eq!(message.reply_to.as_deref(), Some("alice@example.com"));
     assert_eq!(message.to, vec!["new@example.com"]);
     assert!(message.text_body.contains(created.json["inviteUrl"].as_str().unwrap()), "{}", message.text_body);
+    let used = e.smtp.used.lock().unwrap().clone();
+    assert_eq!(used, vec![("smtp.example.com".to_string(), 587, "alice@example.com".to_string(), false)]);
+}
+
+/// The default stack has no SMTP_HOST: the invitation goes out as the user's
+/// own mail does, through the default identity's Send through and from its
+/// address, when the login address has no route of its own.
+#[tokio::test]
+async fn invitation_email_goes_through_the_default_identity_without_smtp_host() {
+    let e = env_with(|c| {
+        invitation_dir_config(c);
+        c.smtp_host = None;
+        c.identity_smtp_enabled = true;
+        c.fetch_allow_private_hosts = true;
+    })
+    .await;
+    let provider = create_provider(&e, "example", "https://idp.example").await;
+    assert_eq!(provider.status, StatusCode::OK, "{}", provider.json);
+
+    // Nothing to send through yet: made, not mailed.
+    let created = call(&e.app, "POST", "/api/admin/invitations", &e.session, Some(json!({ "login": "first@example.com" }))).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    assert_eq!(created.json["sent"], false, "{}", created.json);
+    assert_eq!(e.smtp.sent_count(), 0);
+
+    seed_relay_identity(&e.t.data, &e.t.hash, "alice@sales.example.com", "Alice Sales");
+    let created = call(&e.app, "POST", "/api/admin/invitations", &e.session, Some(json!({ "login": "new@example.com" }))).await;
+    assert_eq!(created.status, StatusCode::CREATED, "{}", created.json);
+    assert_eq!(created.json["sent"], true, "{}", created.json);
+    let message = e.smtp.last_sent().unwrap();
+    assert_eq!(message.from, "\"Alice Sales\" <alice@sales.example.com>");
+    assert_eq!(message.reply_to.as_deref(), Some("alice@sales.example.com"));
+    assert_eq!(message.to, vec!["new@example.com"]);
+    let used = e.smtp.used.lock().unwrap().clone();
+    assert_eq!(used, vec![("relay.example.com".to_string(), 587, "alice@sales.example.com".to_string(), false)]);
 }
 
 #[tokio::test]

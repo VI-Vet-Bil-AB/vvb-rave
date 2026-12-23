@@ -383,6 +383,31 @@
         rusqlite::Connection::open(path).unwrap()
     }
 
+    /// Helper: give the user a default identity (`name` <`email`>) that sends
+    /// through a custom server of its own, relay.example.com:587 with the
+    /// identity's address as username (Settings → Identities → Send
+    /// through). Needs `fetch_allow_private_hosts` (no DNS in tests).
+    fn seed_relay_identity(data_dir: &str, user_hash: &str, email: &str, name: &str) -> i64 {
+        let conn = test_open_db(data_dir, user_hash);
+        let identity = crate::db::identities::create_identity(
+            &conn,
+            &crate::db::identities::CreateIdentity { display_name: name.into(), email: email.into(), signature_html: String::new(), is_default: true },
+        )
+        .unwrap();
+        let settings = crate::smtp::identity::Settings {
+            identity_id: identity.id,
+            mode: "custom".into(),
+            account_id: None,
+            host: "relay.example.com".into(),
+            port: 587,
+            security: "starttls".into(),
+            username: email.into(),
+            password_enc: Some(crate::smtp::identity::seal(user_hash, identity.id, b"relay-secret").unwrap()),
+        };
+        crate::smtp::identity::set(&conn, identity.id, Some(&settings)).unwrap();
+        identity.id
+    }
+
     // -----------------------------------------------------------------------
     // Existing tests (updated to pass imap_client)
     // -----------------------------------------------------------------------

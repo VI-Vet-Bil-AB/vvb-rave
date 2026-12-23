@@ -137,37 +137,118 @@ fn account_used_response() -> Response {
     )
 }
 
-/// How a signed-in user's mail to someone goes out: their configured "Send
-/// through" server for their address (the default stack has no shared
-/// SMTP_HOST), else the account's own SMTP server.
-pub(crate) async fn session_smtp_credentials(
-    services: &AppServices,
-    session: &SessionState,
-) -> Result<crate::smtp::client::SmtpCredentials, String> {
-    Ok(match crate::smtp::identity::credentials(
-        &services.db_pool_manager,
-        &session.user_hash,
-        None,
-        &session.email,
-        &services.config,
-        services.fetch.as_deref(),
-    )
-    .await
+/// Mail a signed-in user sends to someone (SSO invitations, and Files
+/// invitations and notes to people outside Rave): who it is from and how it
+/// goes out. See [`session_sender`].
+pub(crate) struct SessionSender {
+    pub creds: crate::smtp::client::SmtpCredentials,
+    /// The From header: the address, with the identity's name when it has one.
+    pub from: String,
+    /// The bare address, for the text of the mail.
+    pub address: String,
+    pub reply_to: String,
+}
+
+/// Why such a mail did not go out.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum SenderError {
+    /// Nothing to send through: no server-wide SMTP server, and neither the
+    /// login address nor the default identity has a Send through of its own.
+    NoSender,
+    /// Sending was tried (or its settings could not be used): the reason.
+    Failed(String),
+}
+
+impl std::fmt::Display for SenderError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            SenderError::NoSender => f.write_str("SMTP server is not configured, and no identity of the user sends through a server of its own"),
+            SenderError::Failed(e) => f.write_str(e),
+        }
+    }
+}
+
+/// How a signed-in user's mail to someone goes out, as their own mail would
+/// (`crate::send::send_and_keep`, which uses the From identity's "Send
+/// through", else the configured server with the user's login):
+///
+/// 1. The login address's own "Send through" (an identity with that address),
+///    from the login address.
+/// 2. Else the configured server (SMTP_HOST, or the account's own server)
+///    with the user's login, from the login address.
+/// 3. Else the default identity (Compose's preselected From; never a shared
+///    mailbox's address) when it sends through a server of its own: from its
+///    address and name, Reply-To its Reply-To or address. The default stack
+///    has no SMTP_HOST, and users whose login address has no route of its own
+///    send everything this way.
+///
+/// Nothing here touches the links in the mail (those never use the request
+/// Origin; see `files_external::public_base`).
+pub(crate) async fn session_sender(services: &AppServices, session: &SessionState) -> Result<SessionSender, SenderError> {
+    let own = |creds| SessionSender { creds, from: session.email.clone(), address: session.email.clone(), reply_to: session.email.clone() };
+    let fetch = services.fetch.as_deref();
+    let mut problem = None;
+    match crate::smtp::identity::credentials(&services.db_pool_manager, &session.user_hash, None, &session.email, &services.config, fetch).await {
+        Ok(Some(creds)) => return Ok(own(creds)),
+        Ok(None) => {}
+        Err(e) => problem = Some(e.to_string()),
+    }
+    match services
+        .transport
+        .smtp_login(&services.config, &session.imap_endpoint(), Some(&session.smtp_endpoint()), &session.email, &session.password)
+        .await
     {
-        Ok(Some(creds)) => creds,
-        _ => services
-            .transport
-            .smtp_login(
-                &services.config,
-                &session.imap_endpoint(),
-                Some(&session.smtp_endpoint()),
-                &session.email,
-                &session.password,
-            )
-            .await
-            .map_err(|e| e.to_string())?
-            .ok_or_else(|| "SMTP server is not configured".to_string())?,
+        Ok(Some(creds)) => return Ok(own(creds)),
+        Ok(None) => {}
+        Err(e) => problem = Some(e.to_string()),
+    }
+    let login = session.email.clone();
+    let default = crate::db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |c| {
+        Ok(crate::db::identities::get_default_identity(c)?
+            .filter(|i| i.shared_mailbox_id.is_none() && !i.email.eq_ignore_ascii_case(&login)))
     })
+    .await
+    .map_err(SenderError::Failed)?;
+    if let Some(identity) = default {
+        match crate::smtp::identity::credentials(&services.db_pool_manager, &session.user_hash, Some(identity.id), &identity.email, &services.config, fetch).await {
+            Ok(Some(creds)) => {
+                let from = if identity.display_name.trim().is_empty() {
+                    identity.email.clone()
+                } else {
+                    format!("\"{}\" <{}>", identity.display_name.trim().replace('"', ""), identity.email)
+                };
+                let reply_to = Some(identity.reply_to.trim().to_string()).filter(|r| !r.is_empty()).unwrap_or_else(|| identity.email.clone());
+                return Ok(SessionSender { creds, from, address: identity.email, reply_to });
+            }
+            Ok(None) => {}
+            Err(e) => problem = Some(e.to_string()),
+        }
+    }
+    Err(problem.map_or(SenderError::NoSender, SenderError::Failed))
+}
+
+impl SessionSender {
+    /// Send a plain-text mail to `to`.
+    pub(crate) async fn send(&self, services: &AppServices, to: &str, subject: String, text_body: String) -> Result<(), SenderError> {
+        let message = SendableMessage {
+            from: self.from.clone(),
+            to: vec![to.to_string()],
+            cc: vec![],
+            bcc: vec![],
+            subject,
+            text_body,
+            html_body: None,
+            in_reply_to: None,
+            reply_to: Some(self.reply_to.clone()),
+            references: None,
+            attachments: vec![],
+            auto_submitted: false,
+            filter_forward: false,
+            pgp: None,
+            calendar: None,
+        };
+        services.smtp_client.send_message(&self.creds, &message).await.map(|_| ()).map_err(|e| SenderError::Failed(e.to_string()))
+    }
 }
 
 async fn send_invite_email(
@@ -178,30 +259,14 @@ async fn send_invite_email(
     url: &str,
     expires_at: i64,
 ) -> Result<(), String> {
-    let creds = session_smtp_credentials(services, session).await?;
+    let sender = session_sender(services, session).await.map_err(|e| e.to_string())?;
     let until = chrono::DateTime::from_timestamp(expires_at, 0).unwrap_or_default().format("%Y-%m-%d %H:%M UTC");
-    let message = SendableMessage {
-        from: session.email.clone(),
-        to: vec![login.to_string()],
-        cc: vec![],
-        bcc: vec![],
-        subject: "You have been invited to Rave".to_string(),
-        text_body: format!(
-            "Hello,\n\nYou have been invited to sign in to Rave with {provider_name}.\n\
-             Open this link to link your account:\n\n{url}\n\n\
-             The link is valid until {until}. If you were not expecting this invitation, you can ignore this email.\n"
-        ),
-        html_body: None,
-        in_reply_to: None,
-        reply_to: Some(session.email.clone()),
-        references: None,
-        attachments: vec![],
-        auto_submitted: false,
-        filter_forward: false,
-        pgp: None,
-        calendar: None,
-    };
-    services.smtp_client.send_message(&creds, &message).await.map(|_| ()).map_err(|e| e.to_string())
+    let text = format!(
+        "Hello,\n\nYou have been invited to sign in to Rave with {provider_name}.\n\
+         Open this link to link your account:\n\n{url}\n\n\
+         The link is valid until {until}. If you were not expecting this invitation, you can ignore this email.\n"
+    );
+    sender.send(services, login, "You have been invited to Rave".to_string(), text).await.map_err(|e| e.to_string())
 }
 
 #[derive(Deserialize)]

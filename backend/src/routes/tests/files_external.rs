@@ -30,13 +30,19 @@ struct Env {
 }
 
 async fn env(change: impl FnOnce(&mut AppConfig)) -> Env {
-    let t = TestEnv::builder(ALICE)
+    env_smtp(change, Arc::new(MockSmtpClient::new())).await
+}
+
+/// [`env`] whose mail goes to `smtp`.
+async fn env_smtp(change: impl FnOnce(&mut AppConfig), smtp: Arc<MockSmtpClient>) -> Env {
+    let mut t = TestEnv::builder(ALICE)
         .config(|c| {
             c.files_enabled = true;
             c.webauthn_rp_origin = Some("https://mail.example.com".into());
         })
         .config(change)
         .build();
+    t.services.smtp_client = smtp;
     let (bob, bob_hash) = t.add_user(BOB);
     let services = t.services.clone();
     let a = t.hash.clone();
@@ -185,6 +191,7 @@ async fn invite_onboard_sign_in_and_read_only_shared_files() {
     assert_eq!(v["share"]["login"], GUEST);
     assert_eq!(v["person"]["status"], "invited");
     assert_eq!(v["sent"], false, "no mail server in the test");
+    assert_eq!(v["mailError"]["code"], codes::EXTERNAL_NO_SENDER, "{v}");
     let id = v["person"]["id"].as_str().unwrap().to_string();
 
     // No password yet: no sign-in.
@@ -327,7 +334,7 @@ async fn disabling_removing_and_resending() {
     assert_eq!((s, code(&v)), (StatusCode::FORBIDDEN, codes::EXTERNAL_ACCOUNT_DISABLED));
     e.json(Some(&e.alice), "POST", &format!("/api/files/external-people/{id}/enable"), None).await;
     let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/external-people/{id}/resend"), None).await;
-    assert_eq!((s, code(&v)), (StatusCode::BAD_GATEWAY, codes::EXTERNAL_MAIL_FAILED));
+    assert_eq!((s, code(&v)), (StatusCode::BAD_GATEWAY, codes::EXTERNAL_NO_SENDER));
 
     // Alice removes them: her share goes, the account stays (Bob's).
     let (s, v) = e.json(Some(&e.alice), "DELETE", &format!("/api/files/external-people/{id}"), None).await;
@@ -923,7 +930,7 @@ async fn the_link_is_sent_again_only_a_few_times_a_while() {
     for _ in 0..crate::routes::files_external::MAX_RESENDS {
         // No mail server in the tests: tried, and said so.
         let (s, v) = e.json(Some(&e.alice), "POST", &uri, None).await;
-        assert_eq!((s, code(&v)), (StatusCode::BAD_GATEWAY, codes::EXTERNAL_MAIL_FAILED));
+        assert_eq!((s, code(&v)), (StatusCode::BAD_GATEWAY, codes::EXTERNAL_NO_SENDER));
     }
     let (s, v, h) = e.json_h(Some(&e.alice), "POST", &uri, None, &[]).await;
     assert_eq!((s, code(&v)), (StatusCode::TOO_MANY_REQUESTS, codes::EXTERNAL_RESEND_LIMIT));
@@ -970,4 +977,94 @@ async fn another_inviter_sees_only_what_happened_since_they_invited() {
     let p = &v["people"][0];
     assert_eq!(p["status"], "active", "{p}");
     assert!(p["last_login_at"].is_i64(), "{p}");
+}
+
+/// The inviter's mail goes out as their own mail does: without SMTP_HOST (the
+/// default stack) and with no route for the login address, through the
+/// default identity's Send through and from its address; nothing to send
+/// through is said, not hidden.
+#[tokio::test]
+async fn mails_go_through_the_default_identity_without_smtp_host() {
+    let smtp = Arc::new(MockSmtpClient::new());
+    let e = env_smtp(
+        |c| {
+            c.smtp_host = None;
+            c.identity_smtp_enabled = true;
+            c.fetch_allow_private_hosts = true;
+        },
+        smtp.clone(),
+    )
+    .await;
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+
+    // Nothing to send through: shared, the reason given, no link made.
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/{file}/external-shares"), Some(json!({ "name": "Book Keeper", "email": GUEST }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!((v["sent"].as_bool(), v["mailError"]["code"].as_str()), (Some(false), Some(codes::EXTERNAL_NO_SENDER)), "{v}");
+    assert!(v["person"]["invite_expires_at"].is_null(), "no link that nobody got: {v}");
+    let id = v["person"]["id"].as_str().unwrap().to_string();
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/external-people/{id}/resend"), None).await;
+    assert_eq!((s, code(&v)), (StatusCode::BAD_GATEWAY, codes::EXTERNAL_NO_SENDER));
+    assert_eq!(smtp.sent_count(), 0);
+
+    // With a default identity that sends through a server of its own.
+    seed_relay_identity(&e.t.data, &e.alice_hash, "alice@sales.example.com", "Alice Sales");
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/external-people/{id}/resend"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(v["invite_expires_at"].as_i64().is_some(), "{v}");
+    let m = smtp.last_sent().unwrap();
+    assert_eq!((m.from.as_str(), m.reply_to.as_deref(), m.to.clone()), ("\"Alice Sales\" <alice@sales.example.com>", Some("alice@sales.example.com"), vec![GUEST.to_string()]));
+    assert_eq!(m.subject, "alice@sales.example.com shared files with you");
+    assert!(m.text_body.contains("alice@sales.example.com has invited you") && m.text_body.contains("https://mail.example.com/guest#invite="), "{}", m.text_body);
+    let used = smtp.used.lock().unwrap().clone();
+    assert_eq!(used, vec![("relay.example.com".to_string(), 587, "alice@sales.example.com".to_string(), false)]);
+
+    // A note about a second share goes the same way.
+    let other = e.upload(None, "b.pdf", b"%PDF b").await;
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/{other}/external-shares"), Some(json!({ "name": "Book Keeper", "email": GUEST }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["sent"], true, "{v}");
+    assert!(v.get("mailError").is_none(), "{v}");
+    assert_eq!(smtp.sent_count(), 2);
+    assert_eq!(smtp.last_sent().unwrap().subject, "alice@sales.example.com shared \"b.pdf\" with you");
+}
+
+/// With SMTP_HOST set, the configured server and the login address, as
+/// before, even when the default identity has a route of its own; a server
+/// that refuses is reported with its reason.
+#[tokio::test]
+async fn mails_use_the_configured_server_when_there_is_one() {
+    let smtp = Arc::new(MockSmtpClient::new());
+    let e = env_smtp(
+        |c| {
+            c.smtp_host = Some("smtp.example.com".into());
+            c.identity_smtp_enabled = true;
+            c.fetch_allow_private_hosts = true;
+        },
+        smtp.clone(),
+    )
+    .await;
+    seed_relay_identity(&e.t.data, &e.alice_hash, "alice@sales.example.com", "Alice Sales");
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/{file}/external-shares"), Some(json!({ "name": "Book Keeper", "email": GUEST }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!(v["sent"], true, "{v}");
+    let m = smtp.last_sent().unwrap();
+    assert_eq!((m.from.as_str(), m.reply_to.as_deref()), (ALICE, Some(ALICE)));
+    assert!(m.text_body.contains(&format!("{ALICE} has shared \"a.pdf\"")), "{}", m.text_body);
+    let used = smtp.used.lock().unwrap().clone();
+    assert_eq!(used, vec![("smtp.example.com".to_string(), 587, ALICE.to_string(), false)]);
+
+    // The server refusing: shared, and why it was not mailed.
+    let failing = Arc::new(MockSmtpClient::new().with_error(SmtpError::Rejected("550 relay denied".into())));
+    let e = env_smtp(|c| c.smtp_host = Some("smtp.example.com".into()), failing).await;
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/{file}/external-shares"), Some(json!({ "name": "Book Keeper", "email": GUEST }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    assert_eq!((v["sent"].as_bool(), v["mailError"]["code"].as_str()), (Some(false), Some(codes::EXTERNAL_MAIL_FAILED)), "{v}");
+    assert!(v["mailError"]["detail"].as_str().unwrap().contains("550 relay denied"), "{v}");
+    let id = v["person"]["id"].as_str().unwrap().to_string();
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/external-people/{id}/resend"), None).await;
+    assert_eq!((s, code(&v)), (StatusCode::BAD_GATEWAY, codes::EXTERNAL_MAIL_FAILED));
+    assert!(v["error"]["detail"].as_str().unwrap().contains("550 relay denied"), "{v}");
 }
