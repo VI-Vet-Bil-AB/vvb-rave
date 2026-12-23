@@ -24,8 +24,16 @@
 //!   holiday photo with a sign in it stays a photo).
 //! - **Quota**: the PDF counts against the quota like any version; when it
 //!   does not fit, nothing is made and the original stays.
-//! - No table or column of its own (no migration): the switch is a
-//!   `user_meta` key, the marks are the versions' `created_by` and `note`.
+//! - **Existing files** (read before the switch was on, or any time):
+//!   *Make searchable* on a file, a selection or a folder runs the same
+//!   steps as a background job (`super::searchable_job`), switch or not.
+//! - **What a look found** ([`Look`]): when the worker says a content is
+//!   not one to make (a PDF with text, signed or encrypted, no text found),
+//!   or its quick look (`--probe`) says it is a scan, that is kept per
+//!   content, so *Make searchable* is offered only where it does something.
+//! - No table or column of its own (no migration): the switch and the looks
+//!   are `user_meta` keys, the marks are the versions' `created_by` and
+//!   `note`.
 
 use std::sync::{Arc, OnceLock};
 
@@ -44,6 +52,84 @@ pub const CREATED_BY: &str = "searchable-pdf";
 const SETTING_KEY: &str = "files_searchable_pdf";
 /// Letters the OCR must have read for a picture to count as a document.
 pub const MIN_LETTERS: usize = crate::ocr::order::MIN_RESULT_LETTERS;
+
+/// `user_meta` key prefix of what a look at a content found
+/// (`files_searchable_look:<sha256>` → [`Look::as_str`]).
+const LOOK_KEY: &str = "files_searchable_look:";
+
+/// What a look at a content (its bytes) found, kept so it is not looked at
+/// again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Look {
+    /// A PDF of scanned pages only (the worker's quick look).
+    Scan,
+    /// A PDF with a text layer of its own.
+    Text,
+    /// Signed, encrypted, damaged, no scanned pages, or no text found.
+    NotReadable,
+    /// More pages than the OCR reads, or the PDF would be too large.
+    TooLarge,
+}
+
+impl Look {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Look::Scan => "scan",
+            Look::Text => "text",
+            Look::NotReadable => "unreadable",
+            Look::TooLarge => "too_large",
+        }
+    }
+
+    pub fn parse(s: &str) -> Option<Look> {
+        Some(match s {
+            "scan" => Look::Scan,
+            "text" => Look::Text,
+            "unreadable" => Look::NotReadable,
+            "too_large" => Look::TooLarge,
+            _ => return None,
+        })
+    }
+
+    /// What the worker's reason for making nothing (`EXIT_SKIP`, its last
+    /// line on stderr) says about the content.
+    pub fn of_skip(why: &str) -> Look {
+        let why = why.lines().last().unwrap_or("").trim();
+        if why == "HasText" {
+            Look::Text
+        } else if why == "TooManyPages" || why.starts_with("the PDF is over") {
+            Look::TooLarge
+        } else {
+            Look::NotReadable
+        }
+    }
+}
+
+/// Keep what a look at the content `sha` found.
+pub fn set_look(c: &Connection, sha: &str, look: Look) -> rusqlite::Result<()> {
+    c.execute("INSERT OR REPLACE INTO user_meta (key, value) VALUES (?1 || ?2, ?3)", params![LOOK_KEY, sha, look.as_str()])?;
+    Ok(())
+}
+
+/// What a look at the content `sha` found, if it was looked at.
+pub fn look(c: &Connection, sha: &str) -> rusqlite::Result<Option<Look>> {
+    let v: Option<String> = c.query_row("SELECT value FROM user_meta WHERE key = ?1 || ?2", params![LOOK_KEY, sha], |r| r.get(0)).optional()?;
+    Ok(v.as_deref().and_then(Look::parse))
+}
+
+/// Forget the look at the content `sha` (its text is read again).
+pub fn forget_look(c: &Connection, sha: &str) -> rusqlite::Result<()> {
+    c.execute("DELETE FROM user_meta WHERE key = ?1 || ?2", params![LOOK_KEY, sha])?;
+    Ok(())
+}
+
+/// Forget the looks at contents no longer stored.
+pub fn forget_gone_looks(c: &Connection) -> rusqlite::Result<usize> {
+    c.execute(
+        "DELETE FROM user_meta WHERE substr(key, 1, length(?1)) = ?1 AND substr(key, length(?1) + 1) NOT IN (SELECT sha256 FROM file_blobs)",
+        [LOOK_KEY],
+    )
+}
 
 /// Whether the user turned *Make scans searchable* on.
 pub fn enabled(c: &Connection) -> rusqlite::Result<bool> {
@@ -165,6 +251,22 @@ pub fn as_version(c: &Connection, mut f: FileRow, v: &VersionRow) -> fdb::R<File
     Ok(f)
 }
 
+/// A user's room for a searchable PDF.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Limits {
+    /// The Files quota in bytes (`None`: none).
+    pub quota: Option<u64>,
+    /// The largest file (`FILES_MAX_UPLOAD_MB`).
+    pub max: u64,
+}
+
+/// The largest searchable PDF made of an original of `len` bytes: never
+/// much larger than it (a picture's own JPEG goes in as it is; a fax TIFF
+/// grows some as 1-bit Flate), and no larger than a file may be (`max`).
+pub fn max_pdf(len: usize, max: u64) -> usize {
+    len.saturating_mul(3).saturating_add(2 << 20).min(usize::try_from(max).unwrap_or(usize::MAX))
+}
+
 /// What one try did.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -237,27 +339,45 @@ impl Maker {
             Err(e) => return Outcome::Failed(e),
         }
 
-        let hash = user.to_string();
-        let quota_mb = match db::server::with_server_db(&self.server_db, move |c| db::server::files_quota_for_hash(c, &hash)).await {
-            Ok(q) => q,
-            Err(e) => return Outcome::Failed(format!("the quota: {e}")),
+        let limits = match self.limits(user).await {
+            Ok(l) => l,
+            Err(e) => return Outcome::Failed(e),
         };
-        let quota = super::quota_bytes(&self.config, quota_mb);
-        let max = super::max_upload_bytes(&self.config);
-        // Never much larger than the original (a picture's own JPEG goes in
-        // as it is; a fax TIFF grows some as 1-bit Flate).
-        let max_pdf = (data.len().saturating_mul(3).saturating_add(2 << 20)).min(usize::try_from(max).unwrap_or(usize::MAX));
         let deadline = std::time::Instant::now() + ocr.timeout;
-        let pdf = match ocr.make_searchable(data, content_type, max_pdf, Some(deadline), Some(text)).await {
+        let pdf = match ocr.make_searchable(data, content_type, max_pdf(data.len(), limits.max), Some(deadline), Some(text)).await {
             Ok(Ok(pdf)) => pdf,
-            Ok(Err(why)) => return Outcome::Skipped(why),
+            Ok(Err(why)) => {
+                // Not offered again (*Make searchable* on the file).
+                self.remember(user, sha, Look::of_skip(&why)).await;
+                return Outcome::Skipped(why);
+            }
             Err(e) => return Outcome::Failed(e.to_string()),
         };
-        self.store_pdf(user, store, sha, pdf, quota, max).await
+        self.store_pdf(user, store, sha, pdf, limits, None).await
     }
 
-    /// Put `pdf` in the store and record it on the files with bytes `sha`.
-    pub async fn store_pdf(&self, user: &str, store: &Store, sha: &str, pdf: Vec<u8>, quota: Option<u64>, max: u64) -> Outcome {
+    /// The user's quota and the largest file.
+    pub async fn limits(&self, user: &str) -> Result<Limits, String> {
+        let hash = user.to_string();
+        let quota_mb = db::server::with_server_db(&self.server_db, move |c| db::server::files_quota_for_hash(c, &hash))
+            .await
+            .map_err(|e| format!("the quota: {e}"))?;
+        Ok(Limits { quota: super::quota_bytes(&self.config, quota_mb), max: super::max_upload_bytes(&self.config) })
+    }
+
+    /// Keep what a look at the user's content `sha` found (a failure to is
+    /// only logged: it is looked at again).
+    pub async fn remember(&self, user: &str, sha: &str, found: Look) {
+        let sha = sha.to_string();
+        if let Err(e) = db::pool::with_user_db(&self.pools, user, move |c| set_look(c, &sha, found).map_err(|e| e.to_string())).await {
+            tracing::debug!(error = %e, "Files: could not keep what a look at a file found");
+        }
+    }
+
+    /// Put `pdf` in the store and record it on the files with bytes `sha`
+    /// (only on file `only`, when given).
+    pub async fn store_pdf(&self, user: &str, store: &Store, sha: &str, pdf: Vec<u8>, limits: Limits, only: Option<i64>) -> Outcome {
+        let Limits { quota, max } = limits;
         let Some(mut ingest) = Ingest::begin(Arc::clone(&self.pools), user, store.clone(), quota, max) else {
             return Outcome::Failed("the user's uploads are busy".into());
         };
@@ -272,7 +392,7 @@ impl Maker {
         let written = ingest
             .commit(staged, move |c| {
                 let mut made = Vec::new();
-                for cand in candidates(c, &sha)? {
+                for cand in candidates(c, &sha)?.into_iter().filter(|cand| only.is_none_or(|id| cand.id == id)) {
                     if let Some(f) = record(c, &cand, &new_sha, size, quota, now)? {
                         made.push(f);
                     }

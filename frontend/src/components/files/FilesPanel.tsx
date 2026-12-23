@@ -79,6 +79,7 @@ import { MailAttachmentsView } from "./MailAttachmentsView";
 import { ChatFilesView } from "./ChatFilesView";
 import { ImmichView } from "./ImmichView";
 import { LoadMore, NameDialog, TagMenu } from "./parts";
+import { SearchableJobs, useMakeSearchable } from "./MakeSearchable";
 import { NewFileMenu, NewFileSheet } from "./NewFileMenu";
 import { useScanAvailable, useScanFlow } from "./ScanSaveDialog";
 import { UploadTray } from "./UploadTray";
@@ -241,6 +242,8 @@ export function FilesPanel() {
   const emptyTrash = useEmptyFileTrash();
   const tag = useFileTag();
   const { editorOf, edit } = useEditFile();
+  // Make searchable and Read the text again: on scans and pictures, a selection, a folder (not in the trash).
+  const searchable = useMakeSearchable(items, !inTrash && !virtual);
   const createNew = useCreateNewFile();
   const [newSheet, setNewSheet] = useState(false);
 
@@ -357,6 +360,10 @@ export function FilesPanel() {
       if (editorOf(item.name)) a.push({ key: "edit", label: t("editor.edit"), icon: <FilePen className="size-4" />, onSelect: () => void edit({ kind: "file", file: item }) });
       a.push({ key: "download", label: tc("download"), icon: <Download className="size-4" />, onSelect: () => downloadFile(item) });
     }
+    const makeSearchable = item.kind === "file" ? searchable.fileAction(item) : searchable.folderAction(item);
+    if (makeSearchable) a.push(makeSearchable);
+    const readAgain = item.kind === "file" ? searchable.readAgainAction(item) : null;
+    if (readAgain) a.push(readAgain);
     a.push(
       { key: "rename", label: tc("rename"), icon: <Pencil className="size-4" />, onSelect: () => setPending({ kind: "rename", item }) },
       { key: "move", label: t("moveTo"), icon: <FolderInput className="size-4" />, onSelect: () => setPending({ kind: "move", ids: [item.id] }) },
@@ -499,10 +506,12 @@ export function FilesPanel() {
     const files = selectedItems.filter((i) => i.kind === "file");
     const actions: FileAction[] = [];
     if (files.length > 0) actions.push({ key: "download", label: tc("download"), icon: <Download className="size-4" />, onSelect: () => files.forEach((i) => downloadFile(i)) });
-    actions.push(
-      { key: "move", label: t("moveTo"), icon: <FolderInput className="size-4" />, onSelect: () => setPending({ kind: "move", ids }) },
-      { key: "trash", label: t("moveToTrash"), icon: <Trash2 className="size-4" />, destructive: true, onSelect: () => toTrash(ids) },
-    );
+    actions.push({ key: "move", label: t("moveTo"), icon: <FolderInput className="size-4" />, onSelect: () => setPending({ kind: "move", ids }) });
+    const makeSearchable = searchable.selectionAction(selectedItems);
+    if (makeSearchable) actions.push(makeSearchable);
+    const readAgain = searchable.selectionReadAgainAction(selectedItems);
+    if (readAgain) actions.push(readAgain);
+    actions.push({ key: "trash", label: t("moveToTrash"), icon: <Trash2 className="size-4" />, destructive: true, onSelect: () => toTrash(ids) });
     return { ...base, actions, tags: { applied: appliedAll, partly: appliedSome, onToggle: (x, on) => tag.mutate({ ids, tagId: x.id, on }) } };
   };
 
@@ -861,6 +870,7 @@ export function FilesPanel() {
           </div>
         )}
         </div>
+        {!virtual && <SearchableJobs />}
         <div className="min-h-0 flex-1 overflow-y-auto" data-testid="files-list">
           {listBody()}
         </div>
@@ -924,6 +934,7 @@ export function FilesPanel() {
         <NewFileSheet kinds={newKinds} onUpload={() => fileInput.current?.click()} onScan={canScan ? scanFlow.run : undefined} onPick={pickNew} onClose={() => setNewSheet(false)} />
       )}
       {scanFlow.dialog}
+      {searchable.dialog}
       {pending?.kind === "newFile" && (
         <NameDialog
           title={t(`new.title.${pending.file.type}`)}

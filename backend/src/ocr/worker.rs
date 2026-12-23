@@ -28,7 +28,9 @@
 //! the reason on stderr when there is nothing to make (a PDF with a text
 //! layer, a signed or encrypted one, more pages than `--max-pages`, no text
 //! found), `EXIT_TIMEOUT` when the pages took longer than the budget (no
-//! partial PDF), else as `--kind image|pdf`.
+//! partial PDF), else as `--kind image|pdf`. With `--probe` (no Tesseract,
+//! nothing written): exit 0 when the PDF is one it would read, `EXIT_SKIP`
+//! with the reason when not (`probe_pdf`); a picture always is.
 
 use std::io::{Read, Write};
 use std::time::{Duration, Instant};
@@ -431,9 +433,13 @@ fn grey_picture(g: &Gray) -> Result<PagePicture, DecodeError> {
     Ok(PagePicture::jpeg(out, g.width, g.height, 1, 0))
 }
 
-/// A PDF of scanned pages with their text added. `Ok(Err(why))`: not one
-/// to make searchable.
-fn searchable_pdf(data: &[u8], max_pages: usize, read: &mut ReadPage<'_>) -> Result<Result<Vec<u8>, String>, DecodeError> {
+/// A PDF and its scanned pages, or why it is not one to make searchable.
+type Scanned = Result<(lopdf::Document, Vec<pdf::ScannedPage>), String>;
+
+/// The PDF `data` and its scanned pages, when it is one to make
+/// searchable. `Ok(Err(why))`: not one (encrypted, signed, a text layer,
+/// no scans, too many pages).
+fn scanned_pdf(data: &[u8], max_pages: usize) -> Result<Scanned, DecodeError> {
     let doc = match pdf::load(data) {
         Ok(doc) => doc,
         Err(DecodeError::Unsupported(why)) => return Ok(Err(why)),
@@ -442,9 +448,25 @@ fn searchable_pdf(data: &[u8], max_pages: usize, read: &mut ReadPage<'_>) -> Res
     if pdf::is_signed(&doc) {
         return Ok(Err("signed PDF".into()));
     }
-    let pages = match pdf::image_only_pages(&doc, max_pages) {
-        Ok(p) => p,
-        Err(why) => return Ok(Err(format!("{why:?}"))),
+    match pdf::image_only_pages(&doc, max_pages) {
+        Ok(pages) => Ok(Ok((doc, pages))),
+        Err(why) => Ok(Err(format!("{why:?}"))),
+    }
+}
+
+/// `--probe`: whether the PDF `data` is one `make_searchable` would read
+/// (scanned pages only, not signed or encrypted), without reading it.
+/// `Ok(Err(why))`: it is not, as `Made::Skip` would say.
+pub fn probe_pdf(data: &[u8], max_pages: usize) -> Result<Result<(), String>, DecodeError> {
+    Ok(scanned_pdf(data, max_pages)?.map(|_| ()))
+}
+
+/// A PDF of scanned pages with their text added. `Ok(Err(why))`: not one
+/// to make searchable.
+fn searchable_pdf(data: &[u8], max_pages: usize, read: &mut ReadPage<'_>) -> Result<Result<Vec<u8>, String>, DecodeError> {
+    let (doc, pages) = match scanned_pdf(data, max_pages)? {
+        Ok(found) => found,
+        Err(why) => return Ok(Err(why)),
     };
     let (mut texts, mut decoded, mut first_error) = (Vec::new(), 0usize, None);
     for p in &pages {
@@ -501,6 +523,24 @@ pub fn run(args: &[String]) -> i32 {
     if let Err(e) = std::io::stdin().lock().read_to_end(&mut data) {
         eprintln!("reading the input: {e}");
         return 1;
+    }
+    // A quick look, no Tesseract: is this PDF a scan to make searchable?
+    // (A picture always is.)
+    if searchable && args.iter().any(|a| a == "--probe") {
+        if kind == Kind::Image {
+            return 0;
+        }
+        return match probe_pdf(&data, opts.max_pages) {
+            Ok(Ok(())) => 0,
+            Ok(Err(why)) => {
+                eprintln!("{why}");
+                EXIT_SKIP
+            }
+            Err(e) => {
+                eprintln!("{e}");
+                EXIT_UNREADABLE
+            }
+        };
     }
     let tessdata = arg("--tessdata").unwrap_or("/usr/share/rave/tessdata").to_string();
     let langs = arg("--langs").unwrap_or("eng").to_string();
@@ -860,6 +900,11 @@ pub(crate) mod tests {
         // A PDF with text of its own is left alone.
         let typed = pdf_with_images(vec![img()], Some("Offert: this PDF has its own text layer, Rave reads it."));
         assert_eq!(make_fake(&typed, Kind::Pdf), Made::Skip("HasText".into()));
+        // The probe says the same without reading a page.
+        assert_eq!(probe_pdf(&scan, 20).unwrap(), Ok(()));
+        assert_eq!(probe_pdf(&typed, 20).unwrap(), Err("HasText".into()));
+        assert_eq!(probe_pdf(&scan, 1).unwrap(), Err("TooManyPages".into()));
+        assert!(probe_pdf(b"%PDF-1.4 not really", 20).is_err());
         // Signed: never changed.
         let mut doc = lopdf::Document::load_mem(&scan).unwrap();
         let form = doc.add_object(dictionary! { "SigFlags" => 3, "Fields" => Vec::<lopdf::Object>::new() });
@@ -867,6 +912,7 @@ pub(crate) mod tests {
         let mut signed = Vec::new();
         doc.save_to(&mut signed).unwrap();
         assert_eq!(make_fake(&signed, Kind::Pdf), Made::Skip("signed PDF".into()));
+        assert_eq!(probe_pdf(&signed, 20).unwrap(), Err("signed PDF".into()));
         // Too many pages, no text found, out of time, no Tesseract.
         let o = Options { max_pages: 1, ..opts(Kind::Pdf) };
         assert_eq!(make_searchable(&scan, &o, || Ok(FakeLayout)), Made::Skip("TooManyPages".into()));

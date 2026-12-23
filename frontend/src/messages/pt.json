@@ -1918,6 +1918,11 @@
         "description": "Guardar digitalizações e fotos de documentos como PDF pesquisáveis",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf pesquisável, digitalização, arquivo, camada de texto"
       },
+      "searchableExisting": {
+        "label": "Tornar pesquisáveis as digitalizações existentes",
+        "description": "PDFs pesquisáveis das digitalizações que já estão em Arquivos",
+        "keywords": "make existing scans searchable, digitalizações existentes, digitalizações antigas, pdf pesquisável, ocr, camada de texto"
+      },
       "scanFolders": {
         "label": "Pastas de digitalização",
         "description": "Pastas e marcadores para digitalizações e atalhos no ícone do app",
@@ -3696,7 +3701,14 @@
           "move": "Mover para pasta",
           "field": "Definir campo"
         }
-      }
+      },
+      "existing": "Tornar pesquisáveis as digitalizações existentes",
+      "existingHint": "Digitalizações e fotos de documentos que já estão em Arquivos: cada uma recebe um PDF pesquisável como nova versão, em segundo plano.",
+      "existingButton": "Iniciar",
+      "askTitle": "Tornar pesquisáveis também as digitalizações existentes?",
+      "askText": "A opção vale para arquivos adicionados ou alterados a partir de agora. O Rave também pode tornar pesquisáveis, em segundo plano, as digitalizações e fotos de documentos que já estão em Arquivos; os originais ficam como a versão anterior.",
+      "askAll": "Tornar pesquisáveis as digitalizações existentes",
+      "askSkip": "Agora não"
     },
     "activity": {
       "title": "Atividade",
@@ -7125,6 +7137,36 @@
       "saveTo": "Salvar em {name}",
       "taggedWith": "Marcador {tag}"
     },
+    "searchable": {
+      "make": "Tornar pesquisável",
+      "readAgain": "Ler o texto novamente",
+      "makeFolder": "Tornar pesquisáveis as digitalizações desta pasta…",
+      "folderTitle": "Tornar pesquisáveis as digitalizações em {name}",
+      "folderText": "Imagens e PDFs digitalizados sem texto recebem um PDF pesquisável como nova versão, em segundo plano. O original fica como a versão anterior; restaure-a para recuperá-lo.",
+      "subfolders": "Incluir subpastas",
+      "started": "Tornando as digitalizações pesquisáveis em segundo plano",
+      "startFailed": "Não foi possível iniciar",
+      "readAgainStarted": "A ler o texto novamente em segundo plano",
+      "readAgainFailed": "Não foi possível ler o texto novamente",
+      "running": "Tornando as digitalizações pesquisáveis: {done} de {total}",
+      "stopping": "Parando…",
+      "done": "Digitalizações tornadas pesquisáveis",
+      "failed": "Parado: {error}",
+      "stopped": "Parado em {done} de {total}",
+      "in": "em {name}",
+      "stop": "Parar",
+      "resume": "Retomar",
+      "dismiss": "Fechar",
+      "progress": "Progresso",
+      "counts": {
+        "made": "{count, plural, one {# tornado pesquisável} other {# tornados pesquisáveis}}",
+        "alreadyText": "{count, plural, one {# já tinha texto} other {# já tinham texto}}",
+        "notReadable": "{count, plural, one {# não é uma digitalização legível} other {# não são digitalizações legíveis}}",
+        "tooLarge": "{count, plural, one {# grande demais} other {# grandes demais}}",
+        "quotaFull": "{count, plural, one {# não coube na cota} other {# não couberam na cota}}",
+        "failed": "{count, plural, one {# falhou (tente mais tarde)} other {# falharam (tente mais tarde)}}"
+      }
+    },
     "cannotMoveIntoItself": "Uma pasta não pode ser movida para dentro de si mesma nem de uma pasta dentro dela.",
     "saveToFilesTitle": "Salvar em Arquivos",
     "saveToDefault": "Salvar em «Meus arquivos › Saved from mail»",
@@ -7272,6 +7314,8 @@
       "madeSearchable": "Tornado pesquisável",
       "madeSearchableFrom": "de {name}",
       "madeSearchableHint": "Um PDF pesquisável feito a partir da versão anterior",
+      "makeSearchableHint": "Criar um PDF pesquisável desta digitalização como nova versão; o original fica como a versão anterior",
+      "readAgainHint": "Executar novamente o reconhecimento de texto (OCR) neste ficheiro, para a pesquisa",
       "downloadVersion": "Baixar a versão de {date}",
       "pin": "Manter esta versão",
       "unpin": "Deixar de manter esta versão",

@@ -97,6 +97,22 @@ pub fn changed(user: &str) {
     });
 }
 
+/// *Read the text again*: the contents `shas` are read again (the OCR
+/// again for scans and pictures), before the backfill. Returns how many
+/// files were queued; 0 when the user has no index yet.
+pub async fn read_again(engine: &Arc<SearchEngine>, user: &str, shas: Vec<String>) -> Result<usize, String> {
+    if shas.is_empty() || !engine.has_files_index(user) {
+        return Ok(0);
+    }
+    let (engine, u) = (engine.clone(), user.to_string());
+    let n = tokio::task::spawn_blocking(move || engine.open_files_index(&u)?.requeue_shas(&shas)).await.map_err(|e| e.to_string())??;
+    if n > 0 {
+        WAITING.lock().unwrap_or_else(|e| e.into_inner()).insert(user.to_string());
+        WAKE.notify_one();
+    }
+    Ok(n)
+}
+
 /// The users' Files indexes, with the backfill and the reader. Only with
 /// `FILES_ENABLED`.
 pub fn spawn(config: Arc<AppConfig>, engine: Arc<SearchEngine>, pools: Arc<DbPoolManager>) {

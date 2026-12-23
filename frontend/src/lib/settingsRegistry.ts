@@ -411,6 +411,7 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "notes", id: "setting-notes-export", key: "notesExport", requires: "notebook" },
   // Files
   { tab: "files", id: "setting-searchable-pdf", key: "searchablePdf", requires: "files" },
+  { tab: "files", id: "setting-searchable-existing", key: "searchableExisting", requires: "files" },
   { tab: "files", id: "setting-scan-folders", key: "scanFolders", requires: "files" },
   { tab: "files", id: "setting-files-retention", key: "filesRetention", requires: "files" },
   { tab: "files", id: "setting-files-duplicates", key: "filesDuplicates", requires: "files" },

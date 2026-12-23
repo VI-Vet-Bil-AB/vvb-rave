@@ -1918,6 +1918,11 @@
         "description": "Salva scansioni e foto di documenti come PDF ricercabili",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf ricercabile, scansione, archivio, livello di testo"
       },
+      "searchableExisting": {
+        "label": "Rendi ricercabili le scansioni esistenti",
+        "description": "PDF ricercabili delle scansioni già in File",
+        "keywords": "make existing scans searchable, scansioni esistenti, vecchie scansioni, pdf ricercabile, ocr, livello di testo"
+      },
       "scanFolders": {
         "label": "Cartelle di scansione",
         "description": "Cartelle ed etichette per le scansioni e scorciatoie sull’icona dell’app",
@@ -3696,7 +3701,14 @@
           "move": "Sposta nella cartella",
           "field": "Imposta campo"
         }
-      }
+      },
+      "existing": "Rendi ricercabili le scansioni esistenti",
+      "existingHint": "Scansioni e foto di documenti già in File: ognuna riceve un PDF ricercabile come nuova versione, in background.",
+      "existingButton": "Avvia",
+      "askTitle": "Rendere ricercabili anche le scansioni esistenti?",
+      "askText": "L’opzione vale per i file aggiunti o modificati da ora in poi. Rave può anche rendere ricercabili, in background, le scansioni e le foto di documenti già in File; gli originali restano come versione precedente.",
+      "askAll": "Rendi ricercabili le scansioni esistenti",
+      "askSkip": "Non ora"
     },
     "activity": {
       "title": "Attività",
@@ -7125,6 +7137,36 @@
       "saveTo": "Salva in {name}",
       "taggedWith": "Etichetta {tag}"
     },
+    "searchable": {
+      "make": "Rendi ricercabile",
+      "readAgain": "Rileggi il testo",
+      "makeFolder": "Rendi ricercabili le scansioni di questa cartella…",
+      "folderTitle": "Rendi ricercabili le scansioni in {name}",
+      "folderText": "Immagini e PDF scansionati senza testo ricevono un PDF ricercabile come nuova versione, in background. L’originale resta come versione precedente; ripristinala per riaverlo.",
+      "subfolders": "Includi le sottocartelle",
+      "started": "Le scansioni vengono rese ricercabili in background",
+      "startFailed": "Impossibile avviare",
+      "readAgainStarted": "Rilettura del testo in background",
+      "readAgainFailed": "Impossibile rileggere il testo",
+      "running": "Scansioni rese ricercabili: {done} di {total}",
+      "stopping": "Arresto…",
+      "done": "Scansioni rese ricercabili",
+      "failed": "Fermato: {error}",
+      "stopped": "Fermato a {done} di {total}",
+      "in": "in {name}",
+      "stop": "Ferma",
+      "resume": "Riprendi",
+      "dismiss": "Chiudi",
+      "progress": "Avanzamento",
+      "counts": {
+        "made": "{count, plural, one {# reso ricercabile} other {# resi ricercabili}}",
+        "alreadyText": "{count, plural, one {# aveva già testo} other {# avevano già testo}}",
+        "notReadable": "{count, plural, one {# non è una scansione leggibile} other {# non sono scansioni leggibili}}",
+        "tooLarge": "{count, plural, one {# troppo grande} other {# troppo grandi}}",
+        "quotaFull": "{count, plural, one {# non entrava nella quota} other {# non entravano nella quota}}",
+        "failed": "{count, plural, one {# non riuscito (riprova più tardi)} other {# non riusciti (riprova più tardi)}}"
+      }
+    },
     "cannotMoveIntoItself": "Una cartella non può essere spostata in se stessa né in una cartella al suo interno.",
     "saveToFilesTitle": "Salva in File",
     "saveToDefault": "Salva in «I miei file › Saved from mail»",
@@ -7272,6 +7314,8 @@
       "madeSearchable": "Reso ricercabile",
       "madeSearchableFrom": "da {name}",
       "madeSearchableHint": "Un PDF ricercabile creato dalla versione precedente",
+      "makeSearchableHint": "Crea un PDF ricercabile di questa scansione come nuova versione; l’originale resta come versione precedente",
+      "readAgainHint": "Esegui di nuovo il riconoscimento del testo (OCR) su questo file, per la ricerca",
       "downloadVersion": "Scarica la versione del {date}",
       "pin": "Conserva questa versione",
       "unpin": "Smetti di conservare questa versione",

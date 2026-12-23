@@ -1918,6 +1918,11 @@
         "description": "Spara skanningar och foton av dokument som sökbara PDF:er",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, sökbar pdf, skanning, skanna, arkiv, textlager"
       },
+      "searchableExisting": {
+        "label": "Gör befintliga skanningar sökbara",
+        "description": "Sökbara PDF:er av skanningarna som redan finns i Filer",
+        "keywords": "make existing scans searchable, gör befintliga skanningar sökbara, befintliga filer, gamla skanningar, sökbar pdf, ocr, textlager"
+      },
       "scanFolders": {
         "label": "Skanningsmappar",
         "description": "Mappar och taggar för skanningar, och genvägar på appikonen",
@@ -3696,7 +3701,14 @@
           "move": "Flytta till mapp",
           "field": "Sätt fält"
         }
-      }
+      },
+      "existing": "Gör befintliga skanningar sökbara",
+      "existingHint": "Skanningar och foton av dokument som redan finns i Filer: var och en får en sökbar PDF som ny version, i bakgrunden.",
+      "existingButton": "Starta",
+      "askTitle": "Göra befintliga skanningar sökbara också?",
+      "askText": "Inställningen gäller filer som läggs till eller ändras från och med nu. Rave kan också göra skanningarna och fotona av dokument som redan finns i Filer sökbara, i bakgrunden; originalen finns kvar som versionen före.",
+      "askAll": "Gör befintliga skanningar sökbara",
+      "askSkip": "Inte nu"
     },
     "activity": {
       "title": "Aktivitet",
@@ -7125,6 +7137,36 @@
       "saveTo": "Spara i {name}",
       "taggedWith": "Taggas {tag}"
     },
+    "searchable": {
+      "make": "Gör sökbar",
+      "readAgain": "Läs texten igen",
+      "makeFolder": "Gör skanningar i den här mappen sökbara…",
+      "folderTitle": "Gör skanningarna i {name} sökbara",
+      "folderText": "Bilder och skannade PDF:er utan text får en sökbar PDF som ny version, i bakgrunden. Originalet finns kvar som versionen före; återställ den för att få tillbaka det.",
+      "subfolders": "Ta med undermappar",
+      "started": "Gör skanningar sökbara i bakgrunden",
+      "startFailed": "Kunde inte starta",
+      "readAgainStarted": "Läser texten igen i bakgrunden",
+      "readAgainFailed": "Kunde inte läsa texten igen",
+      "running": "Gör skanningar sökbara: {done} av {total}",
+      "stopping": "Stoppar…",
+      "done": "Skanningar gjorda sökbara",
+      "failed": "Stoppad: {error}",
+      "stopped": "Stoppad vid {done} av {total}",
+      "in": "i {name}",
+      "stop": "Stoppa",
+      "resume": "Fortsätt",
+      "dismiss": "Stäng",
+      "progress": "Förlopp",
+      "counts": {
+        "made": "{count, plural, one {# gjord sökbar} other {# gjorda sökbara}}",
+        "alreadyText": "{count, plural, one {# hade redan text} other {# hade redan text}}",
+        "notReadable": "{count, plural, one {# inte en läsbar skanning} other {# inte läsbara skanningar}}",
+        "tooLarge": "{count, plural, one {# för stor} other {# för stora}}",
+        "quotaFull": "{count, plural, one {# fick inte plats i kvoten} other {# fick inte plats i kvoten}}",
+        "failed": "{count, plural, one {# misslyckades (försök igen senare)} other {# misslyckades (försök igen senare)}}"
+      }
+    },
     "cannotMoveIntoItself": "En mapp kan inte flyttas in i sig själv eller i en mapp inuti den.",
     "saveToFilesTitle": "Spara i Filer",
     "saveToDefault": "Spara i ”Mina filer › Saved from mail”",
@@ -7272,6 +7314,8 @@
       "madeSearchable": "Gjord sökbar",
       "madeSearchableFrom": "från {name}",
       "madeSearchableHint": "En sökbar PDF gjord av versionen före",
+      "makeSearchableHint": "Gör en sökbar PDF av skanningen som ny version; originalet finns kvar som versionen före",
+      "readAgainHint": "Kör textigenkänning (OCR) på filen igen, för sökningen",
       "downloadVersion": "Ladda ned versionen från {date}",
       "pin": "Behåll den här versionen",
       "unpin": "Sluta behålla den här versionen",

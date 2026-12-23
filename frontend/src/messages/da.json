@@ -1918,6 +1918,11 @@
         "description": "Gem scanninger og fotos af dokumenter som søgbare PDF'er",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, søgbar pdf, scanning, arkiv, tekstlag"
       },
+      "searchableExisting": {
+        "label": "Gør eksisterende scanninger søgbare",
+        "description": "Søgbare PDF'er af scanningerne, der allerede er i Filer",
+        "keywords": "make existing scans searchable, eksisterende scanninger, gamle scanninger, søgbar pdf, ocr, tekstlag"
+      },
       "scanFolders": {
         "label": "Scanningsmapper",
         "description": "Mapper og etiketter til scanninger og genveje på appikonet",
@@ -3696,7 +3701,14 @@
           "move": "Flyt til mappe",
           "field": "Angiv felt"
         }
-      }
+      },
+      "existing": "Gør eksisterende scanninger søgbare",
+      "existingHint": "Scanninger og fotos af dokumenter, der allerede er i Filer: hver får en søgbar PDF som ny version, i baggrunden.",
+      "existingButton": "Start",
+      "askTitle": "Også gøre eksisterende scanninger søgbare?",
+      "askText": "Indstillingen gælder filer, der tilføjes eller ændres fra nu af. Rave kan også gøre de scanninger og fotos af dokumenter, der allerede er i Filer, søgbare i baggrunden; originalerne bliver som versionen før.",
+      "askAll": "Gør eksisterende scanninger søgbare",
+      "askSkip": "Ikke nu"
     },
     "activity": {
       "title": "Aktivitet",
@@ -7125,6 +7137,36 @@
       "saveTo": "Gem i {name}",
       "taggedWith": "Får etiketten {tag}"
     },
+    "searchable": {
+      "make": "Gør søgbar",
+      "readAgain": "Læs teksten igen",
+      "makeFolder": "Gør scanninger i denne mappe søgbare…",
+      "folderTitle": "Gør scanningerne i {name} søgbare",
+      "folderText": "Billeder og scannede PDF'er uden tekst får en søgbar PDF som ny version, i baggrunden. Originalen bliver som versionen før; gendan den for at få den tilbage.",
+      "subfolders": "Medtag undermapper",
+      "started": "Gør scanninger søgbare i baggrunden",
+      "startFailed": "Kunne ikke starte",
+      "readAgainStarted": "Læser teksten igen i baggrunden",
+      "readAgainFailed": "Kunne ikke læse teksten igen",
+      "running": "Gør scanninger søgbare: {done} af {total}",
+      "stopping": "Stopper…",
+      "done": "Scanninger gjort søgbare",
+      "failed": "Stoppet: {error}",
+      "stopped": "Stoppet ved {done} af {total}",
+      "in": "i {name}",
+      "stop": "Stop",
+      "resume": "Fortsæt",
+      "dismiss": "Luk",
+      "progress": "Forløb",
+      "counts": {
+        "made": "{count, plural, one {# gjort søgbar} other {# gjort søgbare}}",
+        "alreadyText": "{count, plural, one {# havde allerede tekst} other {# havde allerede tekst}}",
+        "notReadable": "{count, plural, one {# ikke en læsbar scanning} other {# ikke læsbare scanninger}}",
+        "tooLarge": "{count, plural, one {# for stor} other {# for store}}",
+        "quotaFull": "{count, plural, one {# var ikke plads til i kvoten} other {# var ikke plads til i kvoten}}",
+        "failed": "{count, plural, one {# mislykkedes (prøv igen senere)} other {# mislykkedes (prøv igen senere)}}"
+      }
+    },
     "cannotMoveIntoItself": "En mappe kan ikke flyttes ind i sig selv eller i en mappe inde i den.",
     "saveToFilesTitle": "Gem i Filer",
     "saveToDefault": "Gem i “Mine filer › Saved from mail”",
@@ -7272,6 +7314,8 @@
       "madeSearchable": "Gjort søgbar",
       "madeSearchableFrom": "fra {name}",
       "madeSearchableHint": "En søgbar PDF lavet af versionen før",
+      "makeSearchableHint": "Lav en søgbar PDF af scanningen som ny version; originalen bliver som versionen før",
+      "readAgainHint": "Kør tekstgenkendelse (OCR) på filen igen, til søgningen",
       "downloadVersion": "Download versionen fra {date}",
       "pin": "Behold denne version",
       "unpin": "Hold op med at beholde denne version",

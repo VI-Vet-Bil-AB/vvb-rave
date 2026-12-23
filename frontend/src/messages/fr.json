@@ -1918,6 +1918,11 @@
         "description": "Enregistrer les numérisations et photos de documents en PDF consultables",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, pdf consultable, numérisation, archive, couche de texte"
       },
+      "searchableExisting": {
+        "label": "Rendre consultables les numérisations existantes",
+        "description": "Des PDF consultables des numérisations déjà dans Fichiers",
+        "keywords": "make existing scans searchable, numérisations existantes, anciennes numérisations, pdf consultable, ocr, couche de texte"
+      },
       "scanFolders": {
         "label": "Dossiers de scan",
         "description": "Dossiers et étiquettes pour les scans, et raccourcis sur l’icône de l’app",
@@ -3696,7 +3701,14 @@
           "move": "Déplacer vers un dossier",
           "field": "Définir un champ"
         }
-      }
+      },
+      "existing": "Rendre consultables les numérisations existantes",
+      "existingHint": "Numérisations et photos de documents déjà dans Fichiers : chacune reçoit un PDF consultable comme nouvelle version, en arrière-plan.",
+      "existingButton": "Démarrer",
+      "askTitle": "Rendre aussi consultables les numérisations existantes ?",
+      "askText": "Le réglage vaut pour les fichiers ajoutés ou modifiés à partir de maintenant. Rave peut aussi rendre consultables, en arrière-plan, les numérisations et photos de documents déjà dans Fichiers ; les originaux restent la version précédente.",
+      "askAll": "Rendre consultables les numérisations existantes",
+      "askSkip": "Pas maintenant"
     },
     "activity": {
       "title": "Activité",
@@ -7125,6 +7137,36 @@
       "saveTo": "Enregistrer dans {name}",
       "taggedWith": "Étiqueté {tag}"
     },
+    "searchable": {
+      "make": "Rendre consultable",
+      "readAgain": "Relire le texte",
+      "makeFolder": "Rendre consultables les numérisations de ce dossier…",
+      "folderTitle": "Rendre consultables les numérisations de {name}",
+      "folderText": "Les images et les PDF numérisés sans texte reçoivent un PDF consultable comme nouvelle version, en arrière-plan. L’original reste la version précédente ; restaurez-la pour le récupérer.",
+      "subfolders": "Inclure les sous-dossiers",
+      "started": "Les numérisations sont rendues consultables en arrière-plan",
+      "startFailed": "Impossible de démarrer",
+      "readAgainStarted": "Relecture du texte en arrière-plan",
+      "readAgainFailed": "Impossible de relire le texte",
+      "running": "Numérisations rendues consultables : {done} sur {total}",
+      "stopping": "Arrêt…",
+      "done": "Numérisations rendues consultables",
+      "failed": "Arrêté : {error}",
+      "stopped": "Arrêté à {done} sur {total}",
+      "in": "dans {name}",
+      "stop": "Arrêter",
+      "resume": "Reprendre",
+      "dismiss": "Fermer",
+      "progress": "Progression",
+      "counts": {
+        "made": "{count, plural, one {# rendu consultable} other {# rendus consultables}}",
+        "alreadyText": "{count, plural, one {# avait déjà du texte} other {# avaient déjà du texte}}",
+        "notReadable": "{count, plural, one {# numérisation illisible} other {# numérisations illisibles}}",
+        "tooLarge": "{count, plural, one {# trop volumineux} other {# trop volumineux}}",
+        "quotaFull": "{count, plural, one {# ne tenait pas dans le quota} other {# ne tenaient pas dans le quota}}",
+        "failed": "{count, plural, one {# échec (réessayez plus tard)} other {# échecs (réessayez plus tard)}}"
+      }
+    },
     "cannotMoveIntoItself": "Un dossier ne peut pas être déplacé dans lui-même ni dans un dossier qu’il contient.",
     "saveToFilesTitle": "Enregistrer dans Fichiers",
     "saveToDefault": "Enregistrer dans « Mes fichiers › Saved from mail »",
@@ -7272,6 +7314,8 @@
       "madeSearchable": "Rendu consultable",
       "madeSearchableFrom": "depuis {name}",
       "madeSearchableHint": "Un PDF consultable créé à partir de la version précédente",
+      "makeSearchableHint": "Créer un PDF consultable de cette numérisation comme nouvelle version ; l’original reste la version précédente",
+      "readAgainHint": "Relancer la reconnaissance de texte (OCR) sur ce fichier, pour la recherche",
       "downloadVersion": "Télécharger la version du {date}",
       "pin": "Conserver cette version",
       "unpin": "Ne plus conserver cette version",

@@ -45,6 +45,7 @@ pub mod retention;
 pub mod retention_lock;
 pub mod scan_folders;
 pub mod searchable;
+pub mod searchable_job;
 pub mod share_views;
 pub mod sharing;
 pub mod store;

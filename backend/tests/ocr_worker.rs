@@ -73,4 +73,21 @@ fn the_worker_makes_a_searchable_pdf() {
     let again = run("pdf", &out.stdout);
     assert_eq!(again.status.code(), Some(67), "{}", String::from_utf8_lossy(&again.stderr));
     assert!(String::from_utf8_lossy(&again.stderr).contains("HasText"));
+    // The quick look (no Tesseract) says the same; a picture is always one.
+    let probe = |input: &str, data: &[u8]| {
+        let mut child = Command::new(env!("CARGO_BIN_EXE_rav-email-server"))
+            .args(["ocr-worker", "--kind", "searchable", "--input", input, "--probe"])
+            .env_clear()
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped())
+            .spawn()
+            .unwrap();
+        child.stdin.take().unwrap().write_all(data).unwrap();
+        child.wait_with_output().unwrap()
+    };
+    let looked = probe("pdf", &out.stdout);
+    assert_eq!(looked.status.code(), Some(67), "{}", String::from_utf8_lossy(&looked.stderr));
+    assert!(looked.stdout.is_empty());
+    assert_eq!(probe("image", &photo).status.code(), Some(0));
 }

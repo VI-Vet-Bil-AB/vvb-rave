@@ -69,6 +69,7 @@ describe("settings registry", () => {
     }
     expect(top("Reindex")).toBe("Status › Rebuild search index");
     expect(top("searchable pdf")).toBe("Files › Make scans searchable");
+    expect(top("make existing scans searchable")).toBe("Files › Make existing scans searchable");
     expect(top("scan folders")).toBe("Files › Scan folders");
     for (const q of ["scan", "presets", "shortcut", "home screen"]) {
       expect(searchSettings(q, () => true).some((e) => e.id === "setting-scan-folders"), q).toBe(true);

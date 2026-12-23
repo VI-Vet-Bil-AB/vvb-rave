@@ -1918,6 +1918,11 @@
         "description": "Tallenna skannaukset ja asiakirjojen valokuvat haettavina PDF-tiedostoina",
         "keywords": "searchable pdf, ocr, scan, archive, paperless, haettava pdf, skannaus, arkisto, tekstikerros"
       },
+      "searchableExisting": {
+        "label": "Tee olemassa olevista skannauksista haettavia",
+        "description": "Haettavat PDF:t Tiedostoissa jo olevista skannauksista",
+        "keywords": "make existing scans searchable, olemassa olevat skannaukset, vanhat skannaukset, haettava pdf, ocr, tekstikerros"
+      },
       "scanFolders": {
         "label": "Skannauskansiot",
         "description": "Kansiot ja tunnisteet skannauksille sekä pikakuvakkeet sovelluksen kuvakkeessa",
@@ -3696,7 +3701,14 @@
           "move": "Siirrä kansioon",
           "field": "Aseta kenttä"
         }
-      }
+      },
+      "existing": "Tee olemassa olevista skannauksista haettavia",
+      "existingHint": "Skannaukset ja asiakirjojen valokuvat, jotka ovat jo Tiedostoissa: kukin saa uudeksi versioksi haettavan PDF:n taustalla.",
+      "existingButton": "Aloita",
+      "askTitle": "Tehdäänkö myös olemassa olevista skannauksista haettavia?",
+      "askText": "Asetus koskee tiedostoja, jotka lisätään tai joita muutetaan tästä eteenpäin. Rave voi tehdä myös jo Tiedostoissa olevista skannauksista ja asiakirjojen valokuvista haettavia taustalla; alkuperäiset jäävät edelliseksi versioksi.",
+      "askAll": "Tee olemassa olevista skannauksista haettavia",
+      "askSkip": "Ei nyt"
     },
     "activity": {
       "title": "Toiminta",
@@ -7125,6 +7137,36 @@
       "saveTo": "Tallenna kohteeseen {name}",
       "taggedWith": "Tunniste {tag}"
     },
+    "searchable": {
+      "make": "Tee haettavaksi",
+      "readAgain": "Lue teksti uudelleen",
+      "makeFolder": "Tee tämän kansion skannauksista haettavia…",
+      "folderTitle": "Tee kansion {name} skannauksista haettavia",
+      "folderText": "Kuvat ja skannatut PDF-tiedostot, joissa ei ole tekstiä, saavat uudeksi versioksi haettavan PDF:n taustalla. Alkuperäinen jää edelliseksi versioksi; palauta se saadaksesi sen takaisin.",
+      "subfolders": "Mukaan alikansiot",
+      "started": "Skannauksista tehdään haettavia taustalla",
+      "startFailed": "Ei voitu aloittaa",
+      "readAgainStarted": "Luetaan tekstiä uudelleen taustalla",
+      "readAgainFailed": "Tekstiä ei voitu lukea uudelleen",
+      "running": "Skannauksista tehdään haettavia: {done}/{total}",
+      "stopping": "Pysäytetään…",
+      "done": "Skannauksista tehty haettavia",
+      "failed": "Pysäytetty: {error}",
+      "stopped": "Pysäytetty kohdassa {done}/{total}",
+      "in": "kansiossa {name}",
+      "stop": "Pysäytä",
+      "resume": "Jatka",
+      "dismiss": "Sulje",
+      "progress": "Edistyminen",
+      "counts": {
+        "made": "{count, plural, one {# tehty haettavaksi} other {# tehty haettaviksi}}",
+        "alreadyText": "{count, plural, one {# sisälsi jo tekstiä} other {# sisälsi jo tekstiä}}",
+        "notReadable": "{count, plural, one {# ei luettava skannaus} other {# ei luettavia skannauksia}}",
+        "tooLarge": "{count, plural, one {# liian suuri} other {# liian suuria}}",
+        "quotaFull": "{count, plural, one {# ei mahtunut kiintiöön} other {# ei mahtunut kiintiöön}}",
+        "failed": "{count, plural, one {# epäonnistui (yritä myöhemmin)} other {# epäonnistui (yritä myöhemmin)}}"
+      }
+    },
     "cannotMoveIntoItself": "Kansiota ei voi siirtää itseensä eikä sen sisällä olevaan kansioon.",
     "saveToFilesTitle": "Tallenna Tiedostoihin",
     "saveToDefault": "Tallenna kansioon ”Omat tiedostot › Saved from mail”",
@@ -7272,6 +7314,8 @@
       "madeSearchable": "Tehty haettavaksi",
       "madeSearchableFrom": "tiedostosta {name}",
       "madeSearchableHint": "Haettava PDF, tehty edellisestä versiosta",
+      "makeSearchableHint": "Tee tästä skannauksesta haettava PDF uudeksi versioksi; alkuperäinen jää edelliseksi versioksi",
+      "readAgainHint": "Suorita tekstintunnistus (OCR) tälle tiedostolle uudelleen hakua varten",
       "downloadVersion": "Lataa versio ajalta {date}",
       "pin": "Säilytä tämä versio",
       "unpin": "Lopeta tämän version säilyttäminen",

@@ -168,6 +168,9 @@ async fn names_taken_scanned_pdfs_and_copies() {
     let t = fx.add("offer.pdf", &typed, typed.len() as u64).await;
     let skip = ocr("cat >/dev/null; echo HasText >&2; exit 67");
     assert_eq!(fx.after_read(&typed, "application/pdf", TEXT, &skip).await, Outcome::Skipped("HasText".into()));
+    // What the worker found is kept: *Make searchable* is not offered on it.
+    let typed_sha = sha(&typed);
+    assert_eq!(fx.q(move |c| Ok(look(c, &typed_sha)?)).await, Some(Look::Text));
     let failing = ocr("cat >/dev/null; exit 3");
     assert!(matches!(fx.after_read(&typed, "application/pdf", TEXT, &failing).await, Outcome::Failed(_)));
     assert_eq!(fx.file(t.id).await.1.len(), 1);
@@ -196,4 +199,18 @@ fn extensions() {
     assert_eq!(with_ext(".hidden", "pdf"), ".hidden.pdf");
     assert_eq!(with_ext("receipt.pdf", ""), "receipt");
     assert_eq!(ext_of("a.b.TIFF"), "TIFF");
+}
+
+#[test]
+fn what_the_worker_says_it_skipped() {
+    assert_eq!(Look::of_skip("HasText"), Look::Text);
+    assert_eq!(Look::of_skip("page 2: bad image\nTooManyPages"), Look::TooLarge);
+    assert_eq!(Look::of_skip("the PDF is over 100 bytes"), Look::TooLarge);
+    for why in ["signed PDF", "encrypted PDF", "NoScans", "no text found", ""] {
+        assert_eq!(Look::of_skip(why), Look::NotReadable, "{why}");
+    }
+    for l in [Look::Scan, Look::Text, Look::NotReadable, Look::TooLarge] {
+        assert_eq!(Look::parse(l.as_str()), Some(l));
+    }
+    assert_eq!(Look::parse("other"), None);
 }
