@@ -55,22 +55,97 @@ pub async fn qr_codes(config: &AppConfig, pools: &Arc<DbPoolManager>, user: &str
     }
 }
 
-/// Read file `id`'s QR codes and write the payment details they and its
-/// `text` give (`super::apply::apply`). The fields set; 0 when it has no
-/// payment QR code (what the text gave stays).
-pub async fn with_qr_codes(config: &AppConfig, pools: &Arc<DbPoolManager>, user: &str, id: i64, text: &str, lang: &'static str, recreate: bool) -> Result<usize, String> {
-    let codes = qr_codes(config, pools, user, id).await;
-    let today = chrono::Utc::now().date_naive();
-    if !codes.iter().any(|c| super::qr::read(c, today).is_some()) {
-        return Ok(0);
+/// File `id`'s payment QR codes: `known` (kept for its content), else read
+/// now (none when it is not a PDF or picture).
+async fn codes_for(config: &AppConfig, pools: &Arc<DbPoolManager>, user: &str, id: i64, known: Option<Vec<String>>, today: chrono::NaiveDate) -> Vec<String> {
+    match known {
+        Some(k) => k,
+        None => super::found::payment_codes(qr_codes(config, pools, user, id).await, today),
     }
-    let d = super::read(text, &codes, today);
+}
+
+/// Read file `id`'s QR codes (unless known for its content) and keep what
+/// they and its `text` give (`super::found`); write it to the fields
+/// (`super::apply::apply`) when `force` (an invoice, or a rule said so) or
+/// when it is strong (`super::Found::strong`). The fields set; 0 when it
+/// has no payment QR code (what the text gave stays).
+pub async fn with_qr_codes(config: &AppConfig, pools: &Arc<DbPoolManager>, user: &str, id: i64, text: &str, lang: &'static str, force: bool) -> Result<usize, String> {
+    let today = chrono::Utc::now().date_naive();
+    let known = crate::db::pool::with_user_db(pools, user, move |c| {
+        let Some(sha) = super::found::current_sha(c, id).map_err(|e| format!("{e:?}"))? else { return Ok(None) };
+        let known = super::found::known_codes(c, id, &sha).map_err(|e| format!("{e:?}"))?;
+        Ok(Some((sha, known)))
+    })
+    .await?;
+    let Some((sha, known)) = known else { return Ok(0) };
+    let codes = codes_for(config, pools, user, id, known, today).await;
+    let found = super::read_found(text, &codes, today);
     let now = chrono::Utc::now().timestamp();
+    let text = text.to_string();
     crate::db::pool::with_user_db(pools, user, move |c| {
         let tx = crate::db::write_tx(c).map_err(|e| e.to_string())?;
-        let n = super::apply::apply(&tx, id, &d, lang, recreate, now).map_err(|e| format!("{e:?}"))?;
+        // Changed meanwhile: what its new content gives is read when it comes.
+        if super::found::current_sha(&tx, id).ok().flatten().as_deref() != Some(sha.as_str()) {
+            return Ok(0);
+        }
+        super::found::store(&tx, id, &sha, &text, Some(codes.clone()), &found).map_err(|e| format!("{e:?}"))?;
+        let n = if !codes.is_empty() && (force || found.strong()) {
+            super::apply::apply(&tx, id, &found.details, lang, false, now).map_err(|e| format!("{e:?}"))?
+        } else {
+            0
+        };
         tx.commit().map_err(|e| e.to_string())?;
         Ok(n)
     })
     .await
+}
+
+/// What was found in file `id` whose text is `text`, for its details: kept
+/// from before when its content and text are the same, else read now (its
+/// QR codes too, once per content) and kept. Nothing is written to the
+/// fields. `None`: a folder, or an empty file.
+pub async fn details(config: &AppConfig, pools: &Arc<DbPoolManager>, user: &str, id: i64, text: String) -> Result<Option<super::found::PaymentDetails>, crate::files::docs::store::DocError> {
+    use crate::files::docs::store::DocError;
+    let db = DocError::Db;
+    let cached = crate::db::pool::with_user_db(pools, user, move |c| Ok(known(c, id)))
+    .await
+    .map_err(db)??;
+    let Some((sha, ct, cached)) = cached else { return Ok(None) };
+    let key = super::found::text_key(&text);
+    let pictured = qr_input(&ct).is_some();
+    if let Some(c) = &cached
+        && c.sha == sha
+        && c.text == key
+        && (c.qr.is_some() || !pictured)
+    {
+        let (items, strong) = (c.items.clone(), c.strong);
+        return crate::db::pool::with_user_db(pools, user, move |conn| Ok(super::found::view(conn, id, items, strong)))
+            .await
+            .map_err(db)?
+            .map(Some);
+    }
+    let today = chrono::Utc::now().date_naive();
+    let known = cached.filter(|c| c.sha == sha).and_then(|c| c.qr).or_else(|| (!pictured).then(Vec::new));
+    let codes = codes_for(config, pools, user, id, known, today).await;
+    let found = super::read_found(&text, &codes, today);
+    crate::db::pool::with_user_db(pools, user, move |conn| {
+        // Not kept (a read-only database): shown all the same.
+        if let Err(e) = super::found::store(conn, id, &sha, &text, Some(codes), &found) {
+            tracing::debug!(error = ?e, "Files: the payment details found in a file could not be kept");
+        }
+        Ok(super::found::view(conn, id, super::found::items_of(&found), found.strong()))
+    })
+    .await
+    .map_err(db)?
+    .map(Some)
+}
+
+/// File `id`'s content (sha-256), its type and what is kept for it; `None`
+/// for a folder or an empty file.
+#[allow(clippy::type_complexity)]
+fn known(c: &rusqlite::Connection, id: i64) -> crate::files::docs::store::R<Option<(String, String, Option<super::found::Cached>)>> {
+    let Some(sha) = super::found::current_sha(c, id)? else { return Ok(None) };
+    let f = crate::files::db::get_live(c, id)?;
+    let ct = crate::search::mime::effective_type(&f.mime, Some(&f.name));
+    Ok(Some((sha, ct, super::found::cached(c, id)?)))
 }

@@ -7,10 +7,15 @@
 //! text comes for it later (OCR turned on, the readers changed, a searchable
 //! PDF made of it): its date, and the rules only its text makes match.
 //!
-//! Invoices (a document type named Invoice, Faktura, Rechnung, …, or a rule
-//! with the action *Read payment details*) get their payment details read
-//! from the text here, and from their QR codes after ([`process`]: the
-//! OCR worker decodes them outside the database transaction).
+//! Every file with text has its payment details looked for here, and in its
+//! QR codes after when the text gave any ([`process`]: the OCR worker
+//! decodes them outside the database transaction); what is found is kept
+//! for the *Payment* section of its details (`payment::found`). Invoices (a
+//! document type named Invoice, Faktura, Rechnung, …, or a rule with the
+//! action *Read payment details*) get what is found written to the payment
+//! fields; other files only what is strong (`payment::Found::strong`: a
+//! checked account or a QR code or payment slip line, with an amount or a
+//! due date).
 //!
 //! Called by the Files text reader (`crate::files::text`) after each
 //! reconcile and each content read; the realtime event goes out through
@@ -60,15 +65,18 @@ pub struct Processed {
     pub files: Vec<i64>,
     /// The folders to refresh (0: the top).
     pub folders: Vec<i64>,
-    /// Invoices whose QR codes are to be read (their payment details).
-    pub qr: Vec<i64>,
+    /// Files whose QR codes are to be read (their payment details), and
+    /// whether what they give is written whatever its strength (invoices).
+    pub qr: Vec<(i64, bool)>,
 }
 
 /// What processing one file did.
 struct Done {
     moved_from: Option<i64>,
-    /// Its payment details were read: its QR codes are to be too.
-    payment: bool,
+    /// Its QR codes are to be read for its payment details.
+    qr: bool,
+    /// What is found is written whatever its strength (an invoice).
+    force: bool,
 }
 
 /// The sender (name and address) of the message a file was saved from.
@@ -115,21 +123,32 @@ fn process_with(conn: &Connection, id: i64, text: &str, late: bool, today: chron
             tracing::warn!(error = %e, "Activity log: could not record skipped document rule actions");
         }
     }
-    // Invoices: the payment details (a rule's action makes fields the user
-    // deleted again; the automatic reading leaves those out).
+    // The payment details: kept for the details, written for invoices and
+    // when strong (a rule's action makes fields the user deleted again; the
+    // automatic reading leaves those out).
     let pay = applied.payment || is_invoice(conn, id)?;
-    if pay && !text.trim().is_empty() {
-        let d = payment::read(text, &[], today);
-        if let Err(e) = payment::apply::apply(conn, id, &d, lang, applied.payment, now) {
-            tracing::debug!(error = ?e, "Files: the payment details of an invoice could not be written");
+    let mut qr = false;
+    if !text.trim().is_empty()
+        && let Some(sha) = payment::found::current_sha(conn, id)?
+    {
+        let known = payment::found::known_codes(conn, id, &sha)?;
+        let found = payment::read_found(text, known.as_deref().unwrap_or_default(), today);
+        if let Err(e) = payment::found::store(conn, id, &sha, text, known.clone(), &found) {
+            tracing::debug!(error = ?e, "Files: the payment details found in a file could not be kept");
         }
+        if (pay || found.strong())
+            && let Err(e) = payment::apply::apply(conn, id, &found.details, lang, applied.payment, now)
+        {
+            tracing::debug!(error = ?e, "Files: the payment details of a file could not be written");
+        }
+        qr = known.is_none() && (pay || !found.details.is_empty());
     }
     if text.trim().is_empty() {
         store::mark_processed_without_text(conn, id, now)?;
     } else {
         store::mark_processed(conn, id, now)?;
     }
-    Ok(Done { moved_from: applied.moved_from, payment: pay })
+    Ok(Done { moved_from: applied.moved_from, qr, force: pay })
 }
 
 /// The Activity log entry for rule actions skipped on the file at `path`
@@ -195,8 +214,8 @@ pub fn process_ready_in(conn: &Connection, docs: &dyn Fn(i64) -> Option<FileDoc>
                     tx.commit()?;
                     out.files.push(id);
                     out.folders.push(before);
-                    if done.payment {
-                        out.qr.push(id);
+                    if done.qr {
+                        out.qr.push((id, done.force));
                     }
                     if done.moved_from.is_some() {
                         out.folders.push(crate::files::db::get(conn, id)?.parent_id.unwrap_or(0));
@@ -247,8 +266,8 @@ pub fn process_arrived_in(conn: &Connection, docs: &dyn Fn(i64) -> Option<FileDo
                 tx.commit()?;
                 out.files.push(id);
                 out.folders.push(before);
-                if done.payment {
-                    out.qr.push(id);
+                if done.qr {
+                    out.qr.push((id, done.force));
                 }
                 if done.moved_from.is_some() {
                     out.folders.push(crate::files::db::get(conn, id)?.parent_id.unwrap_or(0));
@@ -315,12 +334,12 @@ pub async fn process(pools: &Arc<DbPoolManager>, engine: &Arc<SearchEngine>, use
             if let Some(bus) = EVENTS.get() {
                 bus.publish(user, MailEvent::FilesChanged { folders: p.folders.clone(), ids: p.files.clone() }).await;
             }
-            // Invoices' QR codes, outside the transaction (a worker reads them).
+            // QR codes, outside the transaction (a worker reads them).
             if let Some(env) = ENV.get() {
                 let mut changed = Vec::new();
-                for id in p.qr.into_iter().take(MAX_QR_FILES) {
+                for (id, force) in p.qr.into_iter().take(MAX_QR_FILES) {
                     let text = ix.get(id).map(|d| d.text).unwrap_or_default();
-                    match payment::run::with_qr_codes(&env.config, pools, user, id, &text, lang, false).await {
+                    match payment::run::with_qr_codes(&env.config, pools, user, id, &text, lang, force).await {
                         Ok(n) if n > 0 => changed.push(id),
                         Ok(_) => {}
                         Err(e) => tracing::debug!(error = %e, "Files: an invoice's QR codes could not be read"),

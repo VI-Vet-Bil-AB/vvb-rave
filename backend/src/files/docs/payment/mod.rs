@@ -9,10 +9,12 @@
 //! labels, IBAN and RF anywhere, and the values after their labels in
 //! [`vocab`]. No country setting: what an invoice carries decides.
 //!
-//! [`apply`] writes them, never over a value the user set.
+//! [`apply`] writes them, never over a value the user set; [`found`] keeps
+//! what was found per file for its details' *Payment* section.
 
 pub mod apply;
 pub mod checks;
+pub mod found;
 pub mod qr;
 pub mod run;
 pub mod slip;

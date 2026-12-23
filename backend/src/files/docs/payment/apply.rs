@@ -5,8 +5,8 @@
 //!   or an existing field of that name and kind taken over. Their ids are
 //!   kept (`user_meta` [`FIELDS_KEY`]), so a field the user renames goes on
 //!   being used. One the user deletes stays deleted for the automatic
-//!   reading; the *Read payment details* button and the rule action make it
-//!   again (`recreate`).
+//!   reading; *Save to fields* in the file's *Payment* section and the rule
+//!   action make it again (`recreate`).
 //! - **Never over the user's values**: what was written is remembered per
 //!   file (`user_meta` [`AUTO_PREFIX`]`<file id>`: field id → value). A field
 //!   is written when it is empty or still holds what Rave wrote there;
@@ -154,11 +154,51 @@ pub fn auto_fields(conn: &Connection, file_id: i64, values: &[DocFieldValue]) ->
     values.iter().filter(|v| auto.get(&v.field_id.to_string()) == Some(&v.value)).map(|v| v.field_id).collect()
 }
 
-/// Forget what was written to files that are gone (deleted for good).
+/// How a found value stands to its field on the file.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct Held {
+    /// The field holds it.
+    pub saved: bool,
+    /// The field holds another value that is the user's (or a rule's):
+    /// saving leaves it.
+    pub other: Option<String>,
+}
+
+/// Per role of `items` (found in file `file_id`), how it stands to its field.
+pub fn held(conn: &Connection, file_id: i64, items: &[super::found::PaymentItem]) -> R<HashMap<String, Held>> {
+    let ids = field_ids(conn)?;
+    let defs = store::field_defs(conn)?;
+    let auto = auto_values(conn, file_id)?;
+    let current = store::values(conn, file_id)?;
+    let mut out = HashMap::new();
+    for it in items {
+        let Some(fid) = ids.get(&it.role) else { continue };
+        let Some(def) = defs.iter().find(|d| d.id == *fid) else { continue };
+        let Ok((value, _, cur)) = store::clean_value(def, &it.value, it.currency.as_deref()) else { continue };
+        let Some(v) = current.iter().find(|v| v.field_id == *fid) else { continue };
+        let h = if v.value == value && v.currency == cur {
+            Held { saved: true, other: None }
+        } else if auto.get(&fid.to_string()) == Some(&v.value) {
+            Held::default()
+        } else {
+            Held { saved: false, other: Some(if v.currency.is_empty() { v.value.clone() } else { format!("{} {}", v.value, v.currency) }) }
+        };
+        out.insert(it.role.clone(), h);
+    }
+    Ok(out)
+}
+
+/// Forget what was written to and found in files that are gone (deleted
+/// for good).
 pub fn forget_gone(conn: &Connection) -> R<usize> {
-    Ok(conn.execute(
-        "DELETE FROM user_meta WHERE key LIKE 'files.payment\\_auto.%' ESCAPE '\\'
-         AND CAST(substr(key, length('files.payment_auto.') + 1) AS INTEGER) NOT IN (SELECT id FROM files)",
-        [],
-    )?)
+    let mut n = 0;
+    for prefix in [AUTO_PREFIX, super::found::FOUND_PREFIX] {
+        let like = format!("{}%", prefix.replace('_', "\\_"));
+        n += conn.execute(
+            "DELETE FROM user_meta WHERE key LIKE ?1 ESCAPE '\\'
+             AND CAST(substr(key, length(?2) + 1) AS INTEGER) NOT IN (SELECT id FROM files)",
+            params![like, prefix],
+        )?;
+    }
+    Ok(n)
 }

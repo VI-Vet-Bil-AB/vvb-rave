@@ -412,3 +412,59 @@ fn each_value_says_where_it_came_from_and_strength_needs_an_anchor_and_a_sum_or_
     // An account without an amount or a due date: weak.
     assert!(!read_found("Bankgiro 5050-5056", &[], today()).strong());
 }
+
+#[test]
+fn items_are_what_the_fields_get_and_what_to_paste() {
+    let f = Found {
+        details: Details {
+            account: Some(Account { kind: AccountKind::Iban, number: "SE4550000000058398257466".into(), bic: Some("ESSESESS".into()) }),
+            reference: Some(Reference { kind: ReferenceKind::Rf, value: "RF18539007547034".into() }),
+            ..invoice()
+        },
+        sources: Sources { account: Some(Source::Qr), ..Default::default() },
+    };
+    let items = found::items_of(&f);
+    let roles: Vec<&str> = items.iter().map(|i| i.role.as_str()).collect();
+    assert_eq!(roles, ["due", "amount", "account", "reference", "payee"]);
+    assert_eq!((items[1].value.as_str(), items[1].currency.as_deref()), ("1250.50", Some("SEK")));
+    let acc = &items[2];
+    assert_eq!(acc.value, "IBAN SE45 5000 0000 0583 9825 7466 (BIC ESSESESS)");
+    assert_eq!((acc.copy.as_str(), acc.kind.as_deref(), acc.bic.as_deref(), acc.source.as_str()), ("SE4550000000058398257466", Some("iban"), Some("ESSESESS"), "qr"));
+    assert_eq!((items[3].value.as_str(), items[3].copy.as_str()), ("RF18 5390 0754 7034", "RF18539007547034"));
+    let bg = found::items_of(&Found { details: invoice(), sources: Sources::default() });
+    assert_eq!((bg[2].copy.as_str(), bg[2].source.as_str()), ("5050-5056", "text"));
+}
+
+#[test]
+fn strong_details_are_written_for_any_file_and_weak_ones_only_kept() {
+    let c = conn();
+    let today = chrono::Utc::now().date_naive();
+    let f = file(&c, "statement.pdf");
+    crate::files::docs::auto::process_one(&c, f, "Bankgiro 5050-5056\nAtt betala 250,00 kr", today, 5).unwrap();
+    assert_eq!(value(&c, f, "Payment account").unwrap().0, "Bankgiro 5050-5056");
+    assert_eq!(value(&c, f, "Amount to pay").unwrap().0, "250.00");
+    let kept = found::cached(&c, f).unwrap().unwrap();
+    assert!(kept.strong && kept.qr.is_none());
+    let v = found::view(&c, f, kept.items, kept.strong).unwrap();
+    assert!(v.items.iter().all(|i| i.saved && i.other.is_none()));
+
+    // Weak: kept for the details, not written.
+    let g = file(&c, "letter.pdf");
+    crate::files::docs::auto::process_one(&c, g, "Hej!\nAtt betala 99,00 kr", today, 6).unwrap();
+    assert!(ds::values(&c, g).unwrap().is_empty());
+    let kept = found::cached(&c, g).unwrap().unwrap();
+    assert!(!kept.strong);
+    assert_eq!(kept.items.len(), 1);
+    assert!(!found::view(&c, g, kept.items.clone(), false).unwrap().items[0].saved);
+    // A value the user set is shown as theirs.
+    let amount = ds::field_by_name(&c, "Amount to pay").unwrap().unwrap().id;
+    ds::apply(&c, g, &DocChange { fields: Some(vec![DocFieldChange { field_id: amount, value: Some("90".into()), currency: None }]), ..Default::default() }, 7).unwrap();
+    let item = &found::view(&c, g, kept.items, false).unwrap().items[0];
+    assert_eq!((item.saved, item.other.as_deref()), (false, Some("90.00")));
+
+    // Deleted for good: what was kept goes too.
+    fdb::purge(&c, &[f, g]).unwrap();
+    apply::forget_gone(&c).unwrap();
+    let left: i64 = c.query_row("SELECT COUNT(*) FROM user_meta WHERE key LIKE 'files.payment_found.%'", [], |r| r.get(0)).unwrap();
+    assert_eq!(left, 0);
+}
