@@ -81,6 +81,10 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
 - **The preview's strip**: the row of files above the full preview shows the same thumbnails
   as the grid (a picture, a PDF's or office document's first page), loaded as the tiles come
   into view, and the type's icon where there is none; *Mail attachments* too.
+- **Tags and dates in the list**: a row's tags sit beside its name, cut with … (the whole name
+  on hover) and *+N* for those that do not fit; a narrow list shows them as coloured dots. The
+  date column is *Modified*, or, sorted by the document date, *Date*: each file's document date
+  (when the file last changed for one without, in italics), so the order and the dates agree.
 - **List or grid**: the *List* / *Grid* switch in the header shows a place as tiles, folders
   first, pictures with a thumbnail (made by the server on first view) and other files with their
   type's icon. Selecting, the arrow keys, Enter, Delete, the menus and dragging work as in the

@@ -7910,7 +7910,8 @@
       "none": "Sélectionnez un fichier pour le voir ici.",
       "folder": "Les dossiers n'ont pas d'aperçu. Ouvrez le dossier pour voir ses fichiers.",
       "many": "{count} sélectionné(s). Sélectionnez un seul fichier pour le voir ici."
-    }
+    },
+    "moreTags": "{count} étiquettes de plus : {tags}"
   },
   "imageMenu": {
     "label": "Image",

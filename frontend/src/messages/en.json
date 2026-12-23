@@ -7910,7 +7910,8 @@
       "none": "Select a file to see it here.",
       "folder": "Folders have no preview. Open the folder to see its files.",
       "many": "{count} selected. Select one file to see it here."
-    }
+    },
+    "moreTags": "{count} more tags: {tags}"
   },
   "imageMenu": {
     "label": "Picture",

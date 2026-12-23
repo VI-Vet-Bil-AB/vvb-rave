@@ -7910,7 +7910,8 @@
       "none": "Seleziona un file per vederlo qui.",
       "folder": "Le cartelle non hanno anteprima. Apri la cartella per vederne i file.",
       "many": "{count} selezionati. Seleziona un solo file per vederlo qui."
-    }
+    },
+    "moreTags": "Altre {count} etichette: {tags}"
   },
   "imageMenu": {
     "label": "Immagine",

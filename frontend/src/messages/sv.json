@@ -7910,7 +7910,8 @@
       "none": "Markera en fil för att se den här.",
       "folder": "Mappar har ingen förhandsgranskning. Öppna mappen för att se dess filer.",
       "many": "{count} markerade. Markera en fil för att se den här."
-    }
+    },
+    "moreTags": "{count} taggar till: {tags}"
   },
   "imageMenu": {
     "label": "Bild",
