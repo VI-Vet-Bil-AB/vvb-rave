@@ -503,7 +503,11 @@ impl FilesIndex {
                     d.text = crate::search::mime::truncate_text(t, MAX_TEXT);
                     d.state = DONE;
                 }
-                Outcome::Nothing => d.state = NONE,
+                Outcome::Nothing => {
+                    // A content read again that gives nothing now.
+                    d.text = String::new();
+                    d.state = NONE;
+                }
                 Outcome::Failed { now, max_attempts } => {
                     d.attempts += 1;
                     if d.attempts >= *max_attempts {
@@ -554,6 +558,42 @@ impl FilesIndex {
         }
         self.commit(writer)?;
         Ok(found.len())
+    }
+
+    /// Read the contents `shas` again (*Read the text again* in Files): the
+    /// files with them are queued before the backfill (a kept text of one
+    /// is dropped too). The text they have stays searchable until the new one is
+    /// read. Returns how many files were queued.
+    pub fn requeue_shas(&self, shas: &[String]) -> Result<usize, String> {
+        let _writing = self.write_lock.lock().unwrap_or_else(|e| e.into_inner());
+        let f = &self.fields;
+        let searcher = self.reader.searcher();
+        let mut docs = Vec::new();
+        for sha in shas {
+            let q = BooleanQuery::new(vec![(Occur::Must, self.term(f.kind, KIND_FILE)), (Occur::Must, self.term(f.sha, sha))]);
+            let found = searcher.search(&q, &TopDocs::with_limit(10_000).order_by_score()).map_err(|e| format!("Failed to read the Files index: {e}"))?;
+            for (_, address) in found {
+                let doc: TantivyDocument = searcher.doc(address).map_err(|e| e.to_string())?;
+                docs.push(self.read_doc(&doc));
+            }
+        }
+        if docs.is_empty() {
+            return Ok(0);
+        }
+        let writer = self.writer()?;
+        for sha in shas {
+            writer.delete_term(Term::from_field_text(f.key, &format!("s:{sha}")));
+        }
+        for d in &mut docs {
+            d.state = PENDING;
+            d.attempts = 0;
+            d.next_try = 0;
+            d.prio = PRIO_CHANGE;
+            writer.delete_term(Term::from_field_text(f.key, &format!("f:{}", d.file_id)));
+            writer.add_document(self.to_doc(d)).map_err(|e| e.to_string())?;
+        }
+        self.commit(writer)?;
+        Ok(docs.len())
     }
 
     /// Live files, those waiting to be read, and those with text.
@@ -686,6 +726,30 @@ mod tests {
         assert_eq!(ix.get(1).unwrap().state, NONE);
         assert_eq!(ix.requeue_unread().unwrap(), 1);
         assert_eq!(ix.due(0, 10).unwrap()[0].file_id, 1);
+    }
+
+    /// *Read the text again*: every file with the content is queued, before
+    /// the backfill; the old text is found until the new one is read.
+    #[test]
+    fn a_content_read_again() {
+        let (_d, ix) = setup();
+        ix.reconcile(&[file(1, "scan.jpg", "s1"), file(2, "copy.jpg", "s1"), file(3, "b.jpg", "s2")], &blobs(&["s1", "s2"]), PRIO_BACKFILL).unwrap();
+        ix.set_result("s1", &Outcome::Text("blurred receipt".into())).unwrap();
+        ix.set_result("s2", &Outcome::Text("other".into())).unwrap();
+        assert!(ix.due(0, 10).unwrap().is_empty());
+        assert_eq!(ix.requeue_shas(&["s1".into()]).unwrap(), 2);
+        assert_eq!(ix.requeue_shas(&["gone".into()]).unwrap(), 0);
+        let due = ix.due(0, 10).unwrap();
+        assert_eq!(due.len(), 2);
+        assert!(due.iter().all(|d| d.sha == "s1" && d.prio == PRIO_CHANGE));
+        assert_eq!(ids(&ix, &["receipt"]).len(), 2, "the old text until the new one");
+        assert_eq!(ix.set_result("s1", &Outcome::Text("sharp receipt total".into())).unwrap(), 2);
+        assert_eq!(ids(&ix, &["sharp"]).len(), 2);
+        assert!(ids(&ix, &["blurred"]).is_empty());
+        // Nothing found now: no old text left behind.
+        ix.requeue_shas(&["s2".into()]).unwrap();
+        ix.set_result("s2", &Outcome::Nothing).unwrap();
+        assert!(ids(&ix, &["other"]).is_empty());
     }
 
     #[test]
