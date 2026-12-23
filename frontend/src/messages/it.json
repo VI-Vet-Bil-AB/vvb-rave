@@ -7871,7 +7871,10 @@
         "resent": "Link inviato di nuovo",
         "passwordChanged": "Ha cambiato la password",
         "adminDisabled": "Bloccata da un amministratore",
-        "adminEnabled": "Sbloccata da un amministratore"
+        "adminEnabled": "Sbloccata da un amministratore",
+        "digest": "Email giornaliera: {count, plural, one {# nuovo file} other {# nuovi file}}",
+        "digestOff": "Ha disattivato l'email giornaliera",
+        "digestOn": "Ha attivato l'email giornaliera"
       },
       "turnOn": "Attiva",
       "turnOff": "Disattiva",
@@ -8635,6 +8638,9 @@
     "passwordSetSignIn": "La password è salvata. Accedi per vedere i tuoi file.",
     "mailboxTitle": "Hai effettuato l'accesso alla posta",
     "mailboxHint": "Questo browser ha effettuato l'accesso a una casella di posta. Esci prima da quella, o usa un altro browser, per vedere i file condivisi con te.",
-    "openMail": "Apri la posta"
+    "openMail": "Apri la posta",
+    "digestTitle": "Email giornaliera sui nuovi file",
+    "digestHint": "Al massimo un'email per notte quando è stato condiviso qualcosa di nuovo con te, da ogni persona che condivide con te.",
+    "digestFailed": "Impossibile modificare l'impostazione. Riprova."
   }
 }

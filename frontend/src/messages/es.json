@@ -7871,7 +7871,10 @@
         "resent": "Enlace enviado de nuevo",
         "passwordChanged": "Cambió su contraseña",
         "adminDisabled": "Bloqueada por un administrador",
-        "adminEnabled": "Desbloqueada por un administrador"
+        "adminEnabled": "Desbloqueada por un administrador",
+        "digest": "Correo diario: {count, plural, one {# archivo nuevo} other {# archivos nuevos}}",
+        "digestOff": "Desactivó el correo diario",
+        "digestOn": "Activó el correo diario"
       },
       "turnOn": "Activar",
       "turnOff": "Desactivar",
@@ -8635,6 +8638,9 @@
     "passwordSetSignIn": "Tu contraseña está guardada. Inicia sesión para ver tus archivos.",
     "mailboxTitle": "Has iniciado sesión en el correo",
     "mailboxHint": "Este navegador tiene la sesión iniciada en un buzón. Cierra esa sesión primero, o usa otro navegador, para ver los archivos compartidos contigo.",
-    "openMail": "Abrir el correo"
+    "openMail": "Abrir el correo",
+    "digestTitle": "Correo diario sobre archivos nuevos",
+    "digestHint": "Como mucho un correo por noche cuando se ha compartido algo nuevo contigo, de cada persona que comparte contigo.",
+    "digestFailed": "No se pudo cambiar el ajuste. Inténtalo de nuevo."
   }
 }

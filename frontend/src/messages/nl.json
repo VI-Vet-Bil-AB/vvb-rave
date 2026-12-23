@@ -7871,7 +7871,10 @@
         "resent": "Link opnieuw gestuurd",
         "passwordChanged": "Wachtwoord gewijzigd",
         "adminDisabled": "Geblokkeerd door een beheerder",
-        "adminEnabled": "Gedeblokkeerd door een beheerder"
+        "adminEnabled": "Gedeblokkeerd door een beheerder",
+        "digest": "Dagelijkse e-mail: {count, plural, one {# nieuw bestand} other {# nieuwe bestanden}}",
+        "digestOff": "Dagelijkse e-mail uitgezet",
+        "digestOn": "Dagelijkse e-mail aangezet"
       },
       "turnOn": "Inschakelen",
       "turnOff": "Uitschakelen",
@@ -8635,6 +8638,9 @@
     "passwordSetSignIn": "Je wachtwoord is opgeslagen. Meld je aan om je bestanden te zien.",
     "mailboxTitle": "Je bent aangemeld bij e-mail",
     "mailboxHint": "Deze browser is aangemeld bij een mailbox. Meld je daar eerst af, of gebruik een andere browser, om bestanden te zien die met je zijn gedeeld.",
-    "openMail": "E-mail openen"
+    "openMail": "E-mail openen",
+    "digestTitle": "Dagelijkse e-mail over nieuwe bestanden",
+    "digestHint": "Hoogstens één e-mail per nacht als er iets nieuws met je is gedeeld, van elke persoon die met je deelt.",
+    "digestFailed": "De instelling kon niet worden gewijzigd. Probeer het opnieuw."
   }
 }

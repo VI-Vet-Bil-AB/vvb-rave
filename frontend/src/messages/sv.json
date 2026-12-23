@@ -7871,7 +7871,10 @@
         "resent": "Länken skickad igen",
         "passwordChanged": "Bytte lösenord",
         "adminDisabled": "Spärrad av en administratör",
-        "adminEnabled": "Spärren hävd av en administratör"
+        "adminEnabled": "Spärren hävd av en administratör",
+        "digest": "Dagligt mejl: {count, plural, one {# ny fil} other {# nya filer}}",
+        "digestOff": "Stängde av det dagliga mejlet",
+        "digestOn": "Slog på det dagliga mejlet"
       },
       "turnOn": "Slå på",
       "turnOff": "Stäng av",
@@ -8635,6 +8638,9 @@
     "passwordSetSignIn": "Ditt lösenord är sparat. Logga in för att se dina filer.",
     "mailboxTitle": "Du är inloggad i e-posten",
     "mailboxHint": "Den här webbläsaren är inloggad i en brevlåda. Logga ut från den först, eller använd en annan webbläsare, för att se filer som delats med dig.",
-    "openMail": "Öppna e-posten"
+    "openMail": "Öppna e-posten",
+    "digestTitle": "Dagligt mejl om nya filer",
+    "digestHint": "Högst ett mejl per natt när något nytt har delats med dig, från varje person som delar med dig.",
+    "digestFailed": "Det gick inte att ändra inställningen. Försök igen."
   }
 }

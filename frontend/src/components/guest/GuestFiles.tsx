@@ -15,8 +15,18 @@ import { sharedContentUrl, useSharedFolder, useSharedWithMe } from "@/hooks/useF
 import { MIN_GUEST_PASSWORD, useGuestMe, useNewInShare, useSetSeen, useShareMarks, useToggleShareTag } from "@/hooks/useExternalPeople";
 import type { ShareMarks } from "@/types/externalPeople";
 import type { SharedEntry, SharedWithMeEntry } from "@/types/files";
+import { GuestDigestSetting } from "./GuestDigestSetting";
 
 const THEME_STORAGE_KEY = "rav-theme";
+
+/** A share in the address (`#new=…`, the daily mail's link), taken out of it: opened on what is new. */
+function takeNewShare(): string | null {
+  if (typeof window === "undefined") return null;
+  const m = /(?:^#|&)new=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(window.location.hash);
+  if (!m) return null;
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+  return m[1];
+}
 
 /**
  * What a person outside Rave sees once signed in: the files shared with
@@ -28,7 +38,10 @@ export function GuestFiles({ onSignedOut, onRenewed }: { onSignedOut: () => void
   const t = useTranslations("guest");
   const me = useGuestMe();
   const shares = useSharedWithMe();
-  const [open, setOpen] = useState<{ share: string; folder: number | null } | null>(null);
+  const [open, setOpen] = useState<{ share: string; folder: number | null; onlyNew?: boolean } | null>(() => {
+    const share = takeNewShare();
+    return share ? { share, folder: null, onlyNew: true } : null;
+  });
   const [settings, setSettings] = useState(false);
 
   const signOut = async () => {
@@ -60,7 +73,7 @@ export function GuestFiles({ onSignedOut, onRenewed }: { onSignedOut: () => void
         {settings ? (
           <GuestSettings onClose={() => setSettings(false)} onRenewed={onRenewed} />
         ) : current && open ? (
-          <ShareView entry={current} folder={open.folder} onFolder={(folder) => setOpen({ share: current.id, folder })} onBack={() => setOpen(null)} />
+          <ShareView entry={current} folder={open.folder} startNew={open.onlyNew} onFolder={(folder) => setOpen({ share: current.id, folder })} onBack={() => setOpen(null)} />
         ) : (
           <ShareList loading={shares.isLoading} items={items} lastVisit={me.data?.previous_login_at ?? null} onOpen={(share) => setOpen({ share, folder: null })} />
         )}
@@ -96,9 +109,21 @@ function ShareList({ loading, items, lastVisit, onOpen }: { loading: boolean; it
   );
 }
 
-function ShareView({ entry, folder, onFolder, onBack }: { entry: SharedWithMeEntry; folder: number | null; onFolder: (id: number | null) => void; onBack: () => void }) {
+function ShareView({
+  entry,
+  folder,
+  startNew,
+  onFolder,
+  onBack,
+}: {
+  entry: SharedWithMeEntry;
+  folder: number | null;
+  startNew?: boolean;
+  onFolder: (id: number | null) => void;
+  onBack: () => void;
+}) {
   const t = useTranslations("guest");
-  const [onlyNew, setOnlyNew] = useState(false);
+  const [onlyNew, setOnlyNew] = useState(!!startNew && entry.item.kind === "folder");
   const isFolder = entry.item.kind === "folder";
   const listing = useSharedFolder(isFolder ? entry.id : null, folder);
   const marks = useShareMarks(entry.id, isFolder ? folder : null);
@@ -282,6 +307,7 @@ export function GuestSettings({ onClose, onRenewed }: { onClose: () => void; onR
           <option value="dark">{t("themeDark")}</option>
         </select>
       </div>
+      <GuestDigestSetting />
       <PasswordChange onRenewed={onRenewed} />
     </section>
   );
