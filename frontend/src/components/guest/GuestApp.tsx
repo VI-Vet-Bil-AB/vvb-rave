@@ -8,12 +8,13 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { apiPost, fetchAccounts } from "@/lib/api";
-import { errorMessage } from "@/lib/apiErrors";
+import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { MIN_GUEST_PASSWORD } from "@/hooks/useExternalPeople";
 import type { InvitationInfo } from "@/types/externalPeople";
 import { GuestFiles } from "./GuestFiles";
+import { NewPasswordFields, newPasswordProblems } from "./NewPassword";
 
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH || "";
 
@@ -162,28 +163,59 @@ export function GuestSignIn({ notice, onDone }: { notice?: string; onDone: () =>
 /** An invitation link: who invited them, and their password (twice). */
 export function GuestOnboarding({ token, onDone }: { token: string; onDone: (signedIn: boolean) => void }) {
   const t = useTranslations("guest");
+  const tc = useTranslations("common");
   const [info, setInfo] = useState<InvitationInfo | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [password, setPassword] = useState("");
   const [again, setAgain] = useState("");
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [attempt, setAttempt] = useState(0);
   useEffect(() => {
-    apiPost<InvitationInfo>("/auth/external/invitation", { token }).then(setInfo, () => setInfo({ valid: false }));
-  }, [token]);
+    apiPost<InvitationInfo>("/auth/external/invitation", { token }).then(setInfo, (err) => {
+      // The server answers `valid: false` for a link that does not work, so
+      // anything else is the server not being reached: say so, not "expired".
+      if (err instanceof ApiRequestError) setInfo({ valid: false });
+      else setLoadError(errorMessage(err));
+    });
+  }, [token, attempt]);
+  const retry = () => {
+    setLoadError(null);
+    setAttempt((n) => n + 1);
+  };
   const min = info?.min_password ?? MIN_GUEST_PASSWORD;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
+    setTried(true);
     setError(null);
+    const { short, differ } = newPasswordProblems(password, again, min);
+    if (short || differ) {
+      document.getElementById(short ? "guest-new" : "guest-new-again")?.focus();
+      return;
+    }
+    setBusy(true);
     try {
       const r = await apiPost<{ signed_in?: boolean }>("/auth/external/onboard", { token, password });
       onDone(r.signed_in !== false);
     } catch (err) {
-      setError(errorMessage(err));
+      // Used, expired or replaced meanwhile: the page for that, not a line.
+      if (err instanceof ApiRequestError && err.code === "FILES_EXTERNAL_INVITE_INVALID") setInfo({ valid: false });
+      else setError(errorMessage(err));
     } finally {
       setBusy(false);
     }
   };
+  if (loadError)
+    return (
+      <CardHeader>
+        <CardTitle>{t("linkUnreachableTitle")}</CardTitle>
+        <CardDescription role="alert">{loadError}</CardDescription>
+        <Button variant="outline" className="mt-3" onClick={retry}>
+          {tc("retry")}
+        </Button>
+      </CardHeader>
+    );
   if (!info)
     return (
       <CardContent className="flex justify-center p-8">
@@ -194,41 +226,41 @@ export function GuestOnboarding({ token, onDone }: { token: string; onDone: (sig
     return (
       <CardHeader>
         <CardTitle>{t("linkInvalidTitle")}</CardTitle>
-        <CardDescription>{t("linkInvalid")}</CardDescription>
+        <CardDescription role="alert">{t("linkInvalid")}</CardDescription>
         <Button variant="outline" className="mt-3" onClick={() => onDone(false)}>
           {t("goSignIn")}
         </Button>
       </CardHeader>
     );
-  const short = password.length > 0 && password.length < min;
-  const differ = again.length > 0 && again !== password;
+  const who = (info.invited_by ?? []).join(", ");
   return (
     <>
       <CardHeader>
         <CardTitle>{t("welcome", { name: info.name ?? "" })}</CardTitle>
-        <CardDescription>{t("invitedBy", { who: (info.invited_by ?? []).join(", "), email: info.email ?? "" })}</CardDescription>
+        <CardDescription>{who ? t("sharedFilesWithYou", { who }) : t("sharedFilesWithYouNobody")}</CardDescription>
+        <p className="text-xs text-muted-foreground">{t("signInWith", { email: info.email ?? "" })}</p>
       </CardHeader>
       <CardContent>
-        <form onSubmit={(e) => void submit(e)} className="space-y-3" data-testid="guest-onboard">
+        <form onSubmit={(e) => void submit(e)} noValidate className="space-y-3" data-testid="guest-onboard">
           <input type="email" autoComplete="username" value={info.email ?? ""} readOnly hidden />
-          <div className="space-y-1">
-            <Label htmlFor="guest-new">{info.password_set ? t("newPasswordAgain") : t("choosePassword")}</Label>
-            <Input id="guest-new" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} />
-            {short && <p className="text-xs text-muted-foreground">{t("passwordTooShort", { min })}</p>}
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="guest-again">{t("repeatPassword")}</Label>
-            <Input id="guest-again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
-            {differ && <p className="text-xs text-destructive">{t("passwordsDiffer")}</p>}
-          </div>
+          <NewPasswordFields
+            id="guest-new"
+            label={info.password_set ? t("newPasswordAgain") : t("choosePassword")}
+            password={password}
+            again={again}
+            min={min}
+            tried={tried}
+            onPassword={setPassword}
+            onAgain={setAgain}
+          />
           {error && (
             <p className="text-sm text-destructive" role="alert">
               {error}
             </p>
           )}
-          <Button type="submit" className="w-full" disabled={busy || password.length < min || again !== password}>
+          <Button type="submit" className="w-full" disabled={busy} aria-busy={busy || undefined}>
             {busy && <Loader2 className="size-4 animate-spin" />}
-            {t("setPassword")}
+            {busy ? tc("saving") : t("setPassword")}
           </Button>
         </form>
       </CardContent>
