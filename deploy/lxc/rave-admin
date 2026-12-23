@@ -3725,8 +3725,8 @@ CHAT_SECRETS=$CHAT_STATE/secrets
 CHAT_HS_DIR=$ROOT/var/lib/continuwuity
 CHAT_SERVER_NAME=chat.internal
 CHAT_HS_PORT=8008
-CHAT_UNIT_HS=rave-chat-matrix.service
-CHAT_UNIT_BRIDGE=rave-chat-bridge@
+CHAT_UNIT_HS="rave-chat-matrix.service"
+CHAT_UNIT_BRIDGE="rave-chat-bridge@"
 CHAT_BLOCK_BEGIN='# ---- BEGIN managed by rave-admin chat: rave-admin chat enable|disable changes these ----'
 CHAT_BLOCK_END='# ---- END managed by rave-admin chat ----'
 CHAT_DEFAULT_BRIDGES=whatsapp,signal
@@ -4277,13 +4277,13 @@ chat_start() {
 }
 
 cmd_chat_enable() {
-  local list=${1:-} id bridges=() known
-  [[ -n $list ]] || list=$(chat_bridges | paste -sd, -)
+  local wanted=${1:-} id bridges=() known
+  [[ -n $wanted ]] || wanted=$(chat_bridges | paste -sd, -)
   # After chat disable: the bridges installed then.
-  [[ -n $list ]] || list=$(chat_installed_bridges | paste -sd, -)
-  [[ -n $list ]] || list=$CHAT_DEFAULT_BRIDGES
+  [[ -n $wanted ]] || wanted=$(chat_installed_bridges | paste -sd, -)
+  [[ -n $wanted ]] || wanted=$CHAT_DEFAULT_BRIDGES
   known=$(chat_known_bridges)
-  for id in $(tr ', ' '\n\n' <<<"${list,,}" | sed '/^$/d' | awk '!seen[$0]++'); do
+  for id in $(tr ', ' '\n\n' <<<"${wanted,,}" | sed '/^$/d' | awk '!seen[$0]++'); do
     grep -qxF -- "$id" <<<"$known" || die "no bridge '$id' (known: $(paste -sd' ' - <<<"$known"))"
     bridges+=("$id")
   done

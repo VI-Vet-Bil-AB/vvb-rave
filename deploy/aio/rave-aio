@@ -97,7 +97,7 @@ CHAT_DEFAULT_BRIDGES=whatsapp,signal
 # The users the image makes for them (Dockerfile): continuwuity and
 # mautrix-<bridge>; rave-office for the Office converter.
 CONVERT_PORT=3010
-CONVERT_USER=rave-office
+CONVERT_USER="rave-office"
 CONVERT_BIN=/usr/local/bin/rave-office-convert
 # The document editors (Dockerfile, editors; the full variant only): the
 # rave-office image's web apps and nginx configuration, run by nginx as
