@@ -24,7 +24,12 @@ the words inside attachments, scans and photos.
   name (*Settings › Accounts*, shown once you type). A command for another product goes there
   first (*Search mail* from the calendar opens Mail with the cursor in its search field). Each
   shows its key in your shortcut set; commands your server or account does not have (Files,
-  chat, the demo's locked ones) are left out. Words in your language or in English find them.
+  chat, the demo's locked ones) are left out. Words in your language or in English find them:
+  each word typed must start a word of the command's name or keywords (`new m` finds *New mail*).
+  Any text also offers *Search mail for "…"* and *Search everything for "…"*, after the commands
+  that match it, or first when none does (so `ChatGPT` searches your mail instead of opening
+  *Settings › Chat*). Start with `/` to search mail straight away: `/is:unread from:anna` and Enter
+  runs that search in Mail, operators and all.
 - Results as you type, ranked, across all folders, from Rave's own index (Tantivy).
 - Words inside PDF, Word, Excel, PowerPoint, OpenDocument, RTF and text attachments (read by Rave
   itself), and in scanned PDFs, faxes

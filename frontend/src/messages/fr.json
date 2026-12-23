@@ -4442,13 +4442,14 @@
   },
   "commandPalette": {
     "title": "Palette de commandes",
-    "placeholder": "Tapez une commande…",
+    "placeholder": "Tapez une commande, ou / pour rechercher dans les e-mails",
     "noResults": "Aucun résultat.",
     "groups": {
       "create": "Créer",
       "actions": "Actions",
       "navigate": "Navigation",
-      "settings": "Paramètres"
+      "settings": "Paramètres",
+      "search": "Rechercher"
     },
     "labels": {
       "newMail": "Nouvel e-mail",
@@ -4513,7 +4514,10 @@
       "todaysNote": "journal, note du jour, agenda",
       "goToNotes": "carnet, journal, trilium",
       "jumpToNote": "notes, trouver une note, aller à une note, ouvrir une note, titre"
-    }
+    },
+    "searchMailFor": "Rechercher « {query} » dans les e-mails",
+    "searchEverythingFor": "Rechercher « {query} » partout",
+    "mailSearchHint": "Recherche d’e-mails : des mots, \"une expression\" ou des opérateurs comme from:, is:unread et has:attachment. Entrée lance la recherche."
   },
   "globalSearch": {
     "title": "Tout rechercher",

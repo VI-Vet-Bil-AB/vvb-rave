@@ -4442,13 +4442,14 @@
   },
   "commandPalette": {
     "title": "Палитра команд",
-    "placeholder": "Введите команду…",
+    "placeholder": "Введите команду или / для поиска писем",
     "noResults": "Ничего не найдено.",
     "groups": {
       "create": "Создать",
       "actions": "Действия",
       "navigate": "Навигация",
-      "settings": "Настройки"
+      "settings": "Настройки",
+      "search": "Поиск"
     },
     "labels": {
       "newMail": "Новое письмо",
@@ -4513,7 +4514,10 @@
       "todaysNote": "дневник, заметка дня, журнал",
       "goToNotes": "блокнот, дневник, trilium",
       "jumpToNote": "заметки, найти заметку, перейти к заметке, открыть заметку, заголовок"
-    }
+    },
+    "searchMailFor": "Искать в письмах: «{query}»",
+    "searchEverythingFor": "Искать везде: «{query}»",
+    "mailSearchHint": "Поиск писем: слова, \"фраза\" или операторы, например from:, is:unread и has:attachment. Enter — искать."
   },
   "globalSearch": {
     "title": "Искать везде",

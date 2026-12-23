@@ -134,7 +134,8 @@ vi.mock("next/dynamic", () => ({
   default: () => () => <div data-testid="rich-text-editor" />,
 }));
 
-vi.mock("cmdk", () => {
+vi.mock("cmdk", async (importOriginal) => {
+  const { defaultFilter } = await importOriginal<typeof import("cmdk")>();
   function CommandRoot({ children }: { children: ReactNode }) {
     return <div>{children}</div>;
   }
@@ -154,7 +155,7 @@ vi.mock("cmdk", () => {
     <button type="button" onClick={onSelect} {...props}>{children}</button>
   );
 
-  return { Command: CommandRoot };
+  return { Command: CommandRoot, defaultFilter };
 });
 
 vi.mock("@/stores/useUiStore", () => {

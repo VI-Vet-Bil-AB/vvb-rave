@@ -19,7 +19,8 @@ vi.mock("framer-motion", async () => {
   };
 });
 
-vi.mock("cmdk", () => {
+vi.mock("cmdk", async (importOriginal) => {
+  const { defaultFilter } = await importOriginal<typeof import("cmdk")>();
   function CommandRoot({ children, onKeyDown }: { children: ReactNode; onKeyDown?: React.KeyboardEventHandler }) {
     return <div onKeyDown={onKeyDown}>{children}</div>;
   }
@@ -61,7 +62,7 @@ vi.mock("cmdk", () => {
   CommandRoot.Group = CommandGroup;
   CommandRoot.Item = CommandItem;
 
-  return { Command: CommandRoot };
+  return { Command: CommandRoot, defaultFilter };
 });
 
 const { env, markAllRead } = vi.hoisted(() => ({
@@ -134,6 +135,10 @@ function Views({ onNewContact = () => {}, onNewTask = () => {}, onNewDocument = 
 }
 
 const command = (name: string) => screen.getByRole("button", { name });
+const field = () => screen.getByPlaceholderText("Type a command, or / to search mail") as HTMLInputElement;
+const type = (text: string) => fireEvent.change(field(), { target: { value: text } });
+/** The entries shown, in order (their test ids without "command-"). */
+const shown = () => Array.from(document.querySelectorAll("button[data-testid^='command-']"), (el) => el.getAttribute("data-testid")!.slice("command-".length));
 const settle = () => act(() => vi.advanceTimersByTime(200));
 const reopen = () => act(() => useUiStore.getState().setCommandPaletteOpen(true));
 
@@ -283,9 +288,58 @@ describe("CommandPalette", () => {
     useUiStore.setState({ viewMode: "tasks" });
     render(<CommandPalette />);
     expect(screen.queryByRole("button", { name: "Settings › Accounts" })).toBeNull();
-    fireEvent.change(screen.getByPlaceholderText("Type a command..."), { target: { value: "acc" } });
+    fireEvent.change(field(), { target: { value: "acc" } });
     fireEvent.click(command("Settings › Accounts"));
     expect(useUiStore.getState()).toMatchObject({ viewMode: "settings", settingsTab: "accounts" });
+  });
+
+  it("text no command matches well offers Search mail for it first, with the fuzzy matches after", () => {
+    render(<CommandPalette />);
+    type("ChatGPT");
+    const ids = shown();
+    expect(ids.slice(0, 2)).toEqual(["searchMailFor", "searchEverythingFor"]);
+    expect(command("Search mail for “ChatGPT”")).toBeTruthy();
+    // A few letters of it in order (Settings › Chat) is no reason to put a command first.
+    expect(ids.indexOf("settings-chat")).not.toBe(0);
+
+    fireEvent.click(command("Search mail for “ChatGPT”"));
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, viewMode: "mail", searchQuery: "ChatGPT", searchActive: true });
+  });
+
+  it("commands that match well come first, the searches after them", () => {
+    render(<CommandPalette />);
+    type("acc");
+    expect(shown()[0]).toBe("settings-accounts");
+    expect(shown().slice(-2)).toEqual(["searchMailFor", "searchEverythingFor"]);
+
+    type("new m");
+    expect(shown()[0]).toBe("newMail");
+
+    // One letter: no search yet (it needs two).
+    type("x");
+    expect(shown()).not.toContain("searchMailFor");
+  });
+
+  it("Search everything for … opens the global search with the text", () => {
+    render(<CommandPalette />);
+    type("quarterly");
+    fireEvent.click(command("Search everything for “quarterly”"));
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, globalSearchOpen: true, globalSearchSeed: "quarterly" });
+    act(() => useUiStore.getState().setGlobalSearchOpen(false));
+  });
+
+  it("a leading / is a mail search: operators included, run in Mail", () => {
+    useUiStore.setState({ viewMode: "calendar", searchQuery: "", searchActive: false });
+    render(<CommandPalette />);
+    type("/");
+    // Nothing to search yet: Search mail (the cursor in Mail's search field), and how it works.
+    expect(shown()).toEqual(["searchMail"]);
+    expect(screen.getByTestId("command-palette-mail-hint").textContent).toContain("is:unread");
+
+    type("/is:unread from:alex");
+    expect(shown()).toEqual(["searchMailFor"]);
+    fireEvent.click(command("Search mail for “is:unread from:alex”"));
+    expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, viewMode: "mail", searchQuery: "is:unread from:alex", searchActive: true });
   });
 
   it("shows each command's key in the shortcut set in use", () => {
@@ -314,7 +368,6 @@ describe("CommandPalette", () => {
   });
 
   it("its keys (Ctrl+P, Ctrl+Shift+P) close it instead of printing, and open it again", () => {
-    const field = () => screen.getByPlaceholderText("Type a command...");
     render(<CommandPalette />);
     for (const init of [{ key: "p", ctrlKey: true }, { key: "P", ctrlKey: true, shiftKey: true }, { key: "p", metaKey: true }]) {
       reopen();
@@ -329,10 +382,10 @@ describe("CommandPalette", () => {
 
   it("Ctrl+K goes on to the global search with what was typed; the global search's Ctrl+P comes back with its text", () => {
     render(<CommandPalette />);
-    fireEvent.change(screen.getByPlaceholderText("Type a command..."), { target: { value: "quarterly report" } });
+    fireEvent.change(field(), { target: { value: "quarterly report" } });
     const event = new KeyboardEvent("keydown", { key: "k", ctrlKey: true, bubbles: true, cancelable: true });
     act(() => {
-      screen.getByPlaceholderText("Type a command...").dispatchEvent(event);
+      field().dispatchEvent(event);
     });
     expect(event.defaultPrevented).toBe(true);
     expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, globalSearchOpen: true, globalSearchSeed: "quarterly report" });
@@ -342,11 +395,11 @@ describe("CommandPalette", () => {
       useUiStore.getState().setGlobalSearchOpen(false);
       useUiStore.getState().setCommandPaletteOpen(true, "invoice");
     });
-    expect((screen.getByPlaceholderText("Type a command...") as HTMLInputElement).value).toBe("invoice");
+    expect(field().value).toBe("invoice");
     // Closed and opened with its own key: empty again.
     act(() => useUiStore.getState().setCommandPaletteOpen(false));
     reopen();
-    expect((screen.getByPlaceholderText("Type a command...") as HTMLInputElement).value).toBe("");
+    expect(field().value).toBe("");
   });
 
   it("New mail opens the composer", () => {
@@ -370,7 +423,7 @@ describe("CommandPalette", () => {
 
   it("shows its commands in Swedish", () => {
     renderWithIntl(<CommandPalette />, { locale: "sv" });
-    expect(screen.getByPlaceholderText("Skriv ett kommando…")).toBeTruthy();
+    expect(screen.getByPlaceholderText("Skriv ett kommando, eller / för att söka i e-post")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Gå till Inkorgen" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Kortkommandon" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Ny uppgift" })).toBeTruthy();

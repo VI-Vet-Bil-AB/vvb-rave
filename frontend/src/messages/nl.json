@@ -4442,13 +4442,14 @@
   },
   "commandPalette": {
     "title": "Opdrachtpalet",
-    "placeholder": "Typ een opdracht...",
+    "placeholder": "Typ een opdracht, of / om e-mails te zoeken",
     "noResults": "Geen resultaten gevonden.",
     "groups": {
       "create": "Maken",
       "actions": "Acties",
       "navigate": "Navigeren",
-      "settings": "Instellingen"
+      "settings": "Instellingen",
+      "search": "Zoeken"
     },
     "labels": {
       "newMail": "Nieuwe e-mail",
@@ -4513,7 +4514,10 @@
       "todaysNote": "dagboek, dagnotitie, journal",
       "goToNotes": "notitieboek, dagboek, trilium",
       "jumpToNote": "notities, notitie zoeken, naar notitie, notitie openen, titel"
-    }
+    },
+    "searchMailFor": "E-mails doorzoeken op ‘{query}’",
+    "searchEverythingFor": "Alles doorzoeken op ‘{query}’",
+    "mailSearchHint": "E-mails zoeken: woorden, \"een zinsdeel\" of operatoren zoals from:, is:unread en has:attachment. Enter zoekt."
   },
   "globalSearch": {
     "title": "Alles doorzoeken",

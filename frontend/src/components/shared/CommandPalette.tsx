@@ -2,14 +2,16 @@
 
 import { useState } from "react";
 import { Command } from "cmdk";
-import { Search } from "lucide-react";
+import { Search, TextSearch } from "lucide-react";
 import { useUiStore } from "@/stores/useUiStore";
 import { useUpdateDisplayPreferences } from "@/hooks/useDisplayPreferences";
 import { runThemeSpreadTransition } from "@/lib/motion/theme-spread";
 import { Dialog } from "@/components/ui/Dialog";
 import { useTranslations } from "@/lib/i18n";
 import { isDialogKey, shortcutHint, useShortcutBindings } from "@/lib/shortcuts/useShortcutBindings";
+import { showAllIn } from "@/lib/globalSearch";
 import { usePaletteCommands, type PaletteCommand, type PaletteGroup } from "./paletteCommands";
+import { rankPalette } from "./paletteMatch";
 
 function useResolvedTheme() {
   const theme = useUiStore((s) => s.theme);
@@ -24,13 +26,42 @@ const THEME_STORAGE_KEY = "rav-theme";
 
 const GROUPS: PaletteGroup[] = ["create", "actions", "navigate", "settings"];
 
+/** A search needs this much text (as the mail search and the global search do). */
+const SEARCH_MIN_CHARS = 2;
+/** Fuzzy-only matches shown at most, under the search fallbacks. */
+const MAX_WEAK = 5;
+
+/** A heading and its entries, in the order shown. */
+interface Section {
+  key: string;
+  heading: string;
+  items: PaletteCommand[];
+}
+
+/** Entries by group, the groups in the order their first entry comes (best first). */
+function byGroup(items: PaletteCommand[], heading: (group: PaletteGroup) => string): Section[] {
+  const sections = new Map<PaletteGroup, Section>();
+  for (const item of items) {
+    let section = sections.get(item.group);
+    if (!section) {
+      section = { key: item.group, heading: heading(item.group), items: [] };
+      sections.set(item.group, section);
+    }
+    section.items.push(item);
+  }
+  return [...sections.values()];
+}
+
 const GROUP_CLASS =
   "[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground";
 
 /**
- * The command palette (Ctrl/⌘+P): every command works from any view (see
- * paletteCommands), with its key in the shortcut set in use. Settings
- * sections show up once something is typed.
+ * The command palette (Ctrl/⌘+P, Ctrl/⌘+Shift+P): every command works from
+ * any view (see paletteCommands), with its key in the shortcut set in use.
+ * Settings sections show up once something is typed. Typed text always
+ * offers *Search mail for …* and *Search everything for …*: after the
+ * commands that match it well, or first when none does (paletteMatch). A
+ * leading `/` makes it a mail search (operators included) that Enter runs.
  */
 export function CommandPalette() {
   const t = useTranslations("commandPalette");
@@ -64,6 +95,47 @@ export function CommandPalette() {
 
   const { commands, mailBadge } = usePaletteCommands({ toggleTheme, dark: resolvedTheme === "dark" });
 
+  const typed = search.trim();
+  // "/is:unread": a mail search, the rest of the text.
+  const mailMode = search.trimStart().startsWith("/");
+  const mailQuery = mailMode ? search.trimStart().slice(1).trim() : "";
+
+  const searchMailFor = (q: string): PaletteCommand => ({
+    id: "searchMailFor",
+    group: "actions",
+    label: t("searchMailFor", { query: q }),
+    keywords: [],
+    icon: <TextSearch className="size-4" />,
+    run: () => showAllIn("mail", q),
+  });
+  const searchEverythingFor = (q: string): PaletteCommand => ({
+    id: "searchEverythingFor",
+    group: "actions",
+    label: t("searchEverythingFor", { query: q }),
+    keywords: [],
+    icon: <Search className="size-4" />,
+    run: () => useUiStore.getState().setGlobalSearchOpen(true, q),
+  });
+
+  const heading = (group: PaletteGroup) => t(`groups.${group}`);
+  let sections: Section[];
+  if (mailMode) {
+    // Too short to search yet: Search mail, which puts the cursor in Mail's search field.
+    const searchMail = commands.filter((c) => c.id === "searchMail");
+    sections = [{ key: "search", heading: t("groups.search"), items: mailQuery.length >= SEARCH_MIN_CHARS ? [searchMailFor(mailQuery)] : searchMail }];
+  } else if (!typed) {
+    // The settings sections only for a search: the list stays short.
+    sections = GROUPS.filter((g) => g !== "settings").flatMap((group) => {
+      const items = commands.filter((c) => c.group === group);
+      return items.length > 0 ? [{ key: group, heading: heading(group), items }] : [];
+    });
+  } else {
+    const { strong, weak } = rankPalette(typed, commands);
+    const fallback: Section[] =
+      typed.length >= SEARCH_MIN_CHARS ? [{ key: "search", heading: t("groups.search"), items: [searchMailFor(typed), searchEverythingFor(typed)] }] : [];
+    sections = strong.length > 0 ? [...byGroup(strong, heading), ...fallback] : [...fallback, ...byGroup(weak.slice(0, MAX_WEAK), heading)];
+  }
+
   const close = () => {
     setOpen(false);
     setSearch("");
@@ -91,6 +163,8 @@ export function CommandPalette() {
         <Command
           className="flex flex-col"
           label={t("title")}
+          // Matched and ordered here (paletteMatch); cmdk picks the first entry shown.
+          shouldFilter={false}
           onKeyDown={(e) => {
             if (isDialogKey(bindings, "commandPalette", e.nativeEvent)) {
               // Its own key closes it (and does not print the page).
@@ -99,7 +173,7 @@ export function CommandPalette() {
             } else if (isDialogKey(bindings, "globalSearch", e.nativeEvent)) {
               // The global search's key goes on to it, with what was typed.
               e.preventDefault();
-              const text = search.trim();
+              const text = mailMode ? mailQuery : typed;
               close();
               useUiStore.getState().setGlobalSearchOpen(true, text);
             }
@@ -117,25 +191,24 @@ export function CommandPalette() {
           <Command.List className="max-h-[min(480px,55vh)] overflow-y-auto p-2">
             <Command.Empty className="px-3 py-6 text-center text-sm text-muted-foreground">{t("noResults")}</Command.Empty>
 
-            {GROUPS.map((group) => {
-              // The settings sections only for a search: the list stays short.
-              if (group === "settings" && !search.trim()) return null;
-              const items = commands.filter((c) => c.group === group);
-              if (items.length === 0) return null;
-              return (
-                <Command.Group key={group} heading={t(`groups.${group}`)} className={GROUP_CLASS}>
-                  {items.map((command) => (
-                    <CommandItem
-                      key={command.id}
-                      command={command}
-                      shortcut={command.shortcut ? shortcutHint(bindings, command.shortcut) : null}
-                      onSelect={() => run(command)}
-                    />
-                  ))}
-                </Command.Group>
-              );
-            })}
+            {sections.map((section) => (
+              <Command.Group key={section.key} heading={section.heading} className={GROUP_CLASS}>
+                {section.items.map((command) => (
+                  <CommandItem
+                    key={command.id}
+                    command={command}
+                    shortcut={command.shortcut ? shortcutHint(bindings, command.shortcut) : null}
+                    onSelect={() => run(command)}
+                  />
+                ))}
+              </Command.Group>
+            ))}
           </Command.List>
+          {mailMode && (
+            <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground" data-testid="command-palette-mail-hint">
+              {t("mailSearchHint")}
+            </p>
+          )}
         </Command>
       </Dialog>
       {mailBadge.dialog}
@@ -146,8 +219,7 @@ export function CommandPalette() {
 function CommandItem({ command, shortcut, onSelect }: { command: PaletteCommand; shortcut: string | null; onSelect: () => void }) {
   return (
     <Command.Item
-      value={command.label}
-      keywords={command.keywords}
+      value={command.id}
       onSelect={onSelect}
       data-testid={`command-${command.id}`}
       className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-sm text-foreground aria-selected:bg-accent aria-selected:text-accent-foreground"

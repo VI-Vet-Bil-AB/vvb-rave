@@ -19,7 +19,9 @@ The command palette (Ctrl+P or Ctrl+Shift+P, as in VS Code; ⌘P or ⌘⇧P on a
 name from any view and shows each one's key in the set in use (Firefox keeps Ctrl+Shift+P for a
 private window, so use Ctrl+P there). Its key again (or Esc) closes it. The palette and the global
 search switch to each other with their keys: Ctrl+K in the palette closes it and opens the global
-search, Ctrl+P in the global search does the opposite, and what you had typed comes along.
+search, Ctrl+P in the global search does the opposite, and what you had typed comes along. Text
+that no command matches well offers *Search mail for "…"* and *Search everything for "…"* first,
+and a leading `/` turns the palette into the mail search (`/is:unread from:anna`, Enter searches).
 See [Search](search.md).
 
 While messages are selected (with `x`, the `*` keys or the checkboxes), archive, delete, spam,

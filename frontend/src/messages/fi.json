@@ -4442,13 +4442,14 @@
   },
   "commandPalette": {
     "title": "Komentopaletti",
-    "placeholder": "Kirjoita komento...",
+    "placeholder": "Kirjoita komento tai / hakeaksesi sähköposteista",
     "noResults": "Tuloksia ei löytynyt.",
     "groups": {
       "create": "Luo",
       "actions": "Toiminnot",
       "navigate": "Siirry",
-      "settings": "Asetukset"
+      "settings": "Asetukset",
+      "search": "Haku"
     },
     "labels": {
       "newMail": "Uusi sähköposti",
@@ -4513,7 +4514,10 @@
       "todaysNote": "päiväkirja, päivän muistiinpano, journal",
       "goToNotes": "muistikirja, päiväkirja, trilium",
       "jumpToNote": "muistiinpanot, etsi muistiinpano, siirry muistiinpanoon, avaa muistiinpano, otsikko"
-    }
+    },
+    "searchMailFor": "Hae sähköposteista: ”{query}”",
+    "searchEverythingFor": "Hae kaikesta: ”{query}”",
+    "mailSearchHint": "Sähköpostihaku: sanoja, \"fraasi\" tai operaattoreita, kuten from:, is:unread ja has:attachment. Enter hakee."
   },
   "globalSearch": {
     "title": "Hae kaikesta",
