@@ -414,6 +414,19 @@ pub async fn shared_folder(
     Ok(Json(SharedFolderResponse { owner: share.owner_login, item: shared_entry(&root), path, items, total }).into_response())
 }
 
+/// Whether a `Range` header only goes on with a download begun before: one
+/// range from a byte after the first (`bytes=N-` or `bytes=N-M`, N > 0).
+/// Anything else (no header, from the start, a suffix such as `bytes=-N`
+/// that can be the whole file, several ranges, a spelling such as
+/// `bytes=00-`) counts as a download of its own, so none goes unlogged.
+pub(crate) fn continues_download(range: Option<&HeaderValue>) -> bool {
+    let Some(spec) = range.and_then(|r| r.to_str().ok()).and_then(|r| r.trim().strip_prefix("bytes=")) else { return false };
+    let Some((start, end)) = spec.split_once('-') else { return false };
+    let start = start.trim();
+    let digits = |s: &str| !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit());
+    digits(start) && (end.trim().is_empty() || digits(end.trim())) && start.parse::<u64>().is_ok_and(|n| n > 0)
+}
+
 /// `GET /api/files/shared-with-me/{share}/content[?file=]`: a file of the
 /// share (the shared file itself, or one inside the shared folder), as a
 /// download.
@@ -443,8 +456,8 @@ pub async fn shared_content(
     // A person outside Rave's downloads are in the owner's sharing log (who
     // took which file when); a ranged request that goes on from the middle
     // is the same download.
-    let first = headers.get(header::RANGE).and_then(|r| r.to_str().ok()).is_none_or(|r| r.trim_start().starts_with("bytes=0-"));
-    let download = (session.is_external() && first)
+    let first = !continues_download(headers.get(header::RANGE));
+    let download = (session.is_external() && first && res.status().is_success())
         .then(|| (share.owner_hash.clone(), format!("{} file={} \"{}\"", session.email, f.id, f.name.replace('"', "'"))));
     let _ = server(&services, move |c| {
         sh::touch_share(c, &sid, now())?;

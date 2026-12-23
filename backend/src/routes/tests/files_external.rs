@@ -723,4 +723,33 @@ async fn downloads_are_in_the_owners_log() {
     let downloads: Vec<_> = v["people"][0]["activity"].as_array().unwrap().iter().filter(|a| a["event"] == "external_download").collect();
     assert_eq!(downloads.len(), 1, "{v}");
     assert!(downloads[0]["detail"].as_str().unwrap().contains("\"invoice.pdf\""));
+
+    // Ranges that take the file from its first byte are downloads too: a
+    // suffix as long as the file, the start spelled another way. Only what
+    // was served counts.
+    let mut served = vec![];
+    for range in ["bytes=-12", "bytes=00-", "bytes=0-3", "bytes=99-"] {
+        let (s, _, body) = e.send(Some(&guest), "GET", &format!("/api/files/shared-with-me/{share}/content"), &[("range", range.into())], Body::empty()).await;
+        if s.is_success() {
+            assert!(body.starts_with(b"%PDF"), "{range}: {s}");
+            served.push(range);
+        }
+    }
+    assert!(served.contains(&"bytes=-12") && served.contains(&"bytes=0-3"), "{served:?}");
+    let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/external-people", None).await;
+    let n = v["people"][0]["activity"].as_array().unwrap().iter().filter(|a| a["event"] == "external_download").count();
+    assert_eq!(n, 1 + served.len(), "every way to the first byte is logged ({served:?}): {v}");
+}
+
+#[test]
+fn only_a_range_from_past_the_first_byte_continues_a_download() {
+    use crate::routes::files_share::continues_download;
+    let h = |s: &'static str| axum::http::HeaderValue::from_static(s);
+    for yes in ["bytes=5-", "bytes=1-9", " bytes=100-200 "] {
+        assert!(continues_download(Some(&h(yes))), "{yes}");
+    }
+    for no in ["bytes=0-", "bytes=00-", "bytes=-5", "bytes=5-6,0-4", "bytes=x-", "items=5-", "bytes=5"] {
+        assert!(!continues_download(Some(&h(no))), "{no}");
+    }
+    assert!(!continues_download(None));
 }
