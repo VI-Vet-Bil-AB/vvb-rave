@@ -53,6 +53,8 @@ struct Mock {
     auth_seen: Vec<String>,
     /// Lists answering 403.
     forbidden: Vec<&'static str>,
+    /// The document pages always name a next page (empty past the end).
+    endless: bool,
 }
 
 type Shared = Arc<Mutex<Mock>>;
@@ -94,7 +96,11 @@ async fn list(State(st): State<Shared>, h: HeaderMap, AxPath(what): AxPath<Strin
         let page: u32 = q.get("page").and_then(|p| p.parse().ok()).unwrap_or(1);
         st.pages.push(page);
         let ps = st.page_size;
-        return versioned(page_of(all, &q, ps));
+        let mut v = page_of(all, &q, ps);
+        if st.endless {
+            v["next"] = json!(format!("http://elsewhere/api/x/?page={}", page + 1));
+        }
+        return versioned(v);
     }
     let Some(all) = st.lists.get(what.as_str()).cloned() else { return StatusCode::NOT_FOUND.into_response() };
     versioned(page_of(all, &q, 100))
@@ -646,6 +652,19 @@ async fn a_refused_token_stops_the_job_and_is_never_shown() {
     assert!(!sealed.windows(TOKEN.len()).any(|w| w == TOKEN.as_bytes()));
     assert_eq!(pl.open(USER, "paperless:https://p.example.com", &sealed).as_deref(), Some(TOKEN));
     assert_eq!(pl.open(USER, "paperless:https://other.example.com", &sealed), None, "bound to its server");
+}
+
+#[tokio::test]
+async fn a_server_that_always_names_a_next_page_does_not_keep_the_listing_going() {
+    let mut m = paperless();
+    m.endless = true;
+    let fx = fixture(m).await;
+    let id = fx.start().await;
+    let done = tokio::time::timeout(Duration::from_secs(30), fx.run(id)).await.expect("the listing ends");
+    assert_eq!(done, Outcome::Done);
+    assert_eq!(fx.view(id).await.counts.done, 3);
+    let dry = fx.start_with(pp::PaperlessOptions::default(), true, None, TOKEN).await;
+    assert_eq!(tokio::time::timeout(Duration::from_secs(30), fx.run(dry)).await.expect("the dry run ends"), Outcome::Done);
 }
 
 #[tokio::test]

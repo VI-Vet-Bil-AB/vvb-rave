@@ -601,6 +601,14 @@ pub async fn run(env: &Env, user: &str, job: &db::Job, rs: &mut RunState, stop: 
     bring(env, user, &job, &Source { pl, conn: &conn, lists: &lists, options: &options }, rs, stop).await
 }
 
+/// The last page of documents worth asking for (a page has one document
+/// at least, whatever page size the server keeps to): a server that keeps
+/// saying there is a next page (empty, or the same again) does not keep
+/// the listing going for ever.
+fn last_page(count: u64) -> u32 {
+    u32::try_from(count.saturating_add(10)).unwrap_or(u32::MAX)
+}
+
 /// Read the documents' pages into the ledger (from where the listing stood).
 async fn list_documents(env: &Env, user: &str, job: &db::Job, pl: &api::Paperless, conn: &Conn, rs: &mut RunState, stop: &AtomicBool) -> Result<Option<Outcome>, Fail> {
     let (id, run) = (job.id, job.run);
@@ -609,7 +617,7 @@ async fn list_documents(env: &Env, user: &str, job: &db::Job, pl: &api::Paperles
         if stopped(env, user, stop) || still_running(env, user, id).await? != Some(true) {
             return Ok(Some(Outcome::Stopped));
         }
-        let (docs, more, _) = pl.documents_page(conn, page).await.map_err(|e| e.fail())?;
+        let (docs, more, count) = pl.documents_page(conn, page).await.map_err(|e| e.fail())?;
         rs.failures = 0;
         rs.throttles = 0;
         let items: Vec<Listed> = docs
@@ -625,7 +633,7 @@ async fn list_documents(env: &Env, user: &str, job: &db::Job, pl: &api::Paperles
                 })
             })
             .collect();
-        let next = more.then(|| (page + 1).to_string());
+        let next = (more && !docs.is_empty() && page < last_page(count)).then(|| (page + 1).to_string());
         let (n2, now) = (next.clone(), super::now());
         dbq(env, user, move |c| {
             db::upsert_listed(c, id, run, &items, now)?;
@@ -831,7 +839,7 @@ async fn dry_run(env: &Env, user: &str, job: &db::Job, src: &Source<'_>, total: 
         if stopped(env, user, stop) || still_running(env, user, id).await? != Some(true) {
             return Ok(Outcome::Stopped);
         }
-        let (docs, more, _) = pl.documents_page(conn, page).await.map_err(|e| e.fail())?;
+        let (docs, more, count) = pl.documents_page(conn, page).await.map_err(|e| e.fail())?;
         for d in &docs {
             let Some(doc) = id_of(&d["id"]) else { continue };
             report.listed += 1;
@@ -865,7 +873,7 @@ async fn dry_run(env: &Env, user: &str, job: &db::Job, src: &Source<'_>, total: 
         }
         let r = serde_json::to_string(&report).unwrap_or_default();
         dbq(env, user, move |c| db::set_report(c, id, &r)).await?;
-        if !more || docs.is_empty() {
+        if !more || docs.is_empty() || page >= last_page(count) {
             break;
         }
         page += 1;
