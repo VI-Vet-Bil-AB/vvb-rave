@@ -9550,6 +9550,8 @@ mod search_all;
 
 mod mute_follow_up;
 
+mod push_actions;
+
 mod auto_empty;
 
 mod activity_log;

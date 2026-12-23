@@ -66,5 +66,8 @@
   "webhook.tokenExpired": "Het agent-token waar hij bij hoort heeft zijn einddatum bereikt of is te lang niet gebruikt.",
   "webhook.failing": "De leveringen mislukten een dag lang.",
   "test.title": "Testmelding van Rave",
-  "test.body": "Verzonden om {time}"
+  "test.body": "Verzonden om {time}",
+  "action.markRead": "Markeren als gelezen",
+  "action.archive": "Archiveren",
+  "reply.wrote": "Op {date} schreef {from}:"
 }

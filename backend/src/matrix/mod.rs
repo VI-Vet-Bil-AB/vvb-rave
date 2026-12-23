@@ -1953,6 +1953,7 @@ async fn push_event(
             group: meta.room_is_group(&room).await,
             avatar: meta.sender_avatar_mxc(&room, ev.sender().as_str()).await.map(|m| (meta.account(), m)),
             picture: picture.then_some(event_id.as_str()),
+            event_id: &event_id,
         };
         let status_broadcast = meta.is_status_broadcast(&room).await;
         if let Err(e) = push.push_chat(user, &msg, crate::web_push::ChatSource { network: network.as_deref(), logins: &logins, status_broadcast }).await {

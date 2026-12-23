@@ -382,9 +382,12 @@ self.addEventListener("push", (event) => {
       // many came since (not the unread count, which is for the icon badge).
       const count = typeof data.count === "number" && data.count > 0 ? data.count : 0;
       let newCount = count;
+      // What the notification's buttons act on (#170): the mails it stands for, or the chat message.
+      let mails = pushMails(data);
       if (count && !data.kind) {
         const earlier = await shownNewCount(tag);
         if (earlier > 0) {
+          mails = addMails(await shownMails(tag), mails);
           newCount = Math.min(earlier + count, 9999);
           // The latest mail: its sender and subject (the body of a push of several).
           const latest = count > 1 ? data.body : data.title;
@@ -405,11 +408,115 @@ self.addEventListener("push", (event) => {
         icon: (await avatar) || BASE + (data.icon || "/icon-192.png"),
         image: pushPicture(data.image),
         badge: BASE + (data.badge || "/icon-badge.png"),
-        data: { hash: data.hash || "", newCount },
+        actions: pushActions(data, mails),
+        data: { hash: data.hash || "", newCount, account: data.account, mails, event: data.kind === "chat" ? data.event : undefined },
       });
     })(),
   );
 });
+
+// Most mails a notification's buttons act on.
+const MAX_MAILS = 100;
+
+// A mail push's mails as [folder, uid] pairs; null when it names none (an older server, or not
+// mail), so a notification adding it up has no buttons.
+function pushMails(data) {
+  if (data.kind || typeof data.folder !== "string" || !Array.isArray(data.uids) || !data.uids.length) return null;
+  const uids = data.uids.filter((u) => Number.isInteger(u) && u > 0);
+  return uids.length ? uids.slice(0, MAX_MAILS).map((u) => [data.folder, u]) : null;
+}
+
+// A new push's mails on top of those of the notification it replaces (null on either side: not
+// all known, no buttons).
+function addMails(earlier, added) {
+  if (!earlier || !added) return null;
+  const seen = new Set();
+  const all = [...added, ...earlier].filter(([f, u]) => !seen.has(`${u}/${f}`) && seen.add(`${u}/${f}`));
+  return all.length > MAX_MAILS ? null : all;
+}
+
+// The mails the notification showing with this tag stands for (null: not known).
+async function shownMails(tag) {
+  try {
+    const shown = (await self.registration.getNotifications?.({ tag })) || [];
+    const data = shown[0] && shown[0].data;
+    return data && Array.isArray(data.mails) ? data.mails : null;
+  } catch {
+    return null;
+  }
+}
+
+// A chat push's room, from its `#/chat/<room>`.
+function chatRoom(hash) {
+  const m = /^#\/chat\/([^/]+)$/.exec(hash || "");
+  if (!m) return null;
+  try {
+    const room = decodeURIComponent(m[1]);
+    return room.startsWith("!") ? room : null;
+  } catch {
+    return null;
+  }
+}
+
+// The notification's buttons, labelled in the user's language by the server: Mark as read (and
+// Archive for one mail) on mail, Mark as read on chat. None without labels or anything to act on.
+function pushActions(data, mails) {
+  const labels = data.actions && typeof data.actions === "object" ? data.actions : null;
+  if (!labels || typeof labels.read !== "string") return [];
+  if (data.kind === "chat") return typeof data.event === "string" && chatRoom(data.hash) ? [{ action: "read", title: labels.read }] : [];
+  if (!mails) return [];
+  const actions = [{ action: "read", title: labels.read }];
+  if (mails.length === 1 && typeof labels.archive === "string") actions.push({ action: "archive", title: labels.archive });
+  return actions;
+}
+
+async function sha256Hex(text) {
+  const digest = await self.crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// The server's short key for a login (`web_push::short_key` of the user hash).
+async function accountKey(login) {
+  return (await sha256Hex(await sha256Hex(login))).slice(0, 10);
+}
+
+// The id of the account signed in here that the push is for (by its key; without one, the only
+// account). Null: not signed in as it.
+async function accountFor(key) {
+  const res = await fetch(BASE + "/api/auth/accounts", { credentials: "same-origin" });
+  if (!res.ok) return null;
+  const body = await res.json().catch(() => ({}));
+  const accounts = (Array.isArray(body.accounts) ? body.accounts : []).filter((a) => a && a.id && !a.external);
+  if (!key) return accounts.length === 1 ? accounts[0].id : null;
+  for (const a of accounts) if (typeof a.email === "string" && (await accountKey(a.email)) === key) return a.id;
+  return null;
+}
+
+// A notification's button, done without opening Rave. False when it could not be (signed out, an
+// error): then Rave opens at the message instead.
+async function notificationAction(action, data) {
+  const account = await accountFor(data.account);
+  if (!account) return false;
+  const post = async (path, body) => {
+    const res = await fetch(BASE + path, {
+      method: "POST",
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", "X-Requested-With": "XMLHttpRequest", "X-Active-Account": account },
+      body: JSON.stringify(body),
+    });
+    return res.ok;
+  };
+  const room = chatRoom(data.hash);
+  if (room) return action === "read" && typeof data.event === "string" && post(`/api/chat/rooms/${encodeURIComponent(room)}/read`, { event_id: data.event });
+  if (!Array.isArray(data.mails) || !data.mails.length) return false;
+  if (action === "archive" && data.mails.length !== 1) return false;
+  const byFolder = new Map();
+  for (const [folder, uid] of data.mails) byFolder.set(folder, [...(byFolder.get(folder) || []), uid]);
+  for (const [folder, uids] of byFolder) {
+    if (!(await post("/api/push/actions/mail", { action: action === "archive" ? "archive" : "read", folder, uids }))) return false;
+  }
+  return true;
+}
 
 // A picture's signed path from the payload (`/api/push/img/…`, see the
 // server's push_images) as a URL under BASE; anything else is ignored.
@@ -495,12 +602,18 @@ function reminderBody(data) {
 }
 
 // A notification click opens the message: in an open Rav window if there is one,
-// otherwise in a new one.
+// otherwise in a new one. Its buttons (Mark as read, Archive) act without opening it, unless
+// that fails.
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const hash = (event.notification.data && event.notification.data.hash) || "";
+  const data = event.notification.data || {};
+  const hash = data.hash || "";
   event.waitUntil(
     (async () => {
+      if (event.action === "read" || event.action === "archive") {
+        const done = await notificationAction(event.action, data).catch(() => false);
+        if (done) return;
+      }
       const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
       const rav = windows.find((c) => new URL(c.url).pathname.startsWith(BASE + "/mail"));
       if (rav) {

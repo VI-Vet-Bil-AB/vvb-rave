@@ -65,6 +65,17 @@
     <string name="reminder_now">Nå</string>
     <string name="reminder_in_minutes">Om %1$d min</string>
     <string name="reminder_in_hours">Om %1$s t</string>
+    <string name="action_mark_read">Merk som lest</string>
+    <string name="action_archive">Arkiver</string>
+    <string name="action_delete">Slett</string>
+    <string name="action_reply">Svar</string>
+    <string name="action_reply_hint">Svar</string>
+    <string name="action_reply_sent">Svar sendt</string>
+    <string name="action_snooze">Slumre %1$d min</string>
+    <string name="action_done">Ferdig</string>
+    <string name="action_failed">Rave fikk ikke til det. Prøv igjen i appen.</string>
+    <string name="action_signed_out_title">Logg inn i Rave igjen</string>
+    <string name="action_signed_out_text">Økten din er utløpt. Trykk for å åpne Rave.</string>
 
     <string name="download_running">Laster ned %1$s</string>
     <string name="download_done">Lastet ned %1$s</string>

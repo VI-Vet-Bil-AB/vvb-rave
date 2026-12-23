@@ -66,5 +66,8 @@
   "webhook.tokenExpired": "Agent-token som den hör till har nått sitt slutdatum eller inte använts på för länge.",
   "webhook.failing": "Leveranserna misslyckades i ett dygn.",
   "test.title": "Testavisering från Rave",
-  "test.body": "Skickad {time}"
+  "test.body": "Skickad {time}",
+  "action.markRead": "Markera som läst",
+  "action.archive": "Arkivera",
+  "reply.wrote": "Den {date} skrev {from}:"
 }

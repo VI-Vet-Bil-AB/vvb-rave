@@ -22,6 +22,7 @@ import se.sensnology.rave.Prefs
 import se.sensnology.rave.R
 import se.sensnology.rave.core.ChatHistory
 import se.sensnology.rave.core.MailLines
+import se.sensnology.rave.core.NotificationActions.MailRefs
 import se.sensnology.rave.core.NotificationPlan
 import se.sensnology.rave.core.NotificationPlan.Kind
 import se.sensnology.rave.core.PushPayload
@@ -43,6 +44,7 @@ import java.util.Date
  *   thumbnails when the server sends them ([PushPictures]); removed when the room is read elsewhere.
  * - Calendar, tasks and the rest: one per server tag.
  * Each kind has its own group and summary, so the system does not stack kinds together.
+ * Their buttons (#170) are [NotificationAction]'s.
  */
 object Notifier {
     const val CHANNEL_MAIL = NotificationPlan.CHANNEL_MAIL
@@ -56,6 +58,13 @@ object Notifier {
 
     /** Extra on a chat notification: its room's key, matched against badge pushes' `rooms`. */
     private const val EXTRA_ROOM_KEY = "se.sensnology.rave.ROOM_KEY"
+
+    /** Extras on the mail notification: the mails its buttons act on, and whether that is all of them. */
+    private const val EXTRA_REFS = "se.sensnology.rave.MAIL_REFS"
+    private const val EXTRA_REFS_COMPLETE = "se.sensnology.rave.MAIL_REFS_COMPLETE"
+
+    /** Extra on a chat notification: the push it shows last, to build it again with a reply. */
+    private const val EXTRA_PAYLOAD = "se.sensnology.rave.PAYLOAD"
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -137,6 +146,13 @@ object Notifier {
         val words = UnreadBadge.mailText(previous, payload.count, payload.title, payload.body)
         val earlierLines = if (previous == null) null else current?.notification?.extras?.getStringArray(EXTRA_LINES)?.toList()
         val lines = MailLines.add(earlierLines, MailLines.lineOf(payload.title, payload.body, payload.count))
+        val earlierRefs = if (previous == null || current == null) {
+            null
+        } else {
+            val e = current.notification.extras
+            MailRefs.decode(e.getStringArray(EXTRA_REFS), e.getBoolean(EXTRA_REFS_COMPLETE, false))
+        }
+        val refs = MailRefs.add(earlierRefs, payload.folder, payload.uids)
         var title = payload.title.ifEmpty { context.getString(R.string.notification_new_mail) }
         var text = payload.body
         val style: NotificationCompat.Style
@@ -150,6 +166,8 @@ object Notifier {
         val extras = Bundle().apply {
             putInt(UnreadBadge.EXTRA_NEW, words.newCount)
             putStringArray(EXTRA_LINES, lines.toTypedArray())
+            putStringArray(EXTRA_REFS, refs.encode())
+            putBoolean(EXTRA_REFS_COMPLETE, refs.complete)
         }
         val builder = base(context, Kind.MAIL, tag, payload.hash)
             .setSmallIcon(R.drawable.ic_stat_mail)
@@ -161,6 +179,7 @@ object Notifier {
         pictures.avatar?.let { builder.setLargeIcon(it) }
         // The badge's count, not shown in the text. 0 (read meanwhile) leaves it unset: shown as one.
         NotificationPlan.numberFor(Kind.MAIL, payload.unread)?.let { builder.setNumber(it) }
+        NotificationAction.addMail(context, builder, tag, payload, refs)
         post(context, Kind.MAIL, tag, builder)
     }
 
@@ -185,21 +204,66 @@ object Notifier {
             .build()
         val message = NotificationCompat.MessagingStyle.Message(payload.body, System.currentTimeMillis(), sender)
         pictures.image?.let { message.setData("image/jpeg", it) }
+        val builder = chatBuilder(context, tag, payload, ChatHistory.append(earlier, message))
+        // No number: the badge stays with the mail notification, renumbered here.
+        post(context, Kind.CHAT, tag, builder)
+        payload.unread?.takeIf { it > 0 }?.let { applyUnread(context, it) }
+    }
+
+    /** A room's conversation notification with [messages], oldest first. */
+    private fun chatBuilder(context: Context, tag: String, payload: PushPayload, messages: List<NotificationCompat.MessagingStyle.Message>): NotificationCompat.Builder {
         val me = Person.Builder().setName(context.getString(R.string.notification_you)).setKey("me").build()
         val style = NotificationCompat.MessagingStyle(me)
             .setGroupConversation(payload.group)
             .setConversationTitle(if (payload.group) payload.room else null)
-        ChatHistory.append(earlier, message).forEach { style.addMessage(it) }
+        messages.forEach { style.addMessage(it) }
         val builder = base(context, Kind.CHAT, tag, payload.hash)
             .setSmallIcon(R.drawable.ic_stat_mail)
             .setContentTitle(payload.title)
             .setContentText(payload.body)
             .setStyle(style)
             .setCategory(NotificationCompat.CATEGORY_MESSAGE)
-            .addExtras(Bundle().apply { payload.roomKey?.let { putString(EXTRA_ROOM_KEY, it) } })
-        // No number: the badge stays with the mail notification, renumbered here.
-        post(context, Kind.CHAT, tag, builder)
-        payload.unread?.takeIf { it > 0 }?.let { applyUnread(context, it) }
+            .addExtras(
+                Bundle().apply {
+                    payload.roomKey?.let { putString(EXTRA_ROOM_KEY, it) }
+                    putString(EXTRA_PAYLOAD, payload.toJson())
+                },
+            )
+        NotificationAction.addChat(context, builder, tag, payload)
+        return builder
+    }
+
+    /**
+     * A reply sent from a chat notification: shown at the end of its conversation, as the user's,
+     * without alerting again (what Android expects of a reply from a notification).
+     */
+    fun chatReplied(context: Context, tag: String, text: String) {
+        val current = active(context).firstOrNull { it.tag == tag && it.id == 0 } ?: return
+        val payload = current.notification.extras.getString(EXTRA_PAYLOAD)?.let { PushPayload.parse(it) } ?: return
+        val earlier = NotificationCompat.MessagingStyle.extractMessagingStyleFromNotification(current.notification)?.messages.orEmpty()
+        // No person: the user.
+        val mine = NotificationCompat.MessagingStyle.Message(text, System.currentTimeMillis(), null as Person?)
+        val builder = chatBuilder(context, tag, payload, ChatHistory.append(earlier, mine)).setOnlyAlertOnce(true)
+        notify(context, tag, builder)
+    }
+
+    /** Remove a notification a button acted on, and its group's summary when it was the last. */
+    fun cancel(context: Context, tag: String) {
+        val kind = active(context).firstOrNull { it.tag == tag && it.id == 0 }?.let { NotificationPlan.kindOfGroup(it.notification.group) }
+        NotificationManagerCompat.from(context).cancel(tag, 0)
+        if (kind != null) refreshSummary(context, kind, cancelled = setOf(tag))
+    }
+
+    /** Post a notification again as it is, without alerting (closes a reply field left "sending"). */
+    fun repost(context: Context, tag: String) {
+        val current = active(context).firstOrNull { it.tag == tag && it.id == 0 } ?: return
+        if (!canNotify(context)) return
+        val again = Notification.Builder.recoverBuilder(context, current.notification).setOnlyAlertOnce(true).build()
+        try {
+            NotificationManagerCompat.from(context).notify(tag, 0, again)
+        } catch (_: SecurityException) {
+            // Permission withdrawn between the check and the call.
+        }
     }
 
     /** A calendar reminder, a board's notice, a test or a notice: one per server tag. */
@@ -213,6 +277,7 @@ object Notifier {
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setCategory(if (reminder) NotificationCompat.CATEGORY_EVENT else NotificationCompat.CATEGORY_REMINDER)
+        NotificationAction.addOther(context, builder, tag, payload)
         post(context, kind, tag, builder)
     }
 

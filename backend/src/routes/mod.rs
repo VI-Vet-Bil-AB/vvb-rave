@@ -96,6 +96,7 @@ pub mod notebook_capture;
 pub mod search_all;
 pub mod pgp;
 pub mod push;
+pub mod push_actions;
 pub mod google_calendar;
 pub mod task_comments;
 pub mod task_seen;
@@ -205,6 +206,7 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(filters::routes())
         .merge(filter_suggestions::routes())
         .merge(push::routes())
+        .merge(push_actions::routes())
         .merge(status::routes())
         .merge(vacation::routes())
         .merge(auto_empty::routes())
