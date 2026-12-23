@@ -442,7 +442,7 @@ pub async fn search(
                 t.name = t.id.clone();
             }
         }
-        let all_docs = if shown { docs::all_docs(c).map_err(doc_err)? } else { HashMap::new() };
+        let all_docs = if shown { docs::docs_of(c, &ids).map_err(doc_err)? } else { HashMap::new() };
         let mut found: Vec<(Option<f32>, FileRow)> = rows
             .into_iter()
             // The shared folder itself is not a result (a shared file is).

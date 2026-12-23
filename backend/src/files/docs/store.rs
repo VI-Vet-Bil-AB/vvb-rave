@@ -613,40 +613,71 @@ pub fn summaries(conn: &Connection, ids: &[i64]) -> R<HashMap<i64, DocSummary>> 
 
 /// Every file's summary (search).
 pub fn all_summaries(conn: &Connection) -> R<HashMap<i64, DocSummary>> {
-    let mut st = conn.prepare(
+    summaries_where(conn, None)
+}
+
+/// The summaries of `ids` (those with any field set), in one query: the
+/// search of a share ([`summaries`] asks per file).
+pub fn summaries_in(conn: &Connection, ids: &[i64]) -> R<HashMap<i64, DocSummary>> {
+    summaries_where(conn, Some(ids))
+}
+
+/// Ids as a JSON array, for `IN (SELECT value FROM json_each(?))`.
+fn id_list(ids: &[i64]) -> String {
+    serde_json::to_string(ids).unwrap_or_else(|_| "[]".into())
+}
+
+fn summaries_where(conn: &Connection, ids: Option<&[i64]>) -> R<HashMap<i64, DocSummary>> {
+    let filter = if ids.is_some() { " WHERE d.file_id IN (SELECT value FROM json_each(?1))" } else { "" };
+    let mut st = conn.prepare(&format!(
         "SELECT d.file_id, d.doc_date, d.date_auto, d.correspondent_id, c.name, d.type_id, t.name, d.asn FROM file_documents d
-         LEFT JOIN doc_correspondents c ON c.id = d.correspondent_id LEFT JOIN doc_types t ON t.id = d.type_id",
-    )?;
-    let rows = st
-        .query_map([], |r| {
-            Ok((
-                r.get::<_, i64>(0)?,
-                DocSummary {
-                    date: r.get(1)?,
-                    date_auto: r.get(2)?,
-                    correspondent_id: r.get(3)?,
-                    correspondent: r.get(4)?,
-                    type_id: r.get(5)?,
-                    doc_type: r.get(6)?,
-                    asn: r.get(7)?,
-                },
-            ))
-        })?
-        .collect::<rusqlite::Result<Vec<_>>>()?;
+         LEFT JOIN doc_correspondents c ON c.id = d.correspondent_id LEFT JOIN doc_types t ON t.id = d.type_id{filter}",
+    ))?;
+    let row = |r: &rusqlite::Row<'_>| {
+        Ok((
+            r.get::<_, i64>(0)?,
+            DocSummary {
+                date: r.get(1)?,
+                date_auto: r.get(2)?,
+                correspondent_id: r.get(3)?,
+                correspondent: r.get(4)?,
+                type_id: r.get(5)?,
+                doc_type: r.get(6)?,
+                asn: r.get(7)?,
+            },
+        ))
+    };
+    let rows = match ids {
+        Some(ids) => st.query_map([id_list(ids)], row)?.collect::<rusqlite::Result<Vec<_>>>()?,
+        None => st.query_map([], row)?.collect::<rusqlite::Result<Vec<_>>>()?,
+    };
     Ok(rows.into_iter().filter(|(_, s)| !s.is_empty()).collect())
 }
 
 /// Every value of every file (search), by file.
 pub fn all_values(conn: &Connection) -> R<HashMap<i64, Vec<DocFieldValue>>> {
-    let mut st = conn.prepare(
-        "SELECT v.file_id, v.field_id, d.name, d.kind, v.value, v.currency FROM file_field_values v JOIN doc_field_defs d ON d.id = v.field_id",
-    )?;
-    let mut out: HashMap<i64, Vec<DocFieldValue>> = HashMap::new();
-    let rows = st.query_map([], |r| {
+    values_where(conn, None)
+}
+
+/// The values of `ids`, by file, in one query.
+pub fn values_in(conn: &Connection, ids: &[i64]) -> R<HashMap<i64, Vec<DocFieldValue>>> {
+    values_where(conn, Some(ids))
+}
+
+fn values_where(conn: &Connection, ids: Option<&[i64]>) -> R<HashMap<i64, Vec<DocFieldValue>>> {
+    let filter = if ids.is_some() { " WHERE v.file_id IN (SELECT value FROM json_each(?1))" } else { "" };
+    let mut st = conn.prepare(&format!(
+        "SELECT v.file_id, v.field_id, d.name, d.kind, v.value, v.currency FROM file_field_values v JOIN doc_field_defs d ON d.id = v.field_id{filter}",
+    ))?;
+    let row = |r: &rusqlite::Row<'_>| {
         Ok((r.get::<_, i64>(0)?, DocFieldValue { field_id: r.get(1)?, name: r.get(2)?, kind: r.get(3)?, value: r.get(4)?, currency: r.get(5)? }))
-    })?;
-    for row in rows {
-        let (id, v) = row?;
+    };
+    let rows = match ids {
+        Some(ids) => st.query_map([id_list(ids)], row)?.collect::<rusqlite::Result<Vec<_>>>()?,
+        None => st.query_map([], row)?.collect::<rusqlite::Result<Vec<_>>>()?,
+    };
+    let mut out: HashMap<i64, Vec<DocFieldValue>> = HashMap::new();
+    for (id, v) in rows {
         out.entry(id).or_default().push(v);
     }
     Ok(out)

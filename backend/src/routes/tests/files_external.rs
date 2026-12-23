@@ -1450,3 +1450,37 @@ async fn invited_by(e: &Env, token: String) -> serde_json::Value {
     assert_eq!(s, StatusCode::OK, "{v}");
     v["invited_by"].clone()
 }
+
+/// A share's search finds its own text matches however the owner's other
+/// files rank: the index is searched among the share's files only, and
+/// nothing of the rest is counted.
+#[tokio::test]
+async fn a_share_search_finds_its_files_when_unshared_ones_rank_higher() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Shared").await;
+    let shared = e.upload(Some(folder), "letter.txt", b"A long letter about many things, the garden, the roof, and once the word budget.").await;
+    let private = e.folder("Private").await;
+    for i in 0..5 {
+        e.upload(Some(private), &format!("plan-{i}.txt"), format!("budget budget budget budget {i}").as_bytes()).await;
+    }
+    let indexer = crate::files::text::Indexer::new(
+        e.services.search_engine.clone(),
+        e.services.db_pool_manager.clone(),
+        e.t.data.clone(),
+        e.services.config.files_dir().map(str::to_string),
+    );
+    indexer.settle(&e.alice_hash, &crate::search::extract::Extractor::new(Some(crate::search::extract::tests::builtin()), None)).await;
+    let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/search?q=budget", None).await;
+    let owner: Vec<i64> = v["items"].as_array().unwrap().iter().map(|i| i["id"].as_i64().unwrap()).collect();
+    assert_eq!(owner.len(), 6, "{v}");
+    assert_eq!(owner.last(), Some(&shared), "the shared file ranks last for the owner: {v}");
+
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let base = format!("/api/files/shared-with-me/{}", v["items"][0]["id"].as_str().unwrap());
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/search?q=budget"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let found: Vec<i64> = v["items"].as_array().unwrap().iter().map(|i| i["id"].as_i64().unwrap()).collect();
+    assert_eq!((found, v["total"].as_u64()), (vec![shared], Some(1)), "{v}");
+}

@@ -41,7 +41,17 @@ pub struct Doc {
 
 /// Every file's [`Doc`] (those with any field).
 pub fn all_docs(conn: &Connection) -> store::R<HashMap<i64, Doc>> {
-    let mut out: HashMap<i64, Doc> = store::all_summaries(conn)?
+    Ok(docs_from(store::all_summaries(conn)?, store::all_values(conn)?))
+}
+
+/// The [`Doc`] of each of `ids` that has any field (a share's search: not
+/// every file of the owner's).
+pub fn docs_of(conn: &Connection, ids: &[i64]) -> store::R<HashMap<i64, Doc>> {
+    Ok(docs_from(store::summaries_in(conn, ids)?, store::values_in(conn, ids)?))
+}
+
+fn docs_from(summaries: HashMap<i64, DocSummary>, values: HashMap<i64, Vec<store::DocFieldValue>>) -> HashMap<i64, Doc> {
+    let mut out: HashMap<i64, Doc> = summaries
         .into_iter()
         .map(|(id, s)| {
             let d = Doc {
@@ -54,7 +64,7 @@ pub fn all_docs(conn: &Connection) -> store::R<HashMap<i64, Doc>> {
             (id, d)
         })
         .collect();
-    for (id, values) in store::all_values(conn)? {
+    for (id, values) in values {
         let d = out.entry(id).or_default();
         for v in values {
             let num = match v.kind.as_str() {
@@ -64,7 +74,7 @@ pub fn all_docs(conn: &Connection) -> store::R<HashMap<i64, Doc>> {
             d.fields.push((v.name.to_lowercase(), v.kind, v.value.to_lowercase(), num));
         }
     }
-    Ok(out)
+    out
 }
 
 /// The document fields part of a user export (`crate::files::export_manifest`):
