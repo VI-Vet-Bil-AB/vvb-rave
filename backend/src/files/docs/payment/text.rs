@@ -214,19 +214,25 @@ fn digit_groups(s: &str) -> Vec<&str> {
     groups
 }
 
+/// Fewest digits of an OCR number read from the text: Bankgirot allows 2,
+/// but a short number near the label is a house number or a page under it
+/// (`Examplevägen 59 D 1234567890128` under `OCR-nummer`), and invoices
+/// print longer ones.
+const MIN_OCR: usize = 5;
+
 /// An OCR number at the start of `s`: the most groups of digits that make
-/// a Luhn-valid number of 2 to 25 digits; else the first group (2 to 25
-/// digits) as a reference without a check digit.
+/// a Luhn-valid number of [`MIN_OCR`] to 25 digits; else the first group
+/// (as many digits) as a reference without a check digit.
 fn ocr_at_start(s: &str) -> Option<Reference> {
     let groups = digit_groups(s);
     for n in (1..=groups.len()).rev() {
         let digits: String = groups[..n].concat();
-        if (2..=25).contains(&digits.len()) && checks::luhn(&digits) {
+        if (MIN_OCR..=25).contains(&digits.len()) && checks::luhn(&digits) {
             return Some(Reference { kind: ReferenceKind::Ocr, value: digits });
         }
     }
     let first = groups.first()?;
-    (2..=25).contains(&first.len()).then(|| Reference { kind: ReferenceKind::Other, value: first.to_string() })
+    (MIN_OCR..=25).contains(&first.len()).then(|| Reference { kind: ReferenceKind::Other, value: first.to_string() })
 }
 
 /// A date at the start of a value (`2026-01-02`, `02.01.2026`): not a

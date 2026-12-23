@@ -500,3 +500,11 @@ fn a_reference_is_not_a_date_nor_a_name_after_it() {
     assert_eq!(text::labelled("Betalningsreferens RF18 5390 0754 7034", today()).reference.map(|r| r.value), Some("RF18539007547034".into()));
     assert_eq!(text::labelled("Viitenumero 12345 67890 Example Oy", today()).reference.map(|r| r.value), Some("1234567890".into()));
 }
+
+#[test]
+fn an_ocr_number_under_its_label_is_not_a_house_number_beside_it() {
+    // The OCR number is printed under its label, right of the address.
+    let text = "Fakturamottagare Fakturanummer\nExample AB INV-1001\nAlex Example OCR-nummer\nExamplevägen 59 D 1234567890128\n";
+    assert_eq!(text::labelled(text, today()).reference, Some(ocr("1234567890128")));
+    assert_eq!(text::labelled("OCR 59", today()).reference, None, "too short");
+}
