@@ -340,6 +340,35 @@ async fn disabling_removing_and_resending() {
 }
 
 #[tokio::test]
+async fn invitation_links_never_point_where_the_request_says() {
+    // No public address configured: the Origin header of whoever shares must
+    // not become the host of the one-time link (Bob could otherwise point
+    // Alice's bookkeeper's link at his own site and choose their password).
+    let e = env(|c| c.webauthn_rp_origin = None).await;
+    let file = e.upload(None, "a.txt", b"x").await;
+    let evil = [("origin", "https://evil.example".to_string())];
+    let (s, v, _) = e
+        .json_h(Some(&e.alice), "POST", &format!("/api/files/{file}/external-shares"), Some(json!({ "name": "BK", "email": GUEST })), &evil)
+        .await;
+    assert_eq!((s, code(&v)), (StatusCode::SERVICE_UNAVAILABLE, codes::EXTERNAL_DISABLED), "{v}");
+    assert!(e.server(|c| ext::by_email(c, GUEST)).await.is_none(), "nothing made");
+
+    // Nor for a link sent again to a person Bob shares with too.
+    let (a, b) = (e.alice_hash.clone(), crate::auth::user_data::hash_email(BOB));
+    let id = e
+        .server(move |c| {
+            let ext::Invited::Ok { user, .. } = ext::invite(c, GUEST, "BK", &a, ALICE, 1)? else { unreachable!() };
+            ext::invite(c, GUEST, "BK", &b, BOB, 1)?;
+            Ok(user.id)
+        })
+        .await;
+    let (s, v, _) = e.json_h(Some(&e.bob), "POST", &format!("/api/files/external-people/{id}/resend"), None, &evil).await;
+    assert_eq!((s, code(&v)), (StatusCode::SERVICE_UNAVAILABLE, codes::EXTERNAL_DISABLED), "{v}");
+    let i = id.clone();
+    assert_eq!(e.server(move |c| ext::by_id(c, &i)).await.unwrap().invite_expires_at, None, "no link made");
+}
+
+#[tokio::test]
 async fn changing_the_password_ends_the_other_sessions() {
     let e = env(|_| {}).await;
     let file = e.upload(None, "a.txt", b"x").await;
@@ -639,7 +668,7 @@ async fn the_listener_keeps_its_sessions_and_sign_in_apart() {
     let file = e.upload(None, "ledger.pdf", b"%PDF ledger").await;
     let id = e.invite(file).await;
     // The links in the mails point at their listener.
-    assert_eq!(crate::routes::files_external::public_base(&e.services, &axum::http::HeaderMap::new()).as_deref(), Some(EXT_URL));
+    assert_eq!(crate::routes::files_external::public_base(&e.services).as_deref(), Some(EXT_URL));
 
     // A mailbox user cannot sign in there: no mailbox sign-in route, and
     // their address is refused by the external one.

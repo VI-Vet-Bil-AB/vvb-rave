@@ -65,22 +65,12 @@ fn share_not_found() -> AppError {
 
 /// The address their page is reached at, for links in mails: their own
 /// listener's (FILES_EXTERNAL_URL) when set, else the configured public
-/// origin (WEBAUTHN_RP_ORIGIN and BASE_PATH), else the inviter's own page
-/// (the browser's Origin header on their request).
-pub(crate) fn public_base(services: &AppServices, headers: &HeaderMap) -> Option<String> {
-    if let Some(u) = services.config.files_external_url() {
-        return Some(u);
-    }
-    if let Some(u) = super::oidc::public_url(&services.config) {
-        return Some(u);
-    }
-    let origin = headers.get(axum::http::header::ORIGIN)?.to_str().ok()?.trim_end_matches('/');
-    let url = url::Url::parse(origin).ok()?;
-    if !matches!(url.scheme(), "https" | "http") || url.host_str().is_none() || url.path() != "/" {
-        return None;
-    }
-    let base = services.config.base_path.as_deref().unwrap_or("").trim_end_matches('/');
-    Some(format!("{origin}{base}"))
+/// origin (WEBAUTHN_RP_ORIGIN and BASE_PATH). Never the request's `Origin`
+/// header: whoever shares sends it, and a link pointing at a host of their
+/// choosing would hand them the one-time token of a person someone else
+/// shares with too (as SSO invitations, which need WEBAUTHN_RP_ORIGIN).
+pub(crate) fn public_base(services: &AppServices) -> Option<String> {
+    services.config.files_external_url().or_else(|| super::oidc::public_url(&services.config))
 }
 
 /// Whether `email` is a mailbox here (any spelling a login has had, a login
@@ -219,7 +209,6 @@ pub struct InviteResponse {
 pub async fn invite(
     Extension(session): Extension<SessionState>,
     services: AppServices,
-    headers: HeaderMap,
     Path(id): Path<String>,
     Json(body): Json<InviteBody>,
 ) -> Result<Response, AppError> {
@@ -233,7 +222,7 @@ pub async fn invite(
     if email.eq_ignore_ascii_case(session.email.trim()) || mailbox_address(&services, &email).await.map_err(db_err)? {
         return Err(status(StatusCode::CONFLICT, codes::EXTERNAL_IS_USER, "That address has an account on this server: share with it as a user"));
     }
-    let Some(base) = public_base(&services, &headers) else {
+    let Some(base) = public_base(&services) else {
         return Err(status(StatusCode::SERVICE_UNAVAILABLE, codes::EXTERNAL_DISABLED, "Rave's public address is not known (WEBAUTHN_RP_ORIGIN)"));
     };
     let item = run(&services, &session, move |c| fdb::get_live(c, id)).await?;
@@ -496,13 +485,13 @@ pub async fn enable(Extension(session): Extension<SessionState>, services: AppSe
 /// `POST /api/files/external-people/{id}/resend`: a new onboarding link by
 /// mail (the old one stops working); also how a forgotten password is
 /// replaced (their password stays until they use the link).
-pub async fn resend(Extension(session): Extension<SessionState>, services: AppServices, headers: HeaderMap, Path(id): Path<String>) -> Result<Response, AppError> {
+pub async fn resend(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<String>) -> Result<Response, AppError> {
     check_inviter(&services, &session).await?;
     let (u, i) = my_person(&services, &session, &id).await?;
     if u.disabled_at.is_some() || i.disabled_at.is_some() {
         return Err(status(StatusCode::FORBIDDEN, codes::EXTERNAL_ACCOUNT_DISABLED, "Turn the person on first"));
     }
-    let Some(base) = public_base(&services, &headers) else {
+    let Some(base) = public_base(&services) else {
         return Err(status(StatusCode::SERVICE_UNAVAILABLE, codes::EXTERNAL_DISABLED, "Rave's public address is not known (WEBAUTHN_RP_ORIGIN)"));
     };
     if let Err(e) = send_invitation(&services, &session, &base, &u, None).await {
