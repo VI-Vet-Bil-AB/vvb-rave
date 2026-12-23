@@ -422,6 +422,7 @@ fn items_are_what_the_fields_get_and_what_to_paste() {
             ..invoice()
         },
         sources: Sources { account: Some(Source::Qr), ..Default::default() },
+        ..Default::default()
     };
     let items = found::items_of(&f);
     let roles: Vec<&str> = items.iter().map(|i| i.role.as_str()).collect();
@@ -431,7 +432,7 @@ fn items_are_what_the_fields_get_and_what_to_paste() {
     assert_eq!(acc.value, "IBAN SE45 5000 0000 0583 9825 7466 (BIC ESSESESS)");
     assert_eq!((acc.copy.as_str(), acc.kind.as_deref(), acc.bic.as_deref(), acc.source.as_str()), ("SE4550000000058398257466", Some("iban"), Some("ESSESESS"), "qr"));
     assert_eq!((items[3].value.as_str(), items[3].copy.as_str()), ("RF18 5390 0754 7034", "RF18539007547034"));
-    let bg = found::items_of(&Found { details: invoice(), sources: Sources::default() });
+    let bg = found::items_of(&Found { details: invoice(), ..Default::default() });
     assert_eq!((bg[2].copy.as_str(), bg[2].source.as_str()), ("5050-5056", "text"));
 }
 
@@ -445,7 +446,7 @@ fn strong_details_are_written_for_any_file_and_weak_ones_only_kept() {
     assert_eq!(value(&c, f, "Amount to pay").unwrap().0, "250.00");
     let kept = found::cached(&c, f).unwrap().unwrap();
     assert!(kept.strong && kept.qr.is_none());
-    let v = found::view(&c, f, kept.items, kept.strong).unwrap();
+    let v = found::view(&c, f, kept.items, kept.strong, None).unwrap();
     assert!(v.items.iter().all(|i| i.saved && i.other.is_none()));
 
     // Weak: kept for the details, not written.
@@ -455,11 +456,11 @@ fn strong_details_are_written_for_any_file_and_weak_ones_only_kept() {
     let kept = found::cached(&c, g).unwrap().unwrap();
     assert!(!kept.strong);
     assert_eq!(kept.items.len(), 1);
-    assert!(!found::view(&c, g, kept.items.clone(), false).unwrap().items[0].saved);
+    assert!(!found::view(&c, g, kept.items.clone(), false, None).unwrap().items[0].saved);
     // A value the user set is shown as theirs.
     let amount = ds::field_by_name(&c, "Amount to pay").unwrap().unwrap().id;
     ds::apply(&c, g, &DocChange { fields: Some(vec![DocFieldChange { field_id: amount, value: Some("90".into()), currency: None }]), ..Default::default() }, 7).unwrap();
-    let item = &found::view(&c, g, kept.items, false).unwrap().items[0];
+    let item = &found::view(&c, g, kept.items, false, None).unwrap().items[0];
     assert_eq!((item.saved, item.other.as_deref()), (false, Some("90.00")));
 
     // Deleted for good: what was kept goes too.
@@ -565,4 +566,121 @@ fn label_variants_of_slips_and_footers() {
     assert_eq!(text::giro("BETALNING TILL BANKGIRONR 5050-5056").account, Some(bg("50505056")));
     assert_eq!(text::labelled("OCR/Fakturanummer: 1234567890128", today()).reference, Some(ocr("1234567890128")));
     assert_eq!(text::labelled("OCR Betalningsref. 1234567890128", today()).reference, Some(ocr("1234567890128")));
+}
+
+// --- Receipts and direct debit ---------------------------------------------
+// Made-up shops and numbers; the account's and the OCR number's check digits
+// fit.
+
+fn usd(v: f64) -> Amount {
+    Amount { value: v, currency: "USD".into() }
+}
+
+#[test]
+fn a_receipt_reports_what_was_paid_and_its_vat_only() {
+    let text = "Example AB\nKvitto\nKvittonummer 4711\nBankgiro 5050-5056\nBetalningsmottagare Example AB\nTotalt 199,00 kr\nVarav moms 25% 39,80\nBetalt med kort\n";
+    let f = read_found(text, &[], today());
+    assert_eq!(f.kind, Kind::Receipt);
+    assert_eq!(f.details, Details::default(), "nothing to pay");
+    assert_eq!((f.paid.clone(), f.vat.clone()), (Some(sek(199.0)), Some(sek(39.8))));
+    assert!(!f.strong(), "a checked account and an amount: still not written");
+    let items = found::items_of(&f);
+    let got: Vec<(&str, &str)> = items.iter().map(|i| (i.role.as_str(), i.value.as_str())).collect();
+    assert_eq!(got, [("paid", "199.00"), ("vat", "39.80")]);
+    assert_eq!((items[1].currency.as_deref(), items[1].source.as_str()), (Some("SEK"), "text"));
+    // In English and German.
+    let en = read_found("Receipt from Example Ltd\nAmount paid $12.00\nVAT (20%) $2.00\n", &[], today());
+    assert_eq!((en.kind, en.paid, en.vat), (Kind::Receipt, Some(usd(12.0)), Some(usd(2.0))));
+    let de = read_found("Quittung\nGesamtbetrag 11,90 EUR\nMwSt. 19% 1,90 EUR\n", &[], today());
+    assert_eq!(de.vat.map(|v| (v.value, v.currency)), Some((1.9, "EUR".to_string())));
+    // No VAT printed: what was paid alone.
+    let plain = read_found("KVITTO\nSumma 85,00\n", &[], today());
+    assert_eq!((plain.kind, plain.paid.map(|p| p.value), plain.vat), (Kind::Receipt, Some(85.0), None));
+}
+
+#[test]
+fn a_receipts_vat_of_several_rates_is_added_up() {
+    let v = |t: &str| text::vat(t).map(|a| a.value);
+    assert_eq!(v("Moms 25% 20,00\nMoms 12% 5,36\n"), Some(25.36));
+    // The same rate again (a copy at the foot): once.
+    assert_eq!(v("Moms 25% 20,00\nMoms 12% 5,36\nMoms 25% 20,00\n"), Some(25.36));
+    // A line of all rates wins.
+    assert_eq!(v("Moms 25% 20,00\nMoms 12% 5,00\nSumma moms 25,36\n"), Some(25.36));
+    assert_eq!(v("MOMS 12,00 % 5,36\nMoms totalt: 5,36\n"), Some(5.36));
+    // A VAT table's row (net, VAT, gross) is no VAT line; nor a sum without VAT.
+    assert_eq!(v("Moms 25,00 % 1 000,00 250,00 1 250,00\n"), None);
+    assert_eq!(v("Totalt exkl. moms 1 000,00\nNetto 1 000,00\n"), None);
+    assert_eq!(v("Moms 25%\n"), None);
+    // The VAT is less than what was paid, or it is not kept.
+    let f = read_found("Kvitto\nTotalt 10,00\nMoms 40,00\n", &[], today());
+    assert_eq!((f.paid.map(|p| p.value), f.vat), (Some(10.0), None));
+}
+
+#[test]
+fn a_receipt_by_its_document_type_or_only_by_words_without_anything_to_pay() {
+    // Typed a receipt: one whatever the text says.
+    let text = "Förfallodatum 2026-12-30\nOCR 1234567890128\nBankgiro 5050-5056\nAtt betala 99,00 kr\n";
+    let typed = read_as(text, &[], today(), true);
+    assert!(!typed.strong());
+    assert_eq!((typed.kind, typed.by_type, typed.paid.map(|p| p.value)), (Kind::Receipt, true, Some(99.0)));
+    // An invoice naming a receipt, with a due date and an OCR number: an invoice.
+    let invoice = format!("Faktura\n{text}Spara ditt kvitto.\nBetalt belopp 0,00\n");
+    let f = read_found(&invoice, &[], today());
+    assert_eq!(f.kind, Kind::Invoice);
+    assert!(f.strong());
+    // A slip line: an invoice too.
+    let slip = "Kvitto\n# 1234567890128 #   1250 00   0 >   50505056 #41#\n";
+    assert_eq!(read_found(slip, &[], today()).kind, Kind::Invoice);
+    // No receipt words: an invoice.
+    assert_eq!(read_found("Bankgiro 5050-5056\nAtt betala 99,00 kr", &[], today()).kind, Kind::Invoice);
+    // A word inside another is none (`kvittot`, `unpaid`).
+    assert_eq!(read_found("Spara kvittot\nTotal unpaid 99,00", &[], today()).kind, Kind::Invoice);
+}
+
+#[test]
+fn an_invoice_paid_by_direct_debit_reports_its_due_date_and_amount_only() {
+    let body = "Faktura\nFörfallodatum 2026-12-30\nAtt betala 499,00 kr\nBankgiro 5050-5056\nOCR 1234567890128\nBetalningsmottagare Example AB\n";
+    for says in [
+        "Beloppet dras via autogiro på förfallodagen.",
+        "TACK för att du betalar via\nautogiro!",
+        "Betalningssätt\nAutogiro",
+        "Betalas via Autogiro",
+        "Payment method: Direct Debit",
+        "Der Betrag wird per SEPA-Lastschrift eingezogen.",
+    ] {
+        let f = read_found(&format!("{body}{says}\n"), &[], today());
+        assert_eq!(f.kind, Kind::DirectDebit, "{says}");
+        let got = &f.details;
+        assert_eq!((got.due_date, got.amount.clone()), (Some(d(2026, 12, 30)), Some(sek(499.0))), "{says}");
+        assert_eq!((got.account.is_none(), got.reference.is_none(), got.payee.is_none()), (true, true, true), "{says}");
+        assert!(!f.strong(), "{says}");
+        assert_eq!(f.kind.key(), Some("direct_debit"));
+        let roles: Vec<String> = found::items_of(&f).into_iter().map(|i| i.role).collect();
+        assert_eq!(roles, ["due", "amount"]);
+    }
+    // An offer to sign up is not paying by it.
+    for offer in ["Anslut till autogiro och slipp pappersfakturor!", "Vill du betala via autogiro? Ansök på example.com.", "Autogiro: ansök i din internetbank"] {
+        let f = read_found(&format!("{body}{offer}\n"), &[], today());
+        assert_eq!(f.kind, Kind::Invoice, "{offer}");
+        assert!(f.strong());
+    }
+    // A QR code does not make it strong either.
+    let qr = r#"{"uqr":1,"ddt":"20261231","due":1300,"pt":"BG","acc":"123-4566"}"#.to_string();
+    let f = read_found("Betalas via autogiro", &[qr], today());
+    assert_eq!((f.kind, f.details.account.is_none(), f.strong()), (Kind::DirectDebit, true, false));
+}
+
+#[test]
+fn a_receipt_is_never_written_to_the_fields_when_its_text_is_read() {
+    let c = conn();
+    let today = chrono::Utc::now().date_naive();
+    let f = file(&c, "receipt.pdf");
+    // Strong as an invoice would be (a checked account and an amount).
+    crate::files::docs::auto::process_one(&c, f, "Kvitto\nBankgiro 5050-5056\nTotalt 250,00 kr\nVarav moms 50,00\n", today, 5).unwrap();
+    assert!(ds::values(&c, f).unwrap().is_empty());
+    let kept = found::cached(&c, f).unwrap().unwrap();
+    assert_eq!(kept.kind.as_deref(), Some("receipt"));
+    assert_eq!(kept.items.iter().map(|i| i.role.as_str()).collect::<Vec<_>>(), ["paid", "vat"]);
+    // Kept apart from the same text read as an invoice.
+    assert_ne!(found::text_key("x", true), found::text_key("x", false));
 }

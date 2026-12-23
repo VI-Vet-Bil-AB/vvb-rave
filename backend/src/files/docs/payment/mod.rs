@@ -9,6 +9,12 @@
 //! labels, IBAN and RF anywhere, and the values after their labels in
 //! [`vocab`]. No country setting: what an invoice carries decides.
 //!
+//! What is reported depends on the document's [`Kind`]: a receipt (by
+//! its document type, or by its words with nothing of an invoice to pay)
+//! gives only what was paid and its VAT; an invoice paid by direct debit
+//! (autogiro, SEPA Direct Debit, Lastschrift) only its due date and
+//! amount. Neither is ever strong.
+//!
 //! [`apply`] writes them, never over a value the user set; [`found`] keeps
 //! what was found per file for its details' *Payment* section.
 
@@ -150,11 +156,48 @@ pub struct Sources {
     pub payee: Option<Source>,
 }
 
+/// What kind of document the details were read from: what of them is
+/// reported, and whether they may be written to the fields by themselves.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Kind {
+    /// To be paid: all that was found.
+    #[default]
+    Invoice,
+    /// Already paid (a card or Swish purchase): only what was paid and its
+    /// VAT ([`Found::paid`], [`Found::vat`]), never in the fields.
+    Receipt,
+    /// Paid by direct debit (autogiro, SEPA Direct Debit, Lastschrift):
+    /// the due date and the amount only; an account and a reference would
+    /// invite paying it twice.
+    DirectDebit,
+}
+
+impl Kind {
+    /// As the *Payment* section gets it; `None` for an invoice.
+    pub fn key(self) -> Option<&'static str> {
+        match self {
+            Kind::Invoice => None,
+            Kind::Receipt => Some("receipt"),
+            Kind::DirectDebit => Some("direct_debit"),
+        }
+    }
+}
+
 /// The details found and where each came from.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Found {
+    /// What is to pay (none for a receipt).
     pub details: Details,
+    /// Where each came from; a receipt's paid amount's in `amount`.
     pub sources: Sources,
+    pub kind: Kind,
+    /// A receipt's amount paid (its total, VAT included).
+    pub paid: Option<Amount>,
+    /// A receipt's VAT, when labelled.
+    pub vat: Option<Amount>,
+    /// A receipt by its document type (not by its text): part of what
+    /// tells that what was kept is still what the file gives.
+    pub by_type: bool,
 }
 
 impl Found {
@@ -180,10 +223,14 @@ impl Found {
     }
 
     /// Strong enough to be written to the fields without asking, whatever
-    /// the document's type: an account (every detector checks its check
-    /// digits) or a value from a QR code or the payment slip's line, and
-    /// an amount or a due date with it.
+    /// the document's type: an invoice's account (every detector checks
+    /// its check digits) or a value from a QR code or the payment slip's
+    /// line, and an amount or a due date with it. A receipt or an invoice
+    /// paid by direct debit never is.
     pub fn strong(&self) -> bool {
+        if self.kind != Kind::Invoice {
+            return false;
+        }
         let s = &self.sources;
         let machine = [s.due_date, s.amount, s.account, s.reference, s.payee].iter().any(|x| matches!(x, Some(Source::Qr | Source::Slip)));
         (self.details.account.is_some() || machine) && (self.details.amount.is_some() || self.details.due_date.is_some())
@@ -199,11 +246,69 @@ pub fn read(text: &str, qr_codes: &[String], today: NaiveDate) -> Details {
 }
 
 /// [`read`], with where each value came from.
+#[cfg(test)]
 pub fn read_found(text: &str, qr_codes: &[String], today: NaiveDate) -> Found {
+    read_as(text, qr_codes, today, false)
+}
+
+/// [`read_found`] of a file whose document type is a receipt's
+/// (`receipt_type`) or not: an invoice's details, a receipt's what was
+/// paid and its VAT, or an invoice paid by direct debit's due date and
+/// amount ([`Kind`]).
+pub fn read_as(text: &str, qr_codes: &[String], today: NaiveDate, receipt_type: bool) -> Found {
     let text = match text.char_indices().nth(MAX_TEXT) {
         Some((i, _)) => &text[..i],
         None => text,
     };
+    let mut found = read_all(text, qr_codes, today);
+    found.by_type = receipt_type;
+    found.kind = kind_of(text, &found, receipt_type);
+    match found.kind {
+        Kind::Invoice => {}
+        Kind::Receipt => {
+            let paid = found.details.amount.take();
+            let vat = paid.as_ref().and_then(|p| {
+                let v = text::vat(text)?;
+                // The VAT is part of what was paid.
+                (v.value < p.value && (v.currency.is_empty() || p.currency.is_empty() || v.currency == p.currency))
+                    .then(|| Amount { currency: if v.currency.is_empty() { p.currency.clone() } else { v.currency }, value: v.value })
+            });
+            found.sources = Sources { amount: found.sources.amount.filter(|_| paid.is_some()), ..Sources::default() };
+            found.details = Details::default();
+            (found.paid, found.vat) = (paid, vat);
+        }
+        Kind::DirectDebit => {
+            let d = &mut found.details;
+            (d.account, d.reference, d.payee) = (None, None, None);
+            let s = &mut found.sources;
+            (s.account, s.reference, s.payee) = (None, None, None);
+        }
+    }
+    found
+}
+
+/// What kind of document it is: a receipt by its type; else paid by
+/// direct debit when its text says so; else a receipt when its text has a
+/// receipt's words and nothing of an invoice to pay (no due date, no
+/// payment reference, no QR code or payment slip line); else an invoice.
+fn kind_of(text: &str, found: &Found, receipt_type: bool) -> Kind {
+    if receipt_type {
+        return Kind::Receipt;
+    }
+    if text::direct_debit(text) {
+        return Kind::DirectDebit;
+    }
+    let d = &found.details;
+    let s = &found.sources;
+    let machine = [s.due_date, s.amount, s.account, s.reference, s.payee].iter().any(|x| matches!(x, Some(Source::Qr | Source::Slip)));
+    if d.due_date.is_none() && d.reference.is_none() && !machine && text::receipt_words(text) {
+        return Kind::Receipt;
+    }
+    Kind::Invoice
+}
+
+/// Every detector's details, merged.
+fn read_all(text: &str, qr_codes: &[String], today: NaiveDate) -> Found {
     let mut parts: Vec<(Source, Details)> = qr_codes.iter().filter_map(|p| qr::read(p, today)).map(|d| (Source::Qr, d)).collect();
     if !text.trim().is_empty() {
         parts.push((Source::Slip, slip::read(text)));

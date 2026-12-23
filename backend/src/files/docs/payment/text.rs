@@ -506,3 +506,120 @@ pub fn labelled(text: &str, today: NaiveDate) -> Details {
     let payee = after_labels_with(text, &lower, vocab::PAYEE, &payee_at_start, Look { names: true, ..Look::default() }).into_iter().next();
     Details { due_date, amount, account: None, reference, payee }
 }
+
+/// `text` in lower case with each run of spaces and line breaks as one
+/// space: phrases split over lines read whole.
+fn one_line(text: &str) -> String {
+    lower_same(text).split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+/// The text says it is paid by direct debit ([`vocab::DIRECT_DEBIT`], or a
+/// line of only [`vocab::DIRECT_DEBIT_LINE`]: `Betalningssätt` over
+/// `Autogiro`).
+pub fn direct_debit(text: &str) -> bool {
+    !labels_at(&one_line(text), vocab::DIRECT_DEBIT).is_empty()
+        || text.lines().any(|l| {
+            let l = lower_same(l.trim().trim_end_matches([':', '.']));
+            vocab::DIRECT_DEBIT_LINE.contains(&l.as_str())
+        })
+}
+
+/// The text has a word of a receipt ([`vocab::RECEIPT`]). Not enough by
+/// itself: an invoice may name a receipt (`Found::kind`).
+pub fn receipt_words(text: &str) -> bool {
+    !labels_at(&one_line(text), vocab::RECEIPT).is_empty()
+}
+
+static RATE_RE: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\(?\s*(\d{1,2}(?:[.,]\d{1,3})?)\s?%\s*\)?\s*").expect("regex"));
+
+/// `rest` after one of `words` (whole, longest first) and the spaces after
+/// it.
+fn after_word<'a>(rest: &'a str, words: &[&str]) -> Option<&'a str> {
+    let mut ws: Vec<&&str> = words.iter().collect();
+    ws.sort_by_key(|w| std::cmp::Reverse(w.len()));
+    ws.into_iter()
+        .find(|w| rest.starts_with(**w) && rest[w.len()..].chars().next().is_none_or(|c| !c.is_alphanumeric() || w.ends_with('.')))
+        .map(|w| rest[w.len()..].trim_start())
+}
+
+/// A rate at the start of `rest` (`25%`, `(12 %)`, `25,00 %`): the rate
+/// as written (a decimal comma as a point) and what follows.
+fn rate_at(rest: &str) -> (Option<String>, &str) {
+    match RATE_RE.captures(rest) {
+        Some(c) => {
+            let r = c[1].replace(',', ".");
+            let r = r.trim_end_matches('0').trim_end_matches('.').to_string();
+            (Some(r), &rest[c.get(0).map_or(0, |m| m.end())..])
+        }
+        None => (None, rest),
+    }
+}
+
+/// One VAT line: its amount, its rate (when given) and whether it is the
+/// VAT of all rates. `None` when the line is no VAT line or its amount is
+/// not alone after the label (`Moms 25% 1 000,00 250,00`: a table's row).
+fn vat_line(line: &str) -> Option<(Amount, Option<String>, bool)> {
+    let lower = lower_same(line.trim());
+    let mut rest = lower.as_str();
+    let mut total = false;
+    if let Some(r) = after_word(rest, vocab::VAT_TOTAL) {
+        (rest, total) = (r, true);
+    } else if let Some(r) = after_word(rest, vocab::VAT_INCLUDED) {
+        rest = r;
+    }
+    let (mut rate, r) = rate_at(rest);
+    rest = after_word(r, vocab::VAT)?;
+    if let (Some(r2), r) = rate_at(rest) {
+        (rate, rest) = (rate.or(Some(r2)), r);
+    }
+    if let Some(r) = after_word(rest, vocab::VAT_TOTAL) {
+        (rest, total) = (r, true);
+    }
+    if let (Some(r2), r) = rate_at(rest) {
+        (rate, rest) = (rate.or(Some(r2)), r);
+    }
+    let rest = rest.trim_start_matches([' ', '\t', ':', '=', '-', '\u{a0}']);
+    let a = amount_at_start(rest)?;
+    // Nothing more of numbers on the line (a VAT table's row has the net,
+    // the VAT and the gross).
+    let end = AMOUNT_RE.find(rest.trim_start()).map_or(0, |m| m.end());
+    if rest.trim_start()[end..].chars().any(|c| c.is_ascii_digit()) {
+        return None;
+    }
+    Some((a, rate, total))
+}
+
+/// A receipt's VAT: the last line of all rates' VAT (`Summa moms`,
+/// `Total VAT`), else the last VAT line without a rate, else the VAT lines
+/// of each rate added up (the first line of each rate: `Moms 25% 20,00`
+/// and `Moms 12% 5,36`). On lines of their own, after their label.
+pub fn vat(text: &str) -> Option<Amount> {
+    let lines: Vec<(Amount, Option<String>, bool)> = text.lines().filter_map(vat_line).collect();
+    if let Some((a, _, _)) = lines.iter().rev().find(|l| l.2) {
+        return Some(a.clone());
+    }
+    if let Some((a, _, _)) = lines.iter().rev().find(|l| l.1.is_none()) {
+        return Some(a.clone());
+    }
+    let mut seen: Vec<&str> = Vec::new();
+    let mut sum: Option<Amount> = None;
+    for (a, rate, _) in &lines {
+        let r = rate.as_deref().unwrap_or_default();
+        if seen.contains(&r) {
+            continue;
+        }
+        seen.push(r);
+        match &mut sum {
+            None => sum = Some(a.clone()),
+            // Rates in different currencies: not added up.
+            Some(s) if s.currency != a.currency && !s.currency.is_empty() && !a.currency.is_empty() => return None,
+            Some(s) => {
+                s.value = ((s.value + a.value) * 100.0).round() / 100.0;
+                if s.currency.is_empty() {
+                    s.currency = a.currency.clone();
+                }
+            }
+        }
+    }
+    sum
+}

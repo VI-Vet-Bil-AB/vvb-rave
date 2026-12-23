@@ -273,7 +273,8 @@ pub async fn read_payment(
     let text = file_text(&services, &session, id).await;
     let today = chrono::Utc::now().date_naive();
     let codes = payment::found::payment_codes(payment::run::qr_codes(&services.config, &services.db_pool_manager, &session.user_hash, id).await, today);
-    let found = payment::read_found(&text, &codes, today);
+    let receipt = drun(&services, &session, move |c| payment::found::receipt_typed(c, id)).await?;
+    let found = payment::read_as(&text, &codes, today, receipt);
     // Kept for the details' Payment section too.
     let (f2, t2, c2) = (found.clone(), text.clone(), codes.clone());
     drun(&services, &session, move |c| {
@@ -313,7 +314,7 @@ pub async fn payment_details(Extension(session): Extension<SessionState>, servic
     drun(&services, &session, move |c| ds::document(c, id)).await?;
     let text = file_text(&services, &session, id).await;
     let found = payment::run::details(&services.config, &services.db_pool_manager, &session.user_hash, id, text).await.map_err(doc_error)?;
-    let found = found.unwrap_or(payment::found::PaymentDetails { file_id: id, items: Vec::new(), strong: false });
+    let found = found.unwrap_or_else(|| payment::found::PaymentDetails::none(id));
     Ok(Json(found).into_response())
 }
 

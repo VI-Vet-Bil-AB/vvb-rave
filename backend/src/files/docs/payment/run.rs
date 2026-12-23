@@ -74,12 +74,13 @@ pub async fn with_qr_codes(config: &AppConfig, pools: &Arc<DbPoolManager>, user:
     let known = crate::db::pool::with_user_db(pools, user, move |c| {
         let Some(sha) = super::found::current_sha(c, id).map_err(|e| format!("{e:?}"))? else { return Ok(None) };
         let known = super::found::known_codes(c, id, &sha).map_err(|e| format!("{e:?}"))?;
-        Ok(Some((sha, known)))
+        let receipt = super::found::receipt_typed(c, id).map_err(|e| format!("{e:?}"))?;
+        Ok(Some((sha, known, receipt)))
     })
     .await?;
-    let Some((sha, known)) = known else { return Ok(0) };
+    let Some((sha, known, receipt)) = known else { return Ok(0) };
     let codes = codes_for(config, pools, user, id, known, today).await;
-    let found = super::read_found(text, &codes, today);
+    let found = super::read_as(text, &codes, today, receipt);
     let now = chrono::Utc::now().timestamp();
     let text = text.to_string();
     crate::db::pool::with_user_db(pools, user, move |c| {
@@ -110,16 +111,16 @@ pub async fn details(config: &AppConfig, pools: &Arc<DbPoolManager>, user: &str,
     let cached = crate::db::pool::with_user_db(pools, user, move |c| Ok(known(c, id)))
     .await
     .map_err(db)??;
-    let Some((sha, ct, cached)) = cached else { return Ok(None) };
-    let key = super::found::text_key(&text);
+    let Some((sha, ct, receipt, cached)) = cached else { return Ok(None) };
+    let key = super::found::text_key(&text, receipt);
     let pictured = qr_input(&ct).is_some();
     if let Some(c) = &cached
         && c.sha == sha
         && c.text == key
         && (c.qr.is_some() || !pictured)
     {
-        let (items, strong) = (c.items.clone(), c.strong);
-        return crate::db::pool::with_user_db(pools, user, move |conn| Ok(super::found::view(conn, id, items, strong)))
+        let (items, strong, kind) = (c.items.clone(), c.strong, c.kind.clone());
+        return crate::db::pool::with_user_db(pools, user, move |conn| Ok(super::found::view(conn, id, items, strong, kind)))
             .await
             .map_err(db)?
             .map(Some);
@@ -127,25 +128,26 @@ pub async fn details(config: &AppConfig, pools: &Arc<DbPoolManager>, user: &str,
     let today = chrono::Utc::now().date_naive();
     let known = cached.filter(|c| c.sha == sha).and_then(|c| c.qr).or_else(|| (!pictured).then(Vec::new));
     let codes = codes_for(config, pools, user, id, known, today).await;
-    let found = super::read_found(&text, &codes, today);
+    let found = super::read_as(&text, &codes, today, receipt);
     crate::db::pool::with_user_db(pools, user, move |conn| {
         // Not kept (a read-only database): shown all the same.
         if let Err(e) = super::found::store(conn, id, &sha, &text, Some(codes), &found) {
             tracing::debug!(error = ?e, "Files: the payment details found in a file could not be kept");
         }
-        Ok(super::found::view(conn, id, super::found::items_of(&found), found.strong()))
+        Ok(super::found::view(conn, id, super::found::items_of(&found), found.strong(), found.kind.key().map(str::to_string)))
     })
     .await
     .map_err(db)?
     .map(Some)
 }
 
-/// File `id`'s content (sha-256), its type and what is kept for it; `None`
-/// for a folder or an empty file.
+/// File `id`'s content (sha-256), its type, whether its document type is
+/// a receipt's and what is kept for it; `None` for a folder or an empty
+/// file.
 #[allow(clippy::type_complexity)]
-fn known(c: &rusqlite::Connection, id: i64) -> crate::files::docs::store::R<Option<(String, String, Option<super::found::Cached>)>> {
+fn known(c: &rusqlite::Connection, id: i64) -> crate::files::docs::store::R<Option<(String, String, bool, Option<super::found::Cached>)>> {
     let Some(sha) = super::found::current_sha(c, id)? else { return Ok(None) };
     let f = crate::files::db::get_live(c, id)?;
     let ct = crate::search::mime::effective_type(&f.mime, Some(&f.name));
-    Ok(Some((sha, ct, super::found::cached(c, id)?)))
+    Ok(Some((sha, ct, super::found::receipt_typed(c, id)?, super::found::cached(c, id)?)))
 }
