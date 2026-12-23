@@ -4162,7 +4162,9 @@
       "textCut": "Se muestran los primeros {size}. Descarga el archivo completo.",
       "tooLargeToPreview": "El archivo es demasiado grande para previsualizarlo aquí. Descárgalo para abrirlo.",
       "videoUnplayable": "El formato de este vídeo no se puede reproducir en este navegador (los móviles suelen grabar en HEVC). Descárgalo para verlo.",
-      "videoConverting": "Convirtiendo el vídeo para este navegador…"
+      "videoConverting": "Convirtiendo el vídeo para este navegador…",
+      "openFull": "Abrir vista previa completa",
+      "previewOf": "Vista previa de {name}"
     },
     "remote": {
       "blocked": "Para proteger tu privacidad, se han bloqueado los recursos remotos.",

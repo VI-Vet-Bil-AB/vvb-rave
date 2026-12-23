@@ -4162,7 +4162,9 @@
       "textCut": "Sono mostrati i primi {size}. Scarica il file completo.",
       "tooLargeToPreview": "Il file è troppo grande per l’anteprima. Scaricalo per aprirlo.",
       "videoUnplayable": "Il formato di questo video non può essere riprodotto in questo browser (i telefoni registrano spesso in HEVC). Scaricalo per guardarlo.",
-      "videoConverting": "Conversione del video per questo browser…"
+      "videoConverting": "Conversione del video per questo browser…",
+      "openFull": "Apri anteprima completa",
+      "previewOf": "Anteprima di {name}"
     },
     "remote": {
       "blocked": "Per proteggere la tua privacy, i contenuti remoti sono stati bloccati.",

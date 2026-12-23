@@ -4162,7 +4162,9 @@
       "textCut": "Showing the first {size}. Download for the full file.",
       "tooLargeToPreview": "This file is too large to preview here. Download it to open it.",
       "videoUnplayable": "This video's format can't be played in this browser (phones often record in HEVC). Download it to watch.",
-      "videoConverting": "Converting the video for this browser…"
+      "videoConverting": "Converting the video for this browser…",
+      "openFull": "Open full preview",
+      "previewOf": "Preview of {name}"
     },
     "remote": {
       "blocked": "To protect your privacy, remote resources have been blocked.",

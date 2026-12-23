@@ -4162,7 +4162,9 @@
       "textCut": "Die ersten {size} werden angezeigt. Lade die Datei herunter, um sie ganz zu sehen.",
       "tooLargeToPreview": "Die Datei ist zu groß für eine Vorschau. Lade sie herunter, um sie zu öffnen.",
       "videoUnplayable": "Das Format dieses Videos kann in diesem Browser nicht abgespielt werden (Handys nehmen oft in HEVC auf). Lade es herunter, um es anzusehen.",
-      "videoConverting": "Das Video wird für diesen Browser umgewandelt…"
+      "videoConverting": "Das Video wird für diesen Browser umgewandelt…",
+      "openFull": "Große Vorschau öffnen",
+      "previewOf": "Vorschau von {name}"
     },
     "remote": {
       "blocked": "Zum Schutz deiner Privatsphäre wurden externe Inhalte blockiert.",

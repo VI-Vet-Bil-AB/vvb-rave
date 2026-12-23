@@ -4162,7 +4162,9 @@
       "textCut": "De eerste {size} worden getoond. Download het hele bestand.",
       "tooLargeToPreview": "Dit bestand is te groot om hier te bekijken. Download het om het te openen.",
       "videoUnplayable": "Het formaat van deze video kan niet in deze browser worden afgespeeld (telefoons nemen vaak op in HEVC). Download hem om te kijken.",
-      "videoConverting": "De video wordt omgezet voor deze browser…"
+      "videoConverting": "De video wordt omgezet voor deze browser…",
+      "openFull": "Groot voorbeeld openen",
+      "previewOf": "Voorbeeld van {name}"
     },
     "remote": {
       "blocked": "Externe inhoud is geblokkeerd om je privacy te beschermen.",

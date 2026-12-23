@@ -20,9 +20,24 @@ import type { FileEntry } from "@/types/files";
  * files converted to PDF, text; otherwise Download), with the other files
  * of the list to step through, and *Edit* when an editor takes it. A
  * picture has quick edits (#107) saved as a new version of it. `onShow`
- * hears of each file shown (the first one too).
+ * hears of each file shown (the first one too). `embedded`: in the page
+ * (the preview pane), without quick edits; `onExpand` opens the overlay.
  */
-export function FilePreview({ files, initial, onClose, onShow }: { files: FileEntry[]; initial: number; onClose: () => void; onShow?: (id: number) => void }) {
+export function FilePreview({
+  files,
+  initial,
+  onClose,
+  onShow,
+  embedded = false,
+  onExpand,
+}: {
+  files: FileEntry[];
+  initial: number;
+  onClose: () => void;
+  onShow?: (id: number) => void;
+  embedded?: boolean;
+  onExpand?: () => void;
+}) {
   const officePreview = useServerCapability("office_preview", false);
   const heicPreview = useServerCapability("heic_preview", false);
   const videoTranscode = useServerCapability("video_transcode", false);
@@ -51,6 +66,8 @@ export function FilePreview({ files, initial, onClose, onShow }: { files: FileEn
       officePreview={officePreview}
       heicPreview={heicPreview}
       videoTranscode={videoTranscode}
+      embedded={embedded}
+      onExpand={onExpand}
       // The version in the address, so a picture saved meanwhile is loaded again.
       urlOf={(a) => {
         const etag = fileOf(a)?.etag;
@@ -71,7 +88,7 @@ export function FilePreview({ files, initial, onClose, onShow }: { files: FileEn
       }}
       imageEdit={(a) => {
         const file = fileOf(a);
-        if (!file || !isEditableImage(file.mime, file.name)) return null;
+        if (embedded || !file || !isEditableImage(file.mime, file.name)) return null;
         return {
           kind: "version",
           save: async (ops) => {

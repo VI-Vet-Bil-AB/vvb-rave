@@ -4162,7 +4162,9 @@
       "textCut": "Visar de första {size}. Ladda ned för hela filen.",
       "tooLargeToPreview": "Filen är för stor för att förhandsgranskas här. Ladda ned den för att öppna den.",
       "videoUnplayable": "Videons format kan inte spelas i den här webbläsaren (mobiler spelar ofta in i HEVC). Ladda ner den för att titta.",
-      "videoConverting": "Konverterar videon för den här webbläsaren…"
+      "videoConverting": "Konverterar videon för den här webbläsaren…",
+      "openFull": "Öppna stor förhandsgranskning",
+      "previewOf": "Förhandsgranskning av {name}"
     },
     "remote": {
       "blocked": "Fjärrinnehåll har blockerats för att skydda din integritet.",

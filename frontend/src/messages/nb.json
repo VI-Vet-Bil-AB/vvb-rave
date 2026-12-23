@@ -4162,7 +4162,9 @@
       "textCut": "Viser de første {size}. Last ned for hele filen.",
       "tooLargeToPreview": "Filen er for stor til å forhåndsvises her. Last den ned for å åpne den.",
       "videoUnplayable": "Videoens format kan ikke spilles av i denne nettleseren (telefoner tar ofte opp i HEVC). Last den ned for å se den.",
-      "videoConverting": "Konverterer videoen for denne nettleseren…"
+      "videoConverting": "Konverterer videoen for denne nettleseren…",
+      "openFull": "Åpne stor forhåndsvisning",
+      "previewOf": "Forhåndsvisning av {name}"
     },
     "remote": {
       "blocked": "For å beskytte personvernet ditt er eksterne ressurser blokkert.",

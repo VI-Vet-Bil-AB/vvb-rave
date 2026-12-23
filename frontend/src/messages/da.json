@@ -4162,7 +4162,9 @@
       "textCut": "Viser de første {size}. Download for hele filen.",
       "tooLargeToPreview": "Filen er for stor til at blive vist her. Download den for at åbne den.",
       "videoUnplayable": "Videoens format kan ikke afspilles i denne browser (telefoner optager ofte i HEVC). Download den for at se den.",
-      "videoConverting": "Konverterer videoen til denne browser…"
+      "videoConverting": "Konverterer videoen til denne browser…",
+      "openFull": "Åbn stort eksempel",
+      "previewOf": "Eksempel på {name}"
     },
     "remote": {
       "blocked": "Eksterne ressourcer er blokeret for at beskytte dit privatliv.",

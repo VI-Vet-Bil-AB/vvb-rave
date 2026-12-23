@@ -3,7 +3,7 @@
 import { ImagePreview, type ImageEditTarget } from "@/components/shared/ImagePreview";
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import { isTypingTarget } from "@/lib/shortcuts/engine";
-import { Dialog, DialogClose, DialogTitle } from "@/components/ui/Dialog";
+import { Dialog, DialogClose, DialogTitle, type DialogProps } from "@/components/ui/Dialog";
 import {
   Paperclip,
   X,
@@ -18,6 +18,7 @@ import {
   File,
   CalendarDays,
   Mail,
+  Maximize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatFileSize } from "./utils";
@@ -256,6 +257,20 @@ function VideoPreview({ url, converted, poster, filename }: { url: string; conve
   );
 }
 
+/**
+ * The overlay (a dialog), or with `embedded` the same content in the page:
+ * `embeddedHeader` above it instead of the dialog's header.
+ */
+function PreviewFrame({ embedded, embeddedHeader, children, ...dialog }: DialogProps & { embedded: boolean; embeddedHeader: React.ReactNode }) {
+  if (!embedded) return <Dialog {...dialog}>{children}</Dialog>;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" data-testid="attachment-preview-embedded">
+      {embeddedHeader}
+      {children}
+    </div>
+  );
+}
+
 interface AttachmentPreviewerProps {
   attachments: Attachment[];
   baseUrl: string;
@@ -298,6 +313,13 @@ interface AttachmentPreviewerProps {
   imageEdit?: (att: Attachment) => ImageEditTarget | null;
   /** Each file as it is shown, the first one too (Files: the details follow it). */
   onShow?: (att: Attachment) => void;
+  /**
+   * In the page instead of over it (Files' preview pane): no overlay, no
+   * thumbnail strip and no keys of its own (the list beside it has them);
+   * `onExpand` opens the full preview.
+   */
+  embedded?: boolean;
+  onExpand?: () => void;
 }
 
 export function AttachmentPreviewer({
@@ -318,6 +340,8 @@ export function AttachmentPreviewer({
   actions,
   imageEdit,
   onShow,
+  embedded = false,
+  onExpand,
 }: AttachmentPreviewerProps) {
   const [index, setIndex] = useState(initialIndex);
   // A picture being edited keeps the preview on it.
@@ -377,16 +401,19 @@ export function AttachmentPreviewer({
   );
 
   const [layer] = useState(() => Symbol("preview"));
-  const isTop = useCallback(() => openPreviews[openPreviews.length - 1] === layer, [layer]);
+  // Embedded, it is never the top one: its picture takes no keys either.
+  const isTop = useCallback(() => !embedded && openPreviews[openPreviews.length - 1] === layer, [embedded, layer]);
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (embedded) return;
     openPreviews.push(layer);
     return () => {
       openPreviews.splice(openPreviews.indexOf(layer), 1);
     };
-  }, [layer]);
+  }, [embedded, layer]);
 
   useEffect(() => {
+    if (embedded) return;
     const handleKey = (e: KeyboardEvent) => {
       if (openPreviews[openPreviews.length - 1] !== layer) return;
       if (e.key === "ArrowLeft") goPrev();
@@ -408,10 +435,45 @@ export function AttachmentPreviewer({
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [goPrev, goNext, layer]);
+  }, [embedded, goPrev, goNext, layer]);
 
   return (
-    <Dialog
+    <PreviewFrame
+      embedded={embedded}
+      embeddedHeader={
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
+          <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <span className="truncate" title={att.filename ?? undefined}>
+              {att.filename ?? t("attachment")}
+            </span>
+            <span className="shrink-0 text-xs font-normal text-muted-foreground">({formatFileSize(att.size)})</span>
+          </h2>
+          <div className="flex shrink-0 items-center gap-1">
+            {actions?.(att)}
+            <a
+              href={url}
+              download={att.filename ?? undefined}
+              className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+              title={tc("download")}
+              aria-label={tc("download")}
+            >
+              <Download className="size-4" />
+            </a>
+            {onExpand && (
+              <button
+                type="button"
+                onClick={onExpand}
+                className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                title={t("openFull")}
+                aria-label={t("openFull")}
+                data-testid="attachment-preview-expand"
+              >
+                <Maximize2 className="size-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      }
       onClose={onClose}
       size="full"
       initialFocus={false}
@@ -480,10 +542,16 @@ export function AttachmentPreviewer({
         </div>
       }
     >
-      {/* The app's shortcuts (useKeyboardShortcuts) leave the keys alone while open. */}
-      <div ref={contentRef} data-attachment-preview="" className="flex min-h-0 flex-1 flex-col">
+      {/* The app's shortcuts (useKeyboardShortcuts) leave the keys alone while open (not beside an embedded one). */}
+      <div
+        ref={contentRef}
+        data-attachment-preview={embedded ? undefined : ""}
+        role={embedded ? "group" : undefined}
+        aria-label={embedded ? t("previewOf", { name: att.filename ?? t("attachment") }) : undefined}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         {/* Thumbnail strip */}
-        {attachments.length > 1 && (
+        {attachments.length > 1 && !embedded && (
           <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border bg-muted/30 px-4 py-2">
             {attachments.map((thumb, i) => {
               const thumbUrl = thumbnailShown(thumb, i, index) ? buildUrl(thumb.id) : "";
@@ -586,6 +654,6 @@ export function AttachmentPreviewer({
           )}
         </div>
       </div>
-    </Dialog>
+    </PreviewFrame>
   );
 }
