@@ -466,6 +466,11 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         tracing::warn!(error = %e, "Immich disabled");
     }
 
+    // Paperless-ngx imports into Files (with FILES_ENABLED; not in demo mode).
+    if let Err(e) = files_import::paperless_api::init(&config) {
+        tracing::warn!(error = %e, "Paperless-ngx import disabled");
+    }
+
     // Outgoing webhooks (Settings → Webhooks; not in demo mode).
     if let Err(e) = webhooks::init(&config, Arc::clone(&db_pool_manager), Arc::clone(&server_db)).await {
         tracing::warn!(error = %e, "Webhooks disabled");

@@ -2,9 +2,13 @@
 //! Drive API ([`drive`]), or a Google Takeout archive uploaded by the user
 //! ([`takeout`]). Both recreate the folder tree under one folder at the top
 //! of My files, *Google Drive (imported YYYY-MM-DD)*, so nothing mixes with
-//! what is there until the user moves it.
+//! what is there until the user moves it. The documents of a Paperless-ngx
+//! server come through its REST API ([`paperless`], [`paperless_api`]) with
+//! their document fields, into a new folder or one the user picks; its
+//! API token is kept sealed in the job (`token_enc`, V159) only while the
+//! job may still run, and a dry run is a job of its own that writes nothing.
 //!
-//! - **A background job** per import (`files_import_jobs`, V149), one running
+//! - **A background job** per import (`files_import_jobs`, V149/V159), one running
 //!   per user at a time, like "Import the whole account" for mail: Stop keeps
 //!   what was imported, Resume goes on where it stood, also after a restart
 //!   ([`spawn_resume`]). Waits (Google's rate limits, a failed connection)
@@ -28,10 +32,14 @@
 
 pub mod db;
 pub mod drive;
+pub mod paperless;
+pub mod paperless_api;
 pub mod takeout;
 
 #[cfg(test)]
 mod drive_tests;
+#[cfg(test)]
+mod paperless_tests;
 #[cfg(test)]
 mod takeout_tests;
 
@@ -229,6 +237,7 @@ pub async fn run_once(env: &Env, user: &str, id: i64, rs: &mut RunState, stop: &
     let result = match job.kind.as_str() {
         db::kind::DRIVE => drive::run(env, user, &job, rs, stop).await,
         db::kind::TAKEOUT => takeout::run(env, user, &job, rs, stop).await,
+        db::kind::PAPERLESS => paperless::run(env, user, &job, rs, stop).await,
         other => Err(Fail::fatal(codes::FAILED, format!("unknown import kind {other}"))),
     };
     match result {
@@ -576,7 +585,7 @@ pub struct ImportNotImported {
 pub struct FilesImportView {
     #[cfg_attr(feature = "ts-export", ts(type = "number"))]
     pub id: i64,
-    /// drive | takeout
+    /// drive | takeout | paperless
     pub kind: String,
     /// running | stopped | done | error
     pub state: String,
@@ -613,6 +622,17 @@ pub struct FilesImportView {
     pub shared_left_out: i64,
     /// The latest files not imported.
     pub not_imported: Vec<ImportNotImported>,
+    /// paperless: the server's address.
+    pub source_url: Option<String>,
+    /// paperless: a dry run (nothing is written into Files).
+    pub dry_run: bool,
+    /// paperless: the job no longer has the API token (done, or refused):
+    /// starting the import again with a token goes on.
+    pub needs_token: bool,
+    /// paperless: the choices.
+    pub options: Option<paperless::PaperlessOptions>,
+    /// paperless: what the dry run found, or what the import made and left out.
+    pub report: Option<paperless::PaperlessReport>,
 }
 
 /// Files not imported listed in the summary.
@@ -650,6 +670,11 @@ pub fn view(conn: &Connection, job: &db::Job) -> Result<FilesImportView, String>
             .into_iter()
             .map(|(name, state, reason)| ImportNotImported { name, state, reason })
             .collect(),
+        source_url: job.source_url.clone(),
+        dry_run: job.dry_run,
+        needs_token: job.kind == db::kind::PAPERLESS && job.token_enc.is_none() && job.state != state::DONE,
+        options: (job.kind == db::kind::PAPERLESS).then(|| paperless::parse_options(&job.options)),
+        report: paperless::parse_report(job.report.as_deref()),
     })
 }
 

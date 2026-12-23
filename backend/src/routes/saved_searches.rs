@@ -84,7 +84,7 @@ pub async fn get_saved(
 
 /// Saves `query` under `name` in the `kind` list, unless that list has the
 /// same search already (then it is left as it is).
-fn insert(conn: &Connection, name: &str, query: &str, kind: &str) -> Result<(), String> {
+pub(crate) fn insert(conn: &Connection, name: &str, query: &str, kind: &str) -> Result<(), String> {
     let exists: bool = conn
         .query_row("SELECT EXISTS(SELECT 1 FROM saved_searches WHERE kind = ?1 AND query = ?2)", params![kind, query], |r| r.get(0))
         .map_err(|e| e.to_string())?;
