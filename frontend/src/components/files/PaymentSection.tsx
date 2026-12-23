@@ -14,6 +14,9 @@ import type { PaymentItem } from "@/types/docFields";
 
 const OPEN_KEY = "rave.files.paymentOpen";
 
+/** The receipt's or direct debit's marker by the title. */
+const MARKER = "mr-auto rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wide text-muted-foreground";
+
 function initiallyOpen(): boolean {
   try {
     return localStorage.getItem(OPEN_KEY) !== "0";
@@ -36,7 +39,9 @@ function shown(item: PaymentItem): { text: string; copy: string } {
       const text = d ? formatDate(d) : item.value;
       return { text, copy: text };
     }
-    case "amount": {
+    case "amount":
+    case "paid":
+    case "vat": {
       const n = Number(item.value);
       if (!Number.isFinite(n)) return { text: item.value, copy: item.copy };
       const two = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
@@ -59,6 +64,10 @@ function shown(item: PaymentItem): { text: string; copy: string } {
  * there when nothing is found. Strong finds are written to the payment
  * fields by themselves; *Save to fields* writes the rest (values set by
  * hand stay). Open at first; closing it is remembered.
+ *
+ * A receipt (`kind` `receipt`) shows only the amount paid and the VAT,
+ * marked *Paid*, never saved to the fields; an invoice paid by direct
+ * debit (`direct_debit`) its due date and amount, marked *Autogiro*.
  */
 export function PaymentSection({ fileId }: { fileId: number }) {
   const t = useTranslations("files.payment");
@@ -100,6 +109,10 @@ export function PaymentSection({ fileId }: { fileId: number }) {
         return t("due");
       case "amount":
         return t("amount");
+      case "paid":
+        return t("paidAmount");
+      case "vat":
+        return t("vat");
       case "account":
         return item.kind === "bankgiro" ? t("bankgiro") : item.kind === "plusgiro" ? t("plusgiro") : item.kind === "iban" ? t("iban") : t("account");
       case "reference":
@@ -157,7 +170,17 @@ export function PaymentSection({ fileId }: { fileId: number }) {
           <ChevronRight className={cn("size-3.5 transition-transform", open && "rotate-90")} aria-hidden />
           {t("title")}
         </button>
-        {open && unsaved && (
+        {data.kind === "receipt" && (
+          <span className={MARKER} title={t("paidHint")} data-testid="file-payment-marker-paid">
+            {t("paidMarker")}
+          </span>
+        )}
+        {data.kind === "direct_debit" && (
+          <span className={MARKER} title={t("directDebitHint")} data-testid="file-payment-marker-direct-debit">
+            {t("directDebitMarker")}
+          </span>
+        )}
+        {open && unsaved && data.kind !== "receipt" && (
           <Button variant="outline" size="xs" title={t("saveHint")} disabled={save.isPending} onClick={saveAll} data-testid="file-payment-save">
             <Save className="size-3.5" />
             {t("save")}
