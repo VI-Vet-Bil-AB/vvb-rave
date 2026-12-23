@@ -204,7 +204,9 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   → ⋯ → *Retention locks*), which shows in your Activity log and the administrators' log.
   Desktop scratch files (`.DS_Store`, `~$name`, ...) are never held. It is not a WORM store: an
   administrator with access to the server's disks can still remove files.
-- **Tags**: the same tags as mail, one list for both. *Save to Files* from a mail attachment
+- **Tags**: the same tags as mail, one list for both. The tag menus of Files list the tags on at
+  least one file (not counting the trash) and tags not used anywhere yet; type in the menu's field
+  to find any tag, also one used only in mail or notes. *Save to Files* from a mail attachment
   (the folder button beside each attachment of a message, in its preview, and in *Mail
   attachments*) copies the message's tags and keeps a link back to the message; the default
   folder is *Saved from mail* (*Saved from chat* for a file from *Chat files*). *Attach from Files* (the folder button in the composer) attaches

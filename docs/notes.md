@@ -189,7 +189,9 @@ knows which notes link to it (its *backlinks*). Links inside code do not count.
 
 ## Tags
 
-Notes use the same tags as mail and Files.
+Notes use the same tags as mail and Files. The tag menu (*Add tag* in a note's header) lists the
+tags on at least one note (not counting the trash), the note's own and tags not used anywhere yet;
+type in its field to find any tag, also one used only in mail or Files.
 
 ## Day notes (the journal)
 
