@@ -167,6 +167,11 @@ function JobRow({ job }: { job: SearchableJob }) {
             {t("resume")}
           </Button>
         )}
+        {job.state === "done" && job.counts.failed > 0 && (
+          <Button variant="ghost" size="xs" disabled={resume.isPending} onClick={() => resume.mutate(job.id)}>
+            {t("retryFailed")}
+          </Button>
+        )}
         {!running && (
           <Button variant="ghost" size="icon-sm" aria-label={t("dismiss")} title={t("dismiss")} disabled={dismiss.isPending} onClick={() => dismiss.mutate(job.id)}>
             <X className="size-4" />

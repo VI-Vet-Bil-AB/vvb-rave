@@ -7176,6 +7176,7 @@
       "in": "dans {name}",
       "stop": "Arrêter",
       "resume": "Reprendre",
+      "retryFailed": "Réessayer ceux qui ont échoué",
       "dismiss": "Fermer",
       "progress": "Progression",
       "counts": {

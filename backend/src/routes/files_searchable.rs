@@ -155,7 +155,8 @@ pub async fn stop(Extension(session): Extension<SessionState>, services: AppServ
 }
 
 /// `POST /api/files/searchable/jobs/{id}/resume`: go on with a stopped or
-/// failed job where it stood.
+/// failed job where it stood, its failed files tried again (*Try the failed
+/// ones again* on a done job).
 pub async fn resume(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<String>) -> Result<Response, AppError> {
     let env = env()?;
     let job = id.clone();
@@ -166,8 +167,9 @@ pub async fn resume(Extension(session): Extension<SessionState>, services: AppSe
             sj::go_on(c, &job)?;
             return Ok(Some(true));
         }
-        // One at a time: another running is resumed instead.
-        if jobs::running_of_kind(c, sj::KIND)?.is_some() || v.state == state::DONE {
+        // One at a time: another running is resumed instead. Done: only
+        // its failed files, tried again.
+        if jobs::running_of_kind(c, sj::KIND)?.is_some() || !sj::ready_to_resume(c, &job)? {
             return Ok(Some(false));
         }
         jobs::set_state(c, &job, state::RUNNING, None)?;
@@ -176,7 +178,7 @@ pub async fn resume(Extension(session): Extension<SessionState>, services: AppSe
     .await?;
     match ok {
         None => return Err(status(StatusCode::NOT_FOUND, NOT_FOUND, "No such job")),
-        Some(false) => return Err(status(StatusCode::CONFLICT, "FILES_JOB_BUSY", "Another job is running, or this one is done")),
+        Some(false) => return Err(status(StatusCode::CONFLICT, "FILES_JOB_BUSY", "Another job is running, or this one is done with none failed")),
         Some(true) => {
             sj::spawn(env, &session.user_hash, &id);
         }

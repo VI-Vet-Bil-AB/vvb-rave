@@ -478,6 +478,31 @@ pub struct Plan {
     pub next: usize,
     #[serde(default)]
     pub counts: Counts,
+    /// The files that failed (`counts.failed`), to try again on *Resume*.
+    #[serde(default)]
+    pub failed: Vec<i64>,
+}
+
+impl Plan {
+    /// Put the files that failed back in line, after those done (the
+    /// summary no longer counts them as failed). Returns how many.
+    pub fn retry_failed(&mut self) -> usize {
+        let failed: std::collections::HashSet<i64> = self.failed.iter().copied().collect();
+        if failed.is_empty() {
+            return 0;
+        }
+        let next = self.next.min(self.files.len());
+        let mut files: Vec<i64> = self.files[..next].iter().copied().filter(|f| !failed.contains(f)).collect();
+        self.next = files.len();
+        let again: Vec<i64> = self.files[..next].iter().copied().filter(|f| failed.contains(f)).collect();
+        let n = again.len();
+        files.extend(again);
+        files.extend(self.files[next..].iter().copied().filter(|f| !failed.contains(f)));
+        self.files = files;
+        self.counts.failed = self.counts.failed.saturating_sub(n as u32);
+        self.failed.clear();
+        n
+    }
 }
 
 /// A job as the client sees it.
@@ -628,7 +653,7 @@ pub fn start(c: &Connection, scope: Scope, title: &str, files: Vec<i64>) -> Resu
         None => {
             let id = uuid::Uuid::new_v4().to_string();
             let total = files.len() as u32;
-            let plan = Plan { scope, files, next: 0, counts: Counts::default() };
+            let plan = Plan { scope, files, next: 0, counts: Counts::default(), failed: Vec::new() };
             jobs::insert_job(&tx, &id, KIND, title, &serde_json::to_string(&plan).map_err(|e| e.to_string())?, total)?;
             // What looks found of contents no longer here goes.
             searchable::forget_gone_looks(&tx).map_err(|e| e.to_string())?;
@@ -639,6 +664,19 @@ pub fn start(c: &Connection, scope: Scope, title: &str, files: Vec<i64>) -> Resu
     Ok(id)
 }
 
+/// Ready a job that has ended to go on (*Resume*): its failed files back in
+/// line. False when there is nothing to do (done, none failed). The caller
+/// sets it running.
+pub fn ready_to_resume(c: &Connection, id: &str) -> Result<bool, String> {
+    let Some(row) = jobs::get_job(c, id)? else { return Ok(false) };
+    let mut plan: Plan = serde_json::from_str(&row.plan).map_err(|e| format!("Unreadable job plan: {e}"))?;
+    let again = plan.retry_failed();
+    if again > 0 {
+        jobs::save_plan(c, id, &serde_json::to_string(&plan).map_err(|e| e.to_string())?)?;
+    }
+    Ok(row.job.state != state::DONE || again > 0)
+}
+
 /// A running job asked to stop goes on after all (*Resume*, or files
 /// added, before it stopped).
 pub fn go_on(c: &Connection, id: &str) -> Result<(), String> {
@@ -646,9 +684,10 @@ pub fn go_on(c: &Connection, id: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Record a round: files `from..from + n` done, ending as `counts` say.
-/// Nothing when the plan moved on meanwhile (a round run twice).
-fn save_round(c: &Connection, id: &str, from: usize, n: usize, counts: &Counts, current: Option<&str>) -> Result<(), String> {
+/// Record a round: files `from..from + n` done, ending as `counts` say
+/// (`failed`: those that failed). Nothing when the plan moved on meanwhile
+/// (a round run twice).
+fn save_round(c: &Connection, id: &str, from: usize, n: usize, counts: &Counts, current: Option<&str>, failed: &[i64]) -> Result<(), String> {
     let tx = c.unchecked_transaction().map_err(|e| e.to_string())?;
     let Some(row) = jobs::get_job(&tx, id)? else { return Ok(()) };
     let mut plan: Plan = serde_json::from_str(&row.plan).map_err(|e| format!("Unreadable job plan: {e}"))?;
@@ -657,6 +696,11 @@ fn save_round(c: &Connection, id: &str, from: usize, n: usize, counts: &Counts, 
     }
     plan.next = from + n;
     plan.counts.merge(counts);
+    for f in failed {
+        if !plan.failed.contains(f) {
+            plan.failed.push(*f);
+        }
+    }
     jobs::save_plan(&tx, id, &serde_json::to_string(&plan).map_err(|e| e.to_string())?)?;
     jobs::add_progress(&tx, id, n as u32, 0, current, &[])?;
     tx.execute("UPDATE tag_jobs SET total = ?1 WHERE id = ?2", params![plan.files.len() as u32, id]).map_err(|e| e.to_string())?;
@@ -774,8 +818,9 @@ async fn run_plan(env: &Env, user: &str, job_id: &str) -> Result<bool, String> {
             counts.add(*e);
         }
         let current = ended.iter().rev().find_map(|(_, name)| name.clone());
+        let failed: Vec<i64> = round.iter().zip(&ended).filter(|(_, (e, _))| *e == Ended::Failed).map(|(f, _)| *f).collect();
         let (id, from, n) = (job_id.to_string(), plan.next, round.len());
-        db_call(env, user, move |c| save_round(c, &id, from, n, &counts, current.as_deref())).await?;
+        db_call(env, user, move |c| save_round(c, &id, from, n, &counts, current.as_deref(), &failed)).await?;
         tokio::time::sleep(PAUSE).await;
     }
 }

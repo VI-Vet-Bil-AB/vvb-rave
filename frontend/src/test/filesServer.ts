@@ -217,13 +217,18 @@ export function stubFilesServer({ items = [], groups = [], chatGroups, capabilit
       state.searchableJobs.unshift(job);
       return json(201, job);
     }
-    const m0 = /^\/files\/searchable\/jobs\/([^/]+)(\/stop)?$/.exec(path);
+    const m0 = /^\/files\/searchable\/jobs\/([^/]+)(\/stop|\/resume)?$/.exec(path);
     if (m0) {
       const job = state.searchableJobs.find((j) => j.id === m0[1]);
       if (!job) return json(404, { error: { code: "FILES_NOT_FOUND", message: "No such job", status: 404 } });
       if (method === "DELETE") {
         state.searchableJobs = state.searchableJobs.filter((j) => j !== job);
         return json(200, { status: "ok" });
+      }
+      if (m0[2] === "/resume" && method === "POST") {
+        // The failed files back in line.
+        Object.assign(job, { state: "running", done: job.done - job.counts.failed, counts: { ...job.counts, failed: 0 }, finished_at: null });
+        return json(200, job);
       }
       if (m0[2] && method === "POST") {
         job.cancel_requested = true;

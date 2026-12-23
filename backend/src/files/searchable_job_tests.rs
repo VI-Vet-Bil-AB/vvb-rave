@@ -244,9 +244,9 @@ async fn a_second_start_adds_to_the_running_job_and_a_round_counts_once() {
     // A round saved twice (a restart between) counts once.
     let one = Counts { made: 1, ..Counts::default() };
     let (id, c1) = (first.clone(), one.clone());
-    fx.q(move |c| save_round(c, &id, 0, 1, &c1, Some("a.jpg"))).await;
+    fx.q(move |c| save_round(c, &id, 0, 1, &c1, Some("a.jpg"), &[])).await;
     let (id, c1) = (first.clone(), one.clone());
-    fx.q(move |c| save_round(c, &id, 0, 1, &c1, Some("a.jpg"))).await;
+    fx.q(move |c| save_round(c, &id, 0, 1, &c1, Some("a.jpg"), &[])).await;
     let v = fx.job(&first).await;
     assert_eq!((v.done, v.counts.made, v.current.as_deref()), (1, 1, Some("a.jpg")));
     // Stopped: it ends cancelled where it stood, and resumes from there.
@@ -306,4 +306,34 @@ async fn a_folder_picked_with_files_counts_its_scans_only() {
     let scope = Scope::Files { ids: vec![dir, notes] };
     let files = fx.q(move |c| files_of(c, &scope).map_err(|e| e.to_string())).await;
     assert_eq!(files, vec![a, notes]);
+}
+
+/// *Resume* on a job that ended tries its failed files again, and only
+/// those; with none failed there is nothing to resume.
+#[tokio::test]
+async fn resume_tries_the_failed_files_again() {
+    let fx = fixture(0, WORKER);
+    let photo = fx.add(None, "receipt.jpg", b"photo of a receipt").await;
+    let broken = fx.add(None, "broken.jpg", b"broken photo").await;
+    let notes = fx.add(None, "notes.txt", b"notes").await;
+    let ids = vec![photo, broken, notes];
+    let id = fx.q(move |c| start(c, Scope::Files { ids: ids.clone() }, "", ids)).await;
+    let v = run_to_end(&fx, &id).await;
+    assert_eq!((v.state.as_str(), v.counts.made, v.counts.failed, v.counts.not_readable), ("done", 1, 1, 1));
+
+    // The worker works now: only the failed one is made, the summary adds up.
+    let mut fixed = fx.env.clone();
+    fixed.ocr = Arc::new(Ocr::new("/bin/sh".into(), vec!["-c".into(), "cat >/dev/null; printf '%%PDF-1.7 searchable\\n'".into(), "sh".into()], "/x".into(), "swe".into(), &fx.env.maker.config));
+    let i = id.clone();
+    assert!(fx.q(move |c| ready_to_resume(c, &i)).await);
+    let i = id.clone();
+    fx.q(move |c| jobs::set_state(c, &i, state::RUNNING, None)).await;
+    run(&fixed, USER, &id).await;
+    let v = fx.job(&id).await;
+    assert_eq!((v.state.as_str(), v.total, v.done), ("done", 3, 3));
+    assert_eq!(v.counts, Counts { made: 2, not_readable: 1, ..Counts::default() });
+    assert_eq!(fx.name(broken).await, "broken.pdf");
+    // Nothing failed: nothing to resume.
+    let i = id.clone();
+    assert!(!fx.q(move |c| ready_to_resume(c, &i)).await);
 }

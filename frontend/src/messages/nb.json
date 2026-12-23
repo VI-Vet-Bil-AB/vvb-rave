@@ -7176,6 +7176,7 @@
       "in": "i {name}",
       "stop": "Stopp",
       "resume": "Fortsett",
+      "retryFailed": "Prøv de mislykkede på nytt",
       "dismiss": "Lukk",
       "progress": "Fremdrift",
       "counts": {

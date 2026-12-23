@@ -7176,6 +7176,7 @@
       "in": "kansiossa {name}",
       "stop": "Pysäytä",
       "resume": "Jatka",
+      "retryFailed": "Yritä epäonnistuneita uudelleen",
       "dismiss": "Sulje",
       "progress": "Edistyminen",
       "counts": {

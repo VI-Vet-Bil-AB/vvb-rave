@@ -7176,6 +7176,7 @@
       "in": "en {name}",
       "stop": "Detener",
       "resume": "Reanudar",
+      "retryFailed": "Reintentar los que fallaron",
       "dismiss": "Cerrar",
       "progress": "Progreso",
       "counts": {
