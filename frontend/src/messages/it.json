@@ -4656,6 +4656,7 @@
       "title": "File",
       "next": "Dettagli: file successivo",
       "prev": "Dettagli: file precedente",
+      "select": "Seleziona l'elemento precedente o successivo",
       "trash": "Sposta nel cestino",
       "rename": "Rinomina",
       "up": "Su di una cartella"

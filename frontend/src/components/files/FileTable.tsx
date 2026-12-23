@@ -372,7 +372,7 @@ export function FileTable({
 }) {
   const t = useTranslations("files");
   const typeLabel = useFileTypeLabel();
-  const { toggle, selectOne, click } = useClickSelect(items, selected, onSelect);
+  const { toggle, selectOne, selectRange, click } = useClickSelect(items, selected, onSelect);
   const [menuItem, setMenuItem] = useState<FileEntry | null>(null);
   const menuRow = useRef<HTMLElement | null>(null);
   const allSelected = items.length > 0 && items.every((i) => selected.has(i.id));
@@ -416,10 +416,18 @@ export function FileTable({
     } else if (e.key === " ") {
       e.preventDefault();
       toggle(item.id);
-    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey) {
+      // (Alt+↑ is the panel's: up a folder.) The selection goes along, as in
+      // the grid (Shift: the range, Ctrl/⌘: only the focus), so the details
+      // follow.
       e.preventDefault();
+      const to = index + (e.key === "ArrowDown" ? 1 : -1);
       const rows = (e.currentTarget.parentElement?.children ?? []) as HTMLCollectionOf<HTMLElement>;
-      rows[index + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+      rows[to]?.focus();
+      const target = items[to];
+      if (!target || isMobile || e.ctrlKey || e.metaKey) return;
+      if (e.shiftKey) selectRange(target.id);
+      else selectOne(target.id);
     }
   };
 

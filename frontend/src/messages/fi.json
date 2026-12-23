@@ -4656,6 +4656,7 @@
       "title": "Tiedostot",
       "next": "Tiedot: seuraava tiedosto",
       "prev": "Tiedot: edellinen tiedosto",
+      "select": "Valitse edellinen tai seuraava kohde",
       "trash": "Siirrä roskakoriin",
       "rename": "Nimeä uudelleen",
       "up": "Yksi kansio ylöspäin"

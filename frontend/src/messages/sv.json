@@ -4656,6 +4656,7 @@
       "title": "Filer",
       "next": "Detaljer: nästa fil",
       "prev": "Detaljer: föregående fil",
+      "select": "Markera föregående eller nästa objekt",
       "trash": "Flytta till papperskorgen",
       "rename": "Byt namn",
       "up": "Upp en mapp"

@@ -4656,6 +4656,7 @@
       "title": "Files",
       "next": "Details: next file",
       "prev": "Details: previous file",
+      "select": "Select the previous or next item",
       "trash": "Move to trash",
       "rename": "Rename",
       "up": "Up a folder"

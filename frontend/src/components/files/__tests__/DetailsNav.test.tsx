@@ -99,6 +99,24 @@ describe("previous and next in a file's details", () => {
     expect(heading()).toBe("a-invoice.pdf");
   });
 
+  it("↑ and ↓ in the list move the selection and the details follow; Ctrl moves only the focus, Shift extends", async () => {
+    stubFilesServer({ items: ITEMS });
+    renderPanel();
+    await waitFor(() => expect(names()).toHaveLength(4));
+    await openDetails("a-invoice.pdf");
+    const row = (name: string) => screen.getAllByTestId("file-row").find((r) => r.textContent?.includes(name))!;
+    const checked = () => screen.getAllByRole("checkbox", { name: /^Select / }).filter((c) => (c as HTMLInputElement).checked).map((c) => c.getAttribute("aria-label"));
+    fireEvent.keyDown(row("a-invoice.pdf"), { key: "ArrowDown" });
+    await waitFor(() => expect(heading()).toBe("b-receipt.pdf"));
+    expect(checked()).toEqual(["Select b-receipt.pdf"]);
+    fireEvent.keyDown(row("b-receipt.pdf"), { key: "ArrowDown", ctrlKey: true });
+    expect(document.activeElement).toBe(row("c-letter.pdf"));
+    expect(checked()).toEqual(["Select b-receipt.pdf"]);
+    fireEvent.keyDown(row("c-letter.pdf"), { key: "ArrowUp", shiftKey: true });
+    fireEvent.keyDown(row("b-receipt.pdf"), { key: "ArrowDown", shiftKey: true });
+    expect(checked()).toEqual(["Select b-receipt.pdf", "Select c-letter.pdf"]);
+  });
+
   it("steps through search results in their order", async () => {
     stubFilesServer({ items: ITEMS });
     act(() => useUiStore.setState({ filesPlace: "search:pdf" }));

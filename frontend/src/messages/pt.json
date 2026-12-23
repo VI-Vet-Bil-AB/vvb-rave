@@ -4656,6 +4656,7 @@
       "title": "Arquivos",
       "next": "Detalhes: próximo arquivo",
       "prev": "Detalhes: arquivo anterior",
+      "select": "Selecionar o item anterior ou seguinte",
       "trash": "Mover para a lixeira",
       "rename": "Renomear",
       "up": "Subir uma pasta"

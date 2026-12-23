@@ -4656,6 +4656,7 @@
       "title": "Filer",
       "next": "Detaljer: neste fil",
       "prev": "Detaljer: forrige fil",
+      "select": "Velg forrige eller neste element",
       "trash": "Flytt til papirkurven",
       "rename": "Gi nytt navn",
       "up": "Én mappe opp"

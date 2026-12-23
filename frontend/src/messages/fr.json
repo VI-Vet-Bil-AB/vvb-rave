@@ -4656,6 +4656,7 @@
       "title": "Fichiers",
       "next": "Détails : fichier suivant",
       "prev": "Détails : fichier précédent",
+      "select": "Sélectionner l'élément précédent ou suivant",
       "trash": "Placer dans la corbeille",
       "rename": "Renommer",
       "up": "Remonter d’un dossier"

@@ -4656,6 +4656,7 @@
       "title": "Bestanden",
       "next": "Details: volgend bestand",
       "prev": "Details: vorig bestand",
+      "select": "Vorig of volgend item selecteren",
       "trash": "Naar de prullenbak",
       "rename": "Naam wijzigen",
       "up": "Eén map omhoog"
