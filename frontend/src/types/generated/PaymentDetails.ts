@@ -12,4 +12,10 @@ items: Array<PaymentItem>,
 /**
  * Strong enough to be written to the fields by itself (`Found::strong`).
  */
-strong: boolean, };
+strong: boolean, 
+/**
+ * `receipt` (already paid: `paid` and `vat` only) or `direct_debit`
+ * (paid by autogiro and the like: due date and amount only); none for
+ * an invoice to pay (`super::Kind`).
+ */
+kind?: string, };

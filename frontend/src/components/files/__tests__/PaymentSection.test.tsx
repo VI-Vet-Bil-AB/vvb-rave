@@ -122,6 +122,45 @@ describe("A file's Payment section", () => {
     expect(screen.queryByLabelText("In the file's payment field")).toBeNull();
   });
 
+  it("marks a receipt as paid, with what was paid and its VAT to copy, and nothing to save", async () => {
+    m.data.current = {
+      ...found(
+        [
+          item({ role: "paid", value: "199.00", copy: "199.00", currency: "SEK", saved: false }),
+          item({ role: "vat", value: "39.80", copy: "39.80", currency: "SEK", saved: false }),
+        ],
+        false,
+      ),
+      kind: "receipt",
+    };
+    render(<PaymentSection fileId={7} />);
+    expect(screen.getByTestId("file-payment-marker-paid").textContent).toBe("Paid");
+    expect(screen.queryByTestId("file-payment-marker-direct-debit")).toBeNull();
+    expect(screen.getByTestId("file-payment-paid-value").textContent).toBe("199.00 SEK");
+    expect(screen.getByTestId("file-payment-vat").textContent).toContain("VAT");
+    expect(screen.getByTestId("file-payment-vat-value").textContent).toBe("39.80 SEK");
+    expect(screen.queryByTestId("file-payment-save")).toBeNull();
+    fireEvent.click(screen.getByTestId("file-payment-vat-copy"));
+    await waitFor(() => expect(copyText).toHaveBeenCalledWith("39.80"));
+    await waitFor(() => expect(m.toastSuccess).toHaveBeenCalledWith("VAT copied"));
+  });
+
+  it("marks an invoice paid by direct debit", () => {
+    m.data.current = { ...found(INVOICE.slice(0, 2), false), kind: "direct_debit" };
+    render(<PaymentSection fileId={7} />);
+    expect(screen.getByTestId("file-payment-marker-direct-debit").textContent).toBe("Direct debit");
+    expect(screen.queryByTestId("file-payment-marker-paid")).toBeNull();
+    expect(screen.getByTestId("file-payment-due")).toBeTruthy();
+    expect(screen.getByTestId("file-payment-amount-value").textContent).toBe("1,250.00 SEK");
+    expect(screen.queryByTestId("file-payment-account")).toBeNull();
+  });
+
+  it("has no marker for an invoice to pay", () => {
+    render(<PaymentSection fileId={7} />);
+    expect(screen.queryByTestId("file-payment-marker-paid")).toBeNull();
+    expect(screen.queryByTestId("file-payment-marker-direct-debit")).toBeNull();
+  });
+
   it("closes, and stays closed for the next file", () => {
     const { unmount } = render(<PaymentSection fileId={7} />);
     fireEvent.click(screen.getByRole("button", { name: "Payment" }));

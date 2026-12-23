@@ -504,6 +504,25 @@ their name and text. All of it is per user and optional.
     with the action *Read payment details* picks out. This happens once, when the file's text is
     read (as the date), and again when its QR codes are read. Anything weaker (an amount alone, say)
     only shows in the section, with **Save to fields** there to write it.
+  - **Receipts** are already paid, so only the **amount paid** (the total, VAT included) and the
+    **VAT** are shown, when the VAT is labelled (*Moms*, *Varav moms*, *Moms 25%*, *Summa moms*,
+    *VAT*, *MwSt.*, *ALV*…; several rates are added up). The section marks them **Paid**, each with
+    a copy button; nothing of a receipt is written to the fields, strong or not, and no due date,
+    account, reference or payee is shown. A file is a receipt when its document type is called
+    *Receipt*, *Kvitto*, *Kvittering*, *Quittung*, *Kassenbon*, *Kuitti*, *Reçu*, *Ricevuta*,
+    *Scontrino*, *Recibo* or *Чек*, or when its text says *Kvitto*, *Receipt*, *Betalt*, *Amount
+    paid*, *Kvittonummer*, *Quittung*, *Kuitti* and the like and has no due date, no payment
+    reference and no payment QR code or slip line.
+  - **Invoices paid by direct debit**: when the text says it is paid by autogiro (*Betalas via
+    autogiro*, *Dras via autogiro*, *Tack för att du betalar via autogiro*, *Betalningssätt:
+    Autogiro*), SEPA Direct Debit, Lastschrift, Direktdebitering and the like, only the **due date**
+    and the **amount** are shown, marked **Autogiro** (*Direct debit*), and never the account, the
+    reference or the payee, which would only invite paying it twice. Such an invoice is never
+    strong: its due date and amount are written only for an invoice by its type, a rule or *Save to
+    fields*. An offer to sign up for autogiro does not count.
+  - **Read again as a receipt or direct debit** (a file typed a receipt later, or when Rave reads
+    differently): what Rave wrote to the fields itself that is no longer reported is taken out
+    again (all of a receipt's; a direct debit's account, reference and payee); values you set stay.
   - **Files you already had** are looked at the first time their details are opened (their QR
     codes too); nothing is written to their fields then, *Save to fields* does it. What was found
     is kept per file, so opening the details again reads nothing until the file or its text

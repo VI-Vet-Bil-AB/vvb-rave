@@ -371,7 +371,7 @@ pub async fn payment(
     let found = payment::run::details(&services.config, &services.db_pool_manager, &share.owner_hash, f.id, text)
         .await
         .map_err(super::files_docs::doc_error)?;
-    let mut found = found.unwrap_or(payment::found::PaymentDetails { file_id: f.id, items: Vec::new(), strong: false });
+    let mut found = found.unwrap_or_else(|| payment::found::PaymentDetails::none(f.id));
     for item in &mut found.items {
         item.saved = false;
         item.other = None;

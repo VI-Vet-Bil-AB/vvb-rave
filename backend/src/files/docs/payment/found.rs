@@ -3,7 +3,10 @@
 //! ([`FOUND_PREFIX`]`<file id>`) with the content (sha-256) and the text it
 //! was read from, and the payment QR codes the file has once they are read
 //! (`None` until then), so opening the details reads nothing again until
-//! the content or its text changes. Nothing is written to the fields here.
+//! the content, its text or its being a receipt by type changes. Nothing is
+//! written to the fields here, but what Rave wrote there itself is taken
+//! back when the file turns out a receipt or paid by direct debit
+//! (`apply::clear_unreported`).
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -19,7 +22,8 @@ pub const FOUND_PREFIX: &str = "files.payment_found.";
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts-export", ts(export))]
 pub struct PaymentItem {
-    /// `due`, `amount`, `account`, `reference` or `payee`.
+    /// `due`, `amount`, `account`, `reference` or `payee`; a receipt's
+    /// `paid` (the amount paid, VAT included) and `vat`.
     pub role: String,
     /// As its field gets it: `2026-12-28`, `1250.00`, `Bankgiro 5050-5056`,
     /// `IBAN SE45 5000 … (BIC ESSESESS)`, `1234567890128`, a name.
@@ -55,6 +59,19 @@ pub struct PaymentDetails {
     pub items: Vec<PaymentItem>,
     /// Strong enough to be written to the fields by itself (`Found::strong`).
     pub strong: bool,
+    /// `receipt` (already paid: `paid` and `vat` only) or `direct_debit`
+    /// (paid by autogiro and the like: due date and amount only); none for
+    /// an invoice to pay (`super::Kind`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub kind: Option<String>,
+}
+
+impl PaymentDetails {
+    /// Nothing found in file `file_id`.
+    pub fn none(file_id: i64) -> Self {
+        PaymentDetails { file_id, items: Vec::new(), strong: false, kind: None }
+    }
 }
 
 /// What is kept per file.
@@ -68,21 +85,32 @@ pub struct Cached {
     pub qr: Option<Vec<String>>,
     pub items: Vec<PaymentItem>,
     pub strong: bool,
+    /// `Kind::key`.
+    #[serde(default)]
+    pub kind: Option<String>,
 }
 
 /// The readers' version, part of [`text_key`]: raised when they read
 /// differently, so what was kept is read again on the next look.
-const READERS: u32 = 3;
+const READERS: u32 = 4;
 
-/// A short key of a text (64-bit FNV-1a and its length) and the readers'
-/// version: enough to tell that a file's text, or how it is read, changed.
-pub fn text_key(text: &str) -> String {
+/// A short key of a text (64-bit FNV-1a and its length), the readers'
+/// version and whether the file is a receipt by its document type: enough
+/// to tell that a file's text, or how it is read, changed.
+pub fn text_key(text: &str, receipt_type: bool) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in text.bytes() {
         h ^= u64::from(b);
         h = h.wrapping_mul(0x0100_0000_01b3);
     }
-    format!("r{READERS}-{:x}-{h:016x}", text.len())
+    let typed = if receipt_type { "-receipt" } else { "" };
+    format!("r{READERS}-{:x}-{h:016x}{typed}", text.len())
+}
+
+/// Whether file `file_id`'s document type is a receipt's.
+pub fn receipt_typed(conn: &Connection, file_id: i64) -> R<bool> {
+    let s = crate::files::docs::store::summaries(conn, &[file_id])?;
+    Ok(s.get(&file_id).and_then(|s| s.doc_type.as_deref()).is_some_and(super::vocab::is_receipt_type))
 }
 
 /// Of the QR codes read, the payment ones (what is kept).
@@ -134,6 +162,16 @@ pub fn items_of(f: &Found) -> Vec<PaymentItem> {
     if let Some(p) = &d.payee {
         out.push(item("payee", p.clone(), p.clone(), s.payee));
     }
+    let money = |role: &str, a: &super::Amount, source: Option<Source>| {
+        let v = format!("{:.2}", a.value);
+        PaymentItem { currency: Some(a.currency.clone()).filter(|c| !c.is_empty()), ..item(role, v.clone(), v, source) }
+    };
+    if let Some(a) = &f.paid {
+        out.push(money("paid", a, s.amount));
+    }
+    if let Some(a) = &f.vat {
+        out.push(money("vat", a, Some(Source::Text)));
+    }
     out
 }
 
@@ -162,23 +200,33 @@ pub fn known_codes(conn: &Connection, file_id: i64, sha: &str) -> R<Option<Vec<S
 }
 
 /// Keep what was found in file `file_id` (content `sha`, text `text`, its
-/// payment QR codes `qr` when read).
+/// payment QR codes `qr` when read), and take back from its fields what
+/// Rave wrote there itself that `found` no longer reports (a receipt's
+/// all, an invoice paid by direct debit's account, reference and payee).
 pub fn store(conn: &Connection, file_id: i64, sha: &str, text: &str, qr: Option<Vec<String>>, found: &Found) -> R<Cached> {
-    let c = Cached { sha: sha.to_string(), text: text_key(text), qr, items: items_of(found), strong: found.strong() };
+    let c = Cached {
+        sha: sha.to_string(),
+        text: text_key(text, found.by_type),
+        qr,
+        items: items_of(found),
+        strong: found.strong(),
+        kind: found.kind.key().map(str::to_string),
+    };
     conn.execute(
         "INSERT OR REPLACE INTO user_meta (key, value) VALUES (?1, ?2)",
         params![key(file_id), serde_json::to_string(&c).unwrap_or_default()],
     )?;
+    apply::clear_unreported(conn, file_id, found.kind, crate::files::now())?;
     Ok(c)
 }
 
 /// `items` of file `file_id` as shown: each marked when the file's payment
 /// field holds it, or another value set by hand.
-pub fn view(conn: &Connection, file_id: i64, mut items: Vec<PaymentItem>, strong: bool) -> R<PaymentDetails> {
+pub fn view(conn: &Connection, file_id: i64, mut items: Vec<PaymentItem>, strong: bool, kind: Option<String>) -> R<PaymentDetails> {
     let held = apply::held(conn, file_id, &items)?;
     for it in &mut items {
         let h = held.get(&it.role).cloned().unwrap_or_default();
         (it.saved, it.other) = (h.saved, h.other);
     }
-    Ok(PaymentDetails { file_id, items, strong })
+    Ok(PaymentDetails { file_id, items, strong, kind })
 }

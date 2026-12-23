@@ -132,7 +132,7 @@ fn process_with(conn: &Connection, id: i64, text: &str, late: bool, today: chron
         && let Some(sha) = payment::found::current_sha(conn, id)?
     {
         let known = payment::found::known_codes(conn, id, &sha)?;
-        let found = payment::read_found(text, known.as_deref().unwrap_or_default(), today);
+        let found = payment::read_as(text, known.as_deref().unwrap_or_default(), today, payment::found::receipt_typed(conn, id)?);
         if let Err(e) = payment::found::store(conn, id, &sha, text, known.clone(), &found) {
             tracing::debug!(error = ?e, "Files: the payment details found in a file could not be kept");
         }

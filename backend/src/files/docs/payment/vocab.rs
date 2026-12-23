@@ -154,6 +154,77 @@ pub const INVOICE_TYPES: &[&str] = &[
     "facturen", "facture", "factures", "fattura", "fatture", "factura", "facturas", "fatura", "faturas", "счёт", "счет", "счета",
 ];
 
+/// Document type names that make a file a receipt (lower case): something
+/// already paid, so only what was paid and its VAT are read.
+pub const RECEIPT_TYPES: &[&str] = &[
+    "receipt", "receipts", "kvitto", "kvitton", "kvittering", "kvitteringer", "quittung", "quittungen", "kassenbon", "kassenbons", "kuitti",
+    "kuitit", "kassabon", "reçu", "reçus", "ticket de caisse", "ricevuta", "ricevute", "scontrino", "scontrini", "recibo", "recibos",
+    "чек", "чеки",
+];
+
+/// Words that say a document is a receipt (a whole word, case ignored):
+/// what it says was paid, by card or Swish. Only counted with no due date,
+/// no payment reference and no payment QR code or slip line (`Found::kind`).
+pub const RECEIPT: &[&str] = &[
+    // Swedish
+    "kvitto", "kvittonummer", "kvittonr", "kassakvitto", "betalt", "betalat", "betalt belopp", "kortbetalning", "kortköp",
+    // English
+    "receipt", "receipt number", "amount paid", "total paid", "paid with", "paid by card", "payment received",
+    // German
+    "quittung", "kassenbon", "kassenbeleg", "bezahlt", "gezahlt",
+    // Finnish
+    "kuitti", "maksettu",
+    // Danish, Norwegian
+    "kvittering", "betalt med",
+    // Dutch, French, Italian, Spanish, Portuguese
+    "kassabon", "betaald", "ticket de caisse", "payé", "ricevuta", "scontrino", "pagato", "recibo", "pagado",
+    // Russian
+    "кассовый чек", "оплачено",
+];
+
+/// Phrases that say an invoice is paid by direct debit (autogiro, SEPA
+/// Direct Debit, Lastschrift, …): case ignored, spaces as one. Its account
+/// and reference would only invite paying it twice.
+pub const DIRECT_DEBIT: &[&str] = &[
+    // Swedish
+    "betalas via autogiro", "betalas med autogiro", "betalas genom autogiro", "betalar via autogiro", "betalar med autogiro",
+    "betalning via autogiro", "betalning med autogiro", "betalning sker via autogiro", "betalning sker med autogiro", "dras via autogiro",
+    "dras med autogiro", "dras genom autogiro", "dras från ditt konto", "dras automatiskt", "debiteras via autogiro", "betalsätt: autogiro",
+    "betalsätt autogiro", "betalningssätt: autogiro", "betalningssätt autogiro", "betalningsform: autogiro", "betalningsform autogiro",
+    "direktdebitering",
+    // English
+    "sepa direct debit", "paid by direct debit", "will be paid by direct debit", "collected by direct debit", "taken by direct debit",
+    "debited from your account", "payment method: direct debit", "payment method direct debit",
+    // German
+    "sepa-lastschrift", "sepa lastschrift", "per lastschrift eingezogen", "per lastschrift abgebucht", "lastschrift eingezogen",
+    "lastschriftverfahren", "wird von ihrem konto abgebucht", "zahlungsart: lastschrift", "zahlungsart lastschrift",
+    // Finnish, Danish, Norwegian
+    "suoraveloitus", "betalingsservice", "avtalegiro",
+    // Dutch, French
+    "automatische incasso", "prélèvement automatique", "prélèvement sepa",
+];
+
+/// A line that says only this names how an invoice is paid: by direct debit.
+pub const DIRECT_DEBIT_LINE: &[&str] = &["autogiro", "direct debit", "lastschrift"];
+
+/// Words of VAT that start a line giving a receipt's VAT (`Moms 25%
+/// 39,80`, `VAT: 2.00`, `MwSt. 19% 3,19`).
+pub const VAT: &[&str] = &[
+    "moms", "momsbelopp", "mervärdesskatt", "vat", "vat amount", "mwst", "mwst.", "mehrwertsteuer", "ust", "ust.", "umsatzsteuer", "alv",
+    "arvonlisävero", "mva", "merverdiavgift", "btw", "tva", "iva", "ндс",
+];
+
+/// Words before the VAT's word that say it is the VAT included (`Varav
+/// moms`, `inkl. MwSt.`).
+pub const VAT_INCLUDED: &[&str] = &[
+    "varav", "därav", "inkl.", "inkl", "ink.", "incl.", "incl", "including", "includes", "enthaltene", "darin enthaltene", "enth.", "sis.",
+    "sisältää", "heraf", "herav", "waarvan", "dont", "di cui", "в т.ч.", "в том числе",
+];
+
+/// Words before or after the VAT's word that make it the VAT of all rates
+/// (`Summa moms`, `Moms totalt`, `Total VAT`).
+pub const VAT_TOTAL: &[&str] = &["summa", "total", "totalt", "sum", "gesamt", "yhteensä", "i alt", "totaal", "totale"];
+
 /// The fields the payment details are written to, by role.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Role {
@@ -211,6 +282,12 @@ const FIELD_NAMES: &[(&str, [&str; 5])] = &[
     ("ru", ["Срок оплаты", "Сумма к оплате", "Счёт для оплаты", "Платёжная ссылка", "Получатель платежа"]),
 ];
 
+/// Whether a document type of this name is a receipt.
+pub fn is_receipt_type(name: &str) -> bool {
+    let n = name.trim().to_lowercase();
+    RECEIPT_TYPES.contains(&n.as_str())
+}
+
 /// Whether a document type of this name is an invoice.
 pub fn is_invoice_type(name: &str) -> bool {
     let n = name.trim().to_lowercase();
@@ -230,11 +307,12 @@ mod tests {
         assert_eq!(Role::Due.name("sv"), "Förfallodatum");
         assert_eq!(Role::Payee.name("xx"), "Payee");
         assert!(is_invoice_type(" Faktura ") && is_invoice_type("INVOICE") && is_invoice_type("Rechnung") && !is_invoice_type("Receipt"));
+        assert!(is_receipt_type(" Kvitto ") && is_receipt_type("RECEIPT") && !is_receipt_type("Faktura"));
     }
 
     #[test]
     fn labels_are_lower_case() {
-        for list in [DUE, AMOUNT, AMOUNT_TOTAL, AMOUNT_WEAK, NOT_TO_PAY, OCR, REFERENCE, PAYEE, BANKGIRO, PLUSGIRO, BIC, INVOICE_TYPES] {
+        for list in [DUE, AMOUNT, AMOUNT_TOTAL, AMOUNT_WEAK, NOT_TO_PAY, OCR, REFERENCE, PAYEE, BANKGIRO, PLUSGIRO, BIC, INVOICE_TYPES, RECEIPT_TYPES, RECEIPT, DIRECT_DEBIT, DIRECT_DEBIT_LINE, VAT, VAT_INCLUDED, VAT_TOTAL] {
             for w in list {
                 assert_eq!(*w, w.to_lowercase(), "{w}");
             }

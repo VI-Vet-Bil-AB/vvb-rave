@@ -5,7 +5,8 @@
  */
 export type PaymentItem = { 
 /**
- * `due`, `amount`, `account`, `reference` or `payee`.
+ * `due`, `amount`, `account`, `reference` or `payee`; a receipt's
+ * `paid` (the amount paid, VAT included) and `vat`.
  */
 role: string, 
 /**
