@@ -43,6 +43,7 @@ use crate::error::{AppError, codes};
 use crate::files::db::{self as fdb, FileRow};
 use crate::files::external::{self as ext, ExternalUser, Inviter, Invited, Refusal};
 use crate::files::now;
+use crate::files::password_checks::Checks;
 use crate::files::ops::{run, status};
 use crate::files::share_views::{on_owner, server, share_entry, share_root, shared_entry, SharedEntry};
 use crate::files::sharing::{self as sh, Created, Share};
@@ -844,6 +845,7 @@ pub async fn change_password(
     services: AppServices,
     super::ClientIp(ip): super::ClientIp,
     super::SecureCookies(secure): super::SecureCookies,
+    Checks(checks): Checks,
     headers: HeaderMap,
     Json(body): Json<PasswordBody>,
 ) -> Result<Response, AppError> {
@@ -856,15 +858,16 @@ pub async fn change_password(
     if server(&services, move |c| ext::locked(c, &uid, &src, now())).await? {
         return Ok(super::auth::unauthorized_response());
     }
-    let (stored, current) = (u.password_hash.clone().unwrap_or_default(), body.current_password);
-    let ok = tokio::task::spawn_blocking(move || sh::verify_password(&stored, &current)).await.unwrap_or(false);
-    if !ok {
+    let Ok(turn) = checks.turn().await else { return Ok(busy()) };
+    let (stored, current, new) = (u.password_hash.clone().unwrap_or_default(), body.current_password, body.new_password);
+    // The current password, then (when right) the new one's hash, in one turn.
+    let checked = turn.run(move || sh::verify_password(&stored, &current).then(|| sh::hash_password(&new))).await.ok_or_else(|| db_err("hashing failed".into()))?;
+    let Some(hash) = checked else {
         let (uid, src) = (u.id.clone(), source);
         let _ = server(&services, move |c| ext::record_failure(c, &uid, &src, now())).await;
         return Ok(super::auth::unauthorized_response());
-    }
-    let new = body.new_password;
-    let hash = tokio::task::spawn_blocking(move || sh::hash_password(&new)).await.map_err(|e| db_err(e.to_string()))?.map_err(db_err)?;
+    };
+    let hash = hash.map_err(db_err)?;
     let uid = u.id.clone();
     server(&services, move |c| ext::set_password(c, &uid, &hash, now())).await?;
     let owners = live_inviters(&services, &u.id).await;
@@ -961,10 +964,16 @@ fn signin_here(services: &AppServices, on_listener: bool) -> Result<(), Response
 }
 
 /// The Argon2id hash a wrong address is checked against, so an unknown
-/// address takes as long as a wrong password.
+/// address takes as long as a wrong password (made on first use, on the
+/// blocking pool inside a turn).
 fn dummy_hash() -> &'static str {
     static H: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     H.get_or_init(|| sh::hash_password("not a password of anyone").unwrap_or_default())
+}
+
+/// The 503 when no Argon2id turn came (`files::password_checks`).
+fn busy() -> Response {
+    crate::files::password_checks::busy_response(codes::EXTERNAL_BUSY)
 }
 
 #[derive(Debug, Deserialize)]
@@ -981,6 +990,7 @@ pub async fn login(
     listener: Option<Extension<ExternalListener>>,
     super::ClientIp(ip): super::ClientIp,
     super::SecureCookies(secure): super::SecureCookies,
+    Checks(checks): Checks,
     headers: HeaderMap,
     Json(body): Json<LoginBody>,
 ) -> Response {
@@ -1014,17 +1024,19 @@ pub async fn login(
         Some((u, false)) => u.password_hash.clone(),
         _ => None,
     };
-    let checked = hash.clone().unwrap_or_else(|| dummy_hash().to_string());
+    // No turn: refused before anything about the attempt is counted.
+    let Ok(turn) = checks.turn().await else { return busy() };
     let password = body.password.clone();
-    let ok = tokio::task::spawn_blocking(move || sh::verify_password(&checked, &password)).await.unwrap_or(false) && hash.is_some();
-    let failed_user = match &found {
-        Some((u, false)) if !ok => Some(u.id.clone()),
-        _ => None,
-    };
-    let Some((u, _)) = found.filter(|_| ok) else {
-        if let Some(uid) = failed_user {
+    let stored = hash.clone();
+    let ok = turn
+        .run(move || sh::verify_password(stored.as_deref().unwrap_or_else(|| dummy_hash()), &password))
+        .await
+        .unwrap_or(false)
+        && hash.is_some();
+    let Some((u, _)) = found.clone().filter(|_| ok) else {
+        if let Some((u, false)) = found {
             let src = source.clone();
-            let _ = server_db(&services, move |c| ext::record_failure(c, &uid, &src, now())).await;
+            let _ = server_db(&services, move |c| ext::record_failure(c, &u.id, &src, now())).await;
         }
         super::auth::log_failed_login(ip, &email, "external_invalid_credentials");
         return super::auth::unauthorized_response();
@@ -1137,6 +1149,7 @@ pub async fn onboard(
     services: AppServices,
     listener: Option<Extension<ExternalListener>>,
     super::SecureCookies(secure): super::SecureCookies,
+    Checks(checks): Checks,
     headers: HeaderMap,
     Json(body): Json<OnboardBody>,
 ) -> Response {
@@ -1158,9 +1171,10 @@ pub async fn onboard(
         tracing::warn!(email = %u.email, "Onboarding refused: the address is a mailbox user of this server");
         return invite_invalid();
     }
+    let Ok(turn) = checks.turn().await else { return busy() };
     let password = body.password;
-    let hash = match tokio::task::spawn_blocking(move || sh::hash_password(&password)).await {
-        Ok(Ok(h)) => h,
+    let hash = match turn.run(move || sh::hash_password(&password)).await {
+        Some(Ok(h)) => h,
         _ => return AppError::InternalError("hashing failed".into()).into_response(),
     };
     let token_hash = sh::token_sha256(&body.token);

@@ -147,6 +147,7 @@ async fn check_sharer(services: &AppServices, session: &SessionState) -> Result<
 pub async fn create_link(
     Extension(session): Extension<SessionState>,
     services: AppServices,
+    checks: crate::files::password_checks::Checks,
     Path(id): Path<String>,
     Json(body): Json<CreateLinkBody>,
 ) -> Result<Response, AppError> {
@@ -166,7 +167,10 @@ pub async fn create_link(
         Some(p) if p.chars().count() < sh::MIN_PASSWORD || p.len() > sh::MAX_PASSWORD => {
             return Err(status(StatusCode::BAD_REQUEST, codes::BAD_PASSWORD, "The password must be 4 to 256 characters"));
         }
-        Some(p) => Some(tokio::task::spawn_blocking(move || sh::hash_password(&p)).await.map_err(|e| db_err(e.to_string()))?.map_err(db_err)?),
+        Some(p) => {
+            let Ok(turn) = checks.0.turn().await else { return Ok(crate::files::password_checks::busy_response(codes::LINK_BUSY)) };
+            Some(turn.run(move || sh::hash_password(&p)).await.ok_or_else(|| db_err("hashing failed".into()))?.map_err(db_err)?)
+        }
         None => None,
     };
     let item = run(&services, &session, move |c| fdb::get_live(c, id)).await?;
@@ -608,12 +612,6 @@ pub async fn public_get(services: AppServices, Path(token): Path<String>, Query(
     .into_response())
 }
 
-/// Link password checks running at once, server-wide.
-const MAX_VERIFIES: usize = 2;
-/// How long an unlock waits for its turn before it is refused.
-const VERIFY_WAIT: std::time::Duration = std::time::Duration::from_secs(3);
-static VERIFIES: tokio::sync::Semaphore = tokio::sync::Semaphore::const_new(MAX_VERIFIES);
-
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UnlockBody {
@@ -627,6 +625,7 @@ pub struct UnlockBody {
 pub async fn public_unlock(
     services: AppServices,
     super::FromTrustedProxy(trusted): super::FromTrustedProxy,
+    checks: crate::files::password_checks::Checks,
     Path(token): Path<String>,
     headers: HeaderMap,
     Json(body): Json<UnlockBody>,
@@ -639,10 +638,10 @@ pub async fn public_unlock(
         return Err(locked());
     }
     // Few password checks at once on the whole server (each is Argon2id:
-    // memory and CPU); a request that cannot get its turn soon is refused,
-    // before its attempt is counted.
-    let Ok(Ok(_turn)) = tokio::time::timeout(VERIFY_WAIT, VERIFIES.acquire()).await else {
-        return Err(status(StatusCode::SERVICE_UNAVAILABLE, codes::LINK_BUSY, "Too many password checks right now; try again shortly"));
+    // memory and CPU, `files::password_checks`); a request that cannot get
+    // its turn soon is refused, before its attempt is counted.
+    let Ok(turn) = checks.0.turn().await else {
+        return Ok(crate::files::password_checks::busy_response(codes::LINK_BUSY));
     };
     // Counted before it is checked: guesses sent together cannot all pass
     // the lock.
@@ -651,7 +650,7 @@ pub async fn public_unlock(
     let sh::Attempt::Counted { locks } = attempt else { return Err(locked()) };
     let pw = body.password;
     let h = hash.clone();
-    let right = pw.len() <= sh::MAX_PASSWORD && tokio::task::spawn_blocking(move || sh::verify_password(&h, &pw)).await.unwrap_or(false);
+    let right = pw.len() <= sh::MAX_PASSWORD && turn.run(move || sh::verify_password(&h, &pw)).await.unwrap_or(false);
     let id = link.id.clone();
     let owner = link.owner_hash.clone();
     if !right {

@@ -767,3 +767,36 @@ fn only_a_range_from_past_the_first_byte_continues_a_download() {
     }
     assert!(!continues_download(None));
 }
+
+#[tokio::test]
+async fn no_turn_for_a_password_check_is_a_503_that_counts_nothing() {
+    use crate::files::password_checks::PasswordChecks;
+    let e = env(|_| {}).await;
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+    let id = e.invite(file).await;
+    let guest = e.onboard(&id).await;
+    let busy = Arc::new(PasswordChecks::new(0, std::time::Duration::from_millis(10)));
+    let send = |uri: &str, body: serde_json::Value, who: Option<&Auth>| {
+        let mut req = Request::builder().method("POST").uri(uri).header("x-requested-with", "XMLHttpRequest").header("content-type", "application/json");
+        for (n, v) in who.map(headers_of).unwrap_or_default() {
+            req = req.header(n, v);
+        }
+        let app = create_router(e.services.clone()).layer(axum::Extension(busy.clone()));
+        app.oneshot(req.body(Body::from(body.to_string())).unwrap())
+    };
+    for (uri, body, who) in [
+        ("/api/auth/external/login", json!({ "email": GUEST, "password": "wrong password" }), None),
+        ("/api/auth/external/onboard", json!({ "token": e.link_for(&id).await, "password": PASSWORD }), None),
+        ("/api/external/password", json!({ "current_password": "wrong password", "new_password": "another long one" }), Some(&guest)),
+    ] {
+        let res = send(uri, body, who).await.unwrap();
+        assert_eq!(res.status(), StatusCode::SERVICE_UNAVAILABLE, "{uri}");
+        assert_eq!(res.headers()["retry-after"], "2", "{uri}");
+        let v: serde_json::Value = serde_json::from_slice(&res.into_body().collect().await.unwrap().to_bytes()).unwrap();
+        assert_eq!(code(&v), codes::EXTERNAL_BUSY, "{uri}");
+    }
+    // Not counted as wrong passwords, and the link still works.
+    let n: i64 = e.server(|c| c.query_row("SELECT COUNT(*) FROM external_user_lockouts", [], |r| r.get(0)).map_err(|e| e.to_string())).await;
+    assert_eq!(n, 0);
+}
+

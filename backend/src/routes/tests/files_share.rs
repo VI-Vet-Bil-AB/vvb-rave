@@ -300,6 +300,31 @@ async fn wrong_passwords_sent_together_do_not_pass_the_lock() {
 }
 
 #[tokio::test]
+async fn no_turn_for_a_password_check_is_a_503_that_counts_nothing() {
+    use crate::files::password_checks::PasswordChecks;
+    let mut e = env(|_| {}).await;
+    let id = e.upload(None, "secret.txt", b"classified").await;
+    let (token, _) = e.link(id, json!({ "expires_days": 7, "password": "correct horse" })).await;
+    // Every turn taken (none at all here): Argon2id work waits, then is refused.
+    let busy = Arc::new(PasswordChecks::new(0, std::time::Duration::from_millis(10)));
+    e.app = create_router(e.services.clone()).layer(axum::Extension(busy));
+    let body = Body::from(json!({ "password": "wrong" }).to_string());
+    let (status, h, b) = e.send(None, "POST", &format!("/api/public/files/{token}/unlock"), &[("content-type", "application/json")], body).await;
+    assert_eq!((status, code(&body_json(&b))), (StatusCode::SERVICE_UNAVAILABLE, "LINK_BUSY"));
+    assert_eq!(h[header::RETRY_AFTER], "2");
+    let t = token.clone();
+    let failed: i64 = crate::db::server::with_server_db(&e.services.server_db, move |c| {
+        c.query_row("SELECT failed_unlocks FROM file_links WHERE token = ?1", [t], |r| r.get(0)).map_err(|e| e.to_string())
+    })
+    .await
+    .unwrap();
+    assert_eq!(failed, 0, "not counted as a wrong password");
+    // Making a link with a password needs a turn too.
+    let (status, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/{id}/links"), Some(json!({ "expires_days": 7, "password": "another one" }))).await;
+    assert_eq!((status, code(&v)), (StatusCode::SERVICE_UNAVAILABLE, "LINK_BUSY"));
+}
+
+#[tokio::test]
 async fn the_download_limit_holds_and_ranges_do_not_get_around_it() {
     let e = env(|_| {}).await;
     let id = e.upload(None, "pic.png", b"\x89PNG\r\n\x1a\n0123456789").await;

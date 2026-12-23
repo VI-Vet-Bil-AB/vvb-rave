@@ -38,6 +38,7 @@ pub mod ingest;
 pub mod kinds;
 pub mod mail_thumbs;
 pub mod marker;
+pub mod password_checks;
 pub mod names;
 pub mod ops;
 pub mod query;

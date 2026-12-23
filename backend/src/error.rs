@@ -204,6 +204,9 @@ pub mod codes {
     pub const EXTERNAL_MIXED_BROWSER: &str = "FILES_EXTERNAL_MIXED_BROWSER";
     /// The invitation email could not be sent (account and share are there).
     pub const EXTERNAL_MAIL_FAILED: &str = "FILES_EXTERNAL_MAIL_FAILED";
+    /// Too many password checks at once on the server: try again shortly
+    /// (503 with Retry-After, `files::password_checks`).
+    pub const EXTERNAL_BUSY: &str = "FILES_EXTERNAL_BUSY";
 
     // First-run setup (routes/setup.rs)
     /// The first administrator exists (or users do): the page is gone for good.

@@ -66,9 +66,10 @@ what is in it:
   characters. Each try is counted before it is checked, so tries sent together cannot get past
   the lock: every ten wrong ones in a row lock the link, the first time for 15 minutes, then for
   an hour each time until the right one is given (at most about 240 tries a day, and someone
-  with the link cannot keep its recipients out for longer than an hour). At most two link passwords are
-  checked at once on the server (a busy server answers *try again shortly*), and tries are also
-  limited per address (as sign-in).
+  with the link cannot keep its recipients out for longer than an hour). Argon2id work for link
+  passwords and for people outside Rave shares one cap on the server, two at once per core; a
+  request that gets no turn within 3 seconds is answered 503 *try again shortly* with
+  `Retry-After` and is not counted as a try. Tries are also limited per address (as sign-in).
 - **Limits**: page and API requests per address; at most 200 live links per user; a download
   limit is checked and counted in one step, and with one set, partial (`Range`) downloads are
   not served, so they cannot get around it.
@@ -116,7 +117,8 @@ they are kept away from everything but the files shared with them:
 - **Passwords**: 10 to 256 characters, Argon2id. Sign-in answers the same for an unknown
   address, a wrong password and an account without a password, and takes as long; five wrong
   passwords from one address lock it out of that account for 15 minutes; sign-in, the link and
-  password changes are rate-limited per address. Password only: passkeys and two-step
+  password changes are rate-limited per address. Their Argon2id checks share the server-wide cap
+  of link passwords (a 503 with `Retry-After` when busy, not counted as a wrong password). Password only: passkeys and two-step
   verification are not offered to them yet, and *Only allow SSO* does not cover them (turn the
   feature off with `FILES_EXTERNAL_USERS=false` if only SSO may sign in).
 - **Their own listener** (`FILES_EXTERNAL_BIND`): the same application behind a gate that answers
