@@ -582,6 +582,9 @@ GET /api/public/files/{token} | restore_sessions public_file | rate 59 | demo re
 GET /api/public/files/{token}/content | restore_sessions public_file | rate 59 | demo read
 GET /api/public/files/{token}/preview | restore_sessions public_file | rate 59 | demo read
 POST /api/public/files/{token}/unlock | restore_sessions public_file csrf | rate 4 | demo refused
+POST /api/push/actions/mail | restore_sessions csrf auth | rate - | demo refused
+POST /api/push/actions/reply | restore_sessions csrf auth | rate - | demo refused
+POST /api/push/actions/task | restore_sessions csrf auth | rate - | demo refused
 GET /api/push/devices | restore_sessions csrf auth | rate - | demo refused
 DELETE /api/push/devices/{id} | restore_sessions csrf auth | rate - | demo refused
 GET /api/push/img/{token} | restore_sessions | rate - | demo refused
