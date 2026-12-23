@@ -1773,13 +1773,18 @@
         "description": "Tags umbenennen, umfärben, zusammenführen und löschen",
         "keywords": "Labels, Schlüsselwörter, umbenennen, zusammenführen, Farbe"
       },
+      "newTag": {
+        "label": "Neuer Tag",
+        "description": "Einen Tag für Mails, Dateien und Notizen erstellen",
+        "keywords": "erstellen, hinzufügen, neu, Labels"
+      },
       "tagsSidebar": {
         "label": "Tags in der Seitenleiste",
         "description": "Wähle, welche Tags die Seitenleiste anzeigt",
         "keywords": "ausblenden, anzeigen, Labels"
       },
       "archiveAsTags": {
-        "label": "Einen Ordner als Tags archivieren",
+        "label": "Einen Mailordner als Tags archivieren",
         "description": "Ordner in Tags umwandeln und ihre E-Mails ins Archiv verschieben",
         "keywords": "Ordner, Labels, umwandeln, archivieren"
       },
@@ -3221,14 +3226,14 @@
     },
     "tags": {
       "title": "Tags",
-      "description": "Deine Tags sind IMAP-Schlüsselwörter auf dem Mailserver, daher sehen auch andere Mailprogramme sie. Namen mit „/“ bilden einen Baum.",
+      "description": "Mail, Dateien und Notizen teilen sich diese Tags. Bei Mails sind sie IMAP-Schlüsselwörter auf dem Mailserver, daher sehen auch andere Mailprogramme sie. Namen mit „/“ bilden einen Baum.",
       "jobsTitle": "Hintergrundarbeit",
       "listTitle": "{count, plural, one {# Tag} other {# Tags}}",
       "sortBy": "Sortieren nach",
       "sortName": "Name",
       "sortCount": "Nachrichten",
       "loading": "Tags werden geladen…",
-      "empty": "Noch keine Tags. Tagge eine Nachricht oder archiviere unten einen Ordner als Tags.",
+      "empty": "Noch keine Tags. Erstelle einen mit „Neuer Tag“, tagge eine Nachricht, eine Datei oder eine Notiz, oder archiviere unten einen Mailordner als Tags.",
       "colName": "Name",
       "colMessages": "Nachrichten",
       "colSidebar": "Seitenleiste",
@@ -3272,13 +3277,19 @@
       "cancelling": "Wird abgebrochen…",
       "resumeJob": "Fortsetzen",
       "dismissJob": "Schließen",
-      "archiveTitle": "Einen Ordner als Tags archivieren",
+      "archiveTitle": "Einen Mailordner als Tags archivieren",
       "archiveDescription": "Einen Ordner und seine Unterordner in Tags umwandeln: Ihre Nachrichten erhalten die Tags und werden in den Archivordner verschoben, und die geleerten Ordner werden gelöscht.",
       "archiveNoFolders": "Keine Ordner, die als Tags archiviert werden können.",
       "archiveFolder": "Ordner",
       "archiveButton": "Als Tags archivieren…",
       "fileCount": "{count, plural, one {# Datei} other {# Dateien}}",
-      "noteCount": "{count, plural, one {# Notiz} other {# Notizen}}"
+      "noteCount": "{count, plural, one {# Notiz} other {# Notizen}}",
+      "newTag": "Neuer Tag",
+      "newTagName": "Name des neuen Tags",
+      "newTagColor": "Farbe des neuen Tags",
+      "newTagHint": "Mit „/“ ordnest du ihn unter einem anderen Tag ein, etwa „Kunden/Acme“.",
+      "newTagExists": "Es gibt schon einen Tag „{name}“.",
+      "newTagCreated": "Tag „{name}“ erstellt."
     },
     "about": {
       "title": "Über Rave",
@@ -7202,6 +7213,9 @@
       "running": "Scans werden durchsuchbar gemacht: {done} von {total}",
       "stopping": "Wird angehalten…",
       "done": "Scans durchsuchbar gemacht",
+      "nothingToDo": "Nichts durchsuchbar zu machen",
+      "doneNone": "Keine Scans durchsuchbar gemacht",
+      "nothingFound": "Es wurden keine Scans ohne Text gefunden (PDFs, die schon Text haben, bleiben, wie sie sind).",
       "failed": "Angehalten: {error}",
       "stopped": "Angehalten bei {done} von {total}",
       "in": "in {name}",

@@ -1773,13 +1773,18 @@
         "description": "Cambiar nombre, cambiar color, combinar y eliminar etiquetas",
         "keywords": "etiquetas, palabras clave, cambiar nombre, combinar, color, tags"
       },
+      "newTag": {
+        "label": "Nueva etiqueta",
+        "description": "Crear una etiqueta para correo, archivos y notas",
+        "keywords": "crear, añadir, nueva, etiquetas"
+      },
       "tagsSidebar": {
         "label": "Etiquetas en la barra lateral",
         "description": "Elige qué etiquetas muestra la barra lateral",
         "keywords": "ocultar, mostrar, etiquetas"
       },
       "archiveAsTags": {
-        "label": "Archivar una carpeta como etiquetas",
+        "label": "Archivar una carpeta de correo como etiquetas",
         "description": "Convierte carpetas en etiquetas y mueve su correo al archivo",
         "keywords": "carpetas, etiquetas, convertir, archivar"
       },
@@ -3221,14 +3226,14 @@
     },
     "tags": {
       "title": "Etiquetas",
-      "description": "Tus etiquetas son palabras clave IMAP en el servidor de correo, así que otros programas de correo también las ven. Los nombres con «/» forman un árbol.",
+      "description": "Correo, Archivos y Notas comparten estas etiquetas. En el correo son palabras clave IMAP en el servidor de correo, así que otros programas de correo también las ven. Los nombres con «/» forman un árbol.",
       "jobsTitle": "Trabajo en segundo plano",
       "listTitle": "{count, plural, one {# etiqueta} other {# etiquetas}}",
       "sortBy": "Ordenar por",
       "sortName": "Nombre",
       "sortCount": "Mensajes",
       "loading": "Cargando etiquetas…",
-      "empty": "Aún no hay etiquetas. Etiqueta un mensaje o archiva una carpeta como etiquetas abajo.",
+      "empty": "Aún no hay etiquetas. Crea una con Nueva etiqueta, etiqueta un mensaje, un archivo o una nota, o archiva abajo una carpeta de correo como etiquetas.",
       "colName": "Nombre",
       "colMessages": "Mensajes",
       "colSidebar": "Barra lateral",
@@ -3272,13 +3277,19 @@
       "cancelling": "Cancelando…",
       "resumeJob": "Reanudar",
       "dismissJob": "Descartar",
-      "archiveTitle": "Archivar una carpeta como etiquetas",
+      "archiveTitle": "Archivar una carpeta de correo como etiquetas",
       "archiveDescription": "Convierte una carpeta y sus subcarpetas en etiquetas: sus mensajes reciben las etiquetas y se mueven a la carpeta de archivo, y las carpetas vacías se eliminan.",
       "archiveNoFolders": "No hay carpetas que se puedan archivar como etiquetas.",
       "archiveFolder": "Carpeta",
       "archiveButton": "Archivar como etiquetas…",
       "fileCount": "{count, plural, one {# archivo} other {# archivos}}",
-      "noteCount": "{count, plural, one {# nota} other {# notas}}"
+      "noteCount": "{count, plural, one {# nota} other {# notas}}",
+      "newTag": "Nueva etiqueta",
+      "newTagName": "Nombre de la nueva etiqueta",
+      "newTagColor": "Color de la nueva etiqueta",
+      "newTagHint": "Usa «/» para colocarla bajo otra etiqueta, como en «Clientes/Acme».",
+      "newTagExists": "Ya existe una etiqueta «{name}».",
+      "newTagCreated": "Etiqueta «{name}» creada."
     },
     "about": {
       "title": "Acerca de Rave",
@@ -7202,6 +7213,9 @@
       "running": "Haciendo buscables los escaneos: {done} de {total}",
       "stopping": "Deteniendo…",
       "done": "Escaneos hechos buscables",
+      "nothingToDo": "Nada que hacer buscable",
+      "doneNone": "Ningún escaneo hecho buscable",
+      "nothingFound": "No se encontraron escaneos sin texto (los PDF que ya tienen texto se dejan como están).",
       "failed": "Detenido: {error}",
       "stopped": "Detenido en {done} de {total}",
       "in": "en {name}",

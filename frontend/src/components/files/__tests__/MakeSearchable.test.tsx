@@ -212,6 +212,30 @@ describe("Make searchable in Files", () => {
     await waitFor(() => expect(screen.queryByTestId("searchable-job")).toBeNull());
   });
 
+  it("says when a folder job found nothing to make searchable", async () => {
+    stubFilesServer({
+      items: ITEMS,
+      searchable: { candidates: [], jobs: [job({ title: "Receipts", total: 0, done: 0, counts: { made: 0, already_text: 0, not_readable: 0, quota_full: 0, too_large: 0, failed: 0 } })] },
+    });
+    renderPanel();
+    const banner = await screen.findByTestId("searchable-job");
+    expect(within(banner).getByTestId("searchable-job-headline").textContent).toBe("Nothing to make searchable · in Receipts");
+    expect(within(banner).getByTestId("searchable-job-counts").textContent).toBe(
+      "No scans without text were found (PDFs that already have text are left as they are).",
+    );
+  });
+
+  it("leads with what happened when nothing was made searchable", async () => {
+    stubFilesServer({
+      items: ITEMS,
+      searchable: { candidates: [], jobs: [job({ total: 5, done: 5, counts: { made: 0, already_text: 5, not_readable: 0, quota_full: 0, too_large: 0, failed: 0 } })] },
+    });
+    renderPanel();
+    const banner = await screen.findByTestId("searchable-job");
+    expect(within(banner).getByTestId("searchable-job-headline").textContent).toBe("No scans made searchable");
+    expect(within(banner).getByTestId("searchable-job-counts").textContent).toBe("5 already had text");
+  });
+
   it("offers to try the failed files of a done job again", async () => {
     const { fetchMock } = stubFilesServer({
       items: ITEMS,

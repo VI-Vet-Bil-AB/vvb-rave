@@ -1773,13 +1773,18 @@
         "description": "Renommer, recolorer, fusionner et supprimer des étiquettes",
         "keywords": "libellés, mots-clés, renommer, fusionner, couleur"
       },
+      "newTag": {
+        "label": "Nouvelle étiquette",
+        "description": "Créer une étiquette pour les messages, les fichiers et les notes",
+        "keywords": "créer, ajouter, nouvelle, libellés, tags"
+      },
       "tagsSidebar": {
         "label": "Étiquettes dans la barre latérale",
         "description": "Choisir les étiquettes affichées dans la barre latérale",
         "keywords": "masquer, afficher, libellés"
       },
       "archiveAsTags": {
-        "label": "Archiver un dossier sous forme d’étiquettes",
+        "label": "Archiver un dossier de messagerie sous forme d’étiquettes",
         "description": "Transformer des dossiers en étiquettes et déplacer leurs e-mails dans les archives",
         "keywords": "dossiers, libellés, convertir, archiver"
       },
@@ -3221,14 +3226,14 @@
     },
     "tags": {
       "title": "Étiquettes",
-      "description": "Vos étiquettes sont des mots-clés IMAP sur le serveur de messagerie : les autres logiciels de messagerie les voient aussi. Les noms contenant « / » forment une arborescence.",
+      "description": "Mail, Fichiers et Notes partagent ces étiquettes. Sur les messages, ce sont des mots-clés IMAP sur le serveur de messagerie : les autres logiciels de messagerie les voient aussi. Les noms contenant « / » forment une arborescence.",
       "jobsTitle": "Tâches en arrière-plan",
       "listTitle": "{count, plural, one {# étiquette} other {# étiquettes}}",
       "sortBy": "Trier par",
       "sortName": "Nom",
       "sortCount": "Messages",
       "loading": "Chargement des étiquettes…",
-      "empty": "Aucune étiquette pour l’instant. Étiquetez un message, ou archivez un dossier sous forme d’étiquettes ci-dessous.",
+      "empty": "Aucune étiquette pour l’instant. Créez-en une avec Nouvelle étiquette, étiquetez un message, un fichier ou une note, ou archivez un dossier de messagerie sous forme d’étiquettes ci-dessous.",
       "colName": "Nom",
       "colMessages": "Messages",
       "colSidebar": "Barre latérale",
@@ -3272,13 +3277,19 @@
       "cancelling": "Annulation…",
       "resumeJob": "Reprendre",
       "dismissJob": "Ignorer",
-      "archiveTitle": "Archiver un dossier sous forme d’étiquettes",
+      "archiveTitle": "Archiver un dossier de messagerie sous forme d’étiquettes",
       "archiveDescription": "Transformer un dossier et ses sous-dossiers en étiquettes : leurs messages reçoivent les étiquettes et sont déplacés dans le dossier d’archives, puis les dossiers vidés sont supprimés.",
       "archiveNoFolders": "Aucun dossier ne peut être archivé sous forme d’étiquettes.",
       "archiveFolder": "Dossier",
       "archiveButton": "Archiver sous forme d’étiquettes…",
       "fileCount": "{count, plural, one {# fichier} other {# fichiers}}",
-      "noteCount": "{count, plural, one {# note} other {# notes}}"
+      "noteCount": "{count, plural, one {# note} other {# notes}}",
+      "newTag": "Nouvelle étiquette",
+      "newTagName": "Nom de la nouvelle étiquette",
+      "newTagColor": "Couleur de la nouvelle étiquette",
+      "newTagHint": "Utilisez « / » pour la placer sous une autre étiquette, comme dans « Clients/Acme ».",
+      "newTagExists": "Il existe déjà une étiquette « {name} ».",
+      "newTagCreated": "Étiquette « {name} » créée."
     },
     "about": {
       "title": "À propos de Rave",
@@ -7202,6 +7213,9 @@
       "running": "Numérisations rendues consultables : {done} sur {total}",
       "stopping": "Arrêt…",
       "done": "Numérisations rendues consultables",
+      "nothingToDo": "Rien à rendre consultable",
+      "doneNone": "Aucune numérisation rendue consultable",
+      "nothingFound": "Aucune numérisation sans texte n’a été trouvée (les PDF qui ont déjà du texte restent tels quels).",
       "failed": "Arrêté : {error}",
       "stopped": "Arrêté à {done} sur {total}",
       "in": "dans {name}",
