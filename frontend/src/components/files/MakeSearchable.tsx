@@ -117,10 +117,15 @@ function FolderQuestion({ folder, onClose }: { folder: { id: number | null; name
 }
 
 /** "3 made searchable · 5 already had text · …": only what happened. */
+/**
+ * What a job did, leading with what happened: "0 made searchable" only while
+ * nothing else is to say (a job that found nothing has a line of its own).
+ */
 function CountsSummary({ counts: c }: { counts: SearchableCounts }) {
   const t = useTranslations("files.searchable");
+  const others = c.already_text + c.not_readable + c.too_large + c.quota_full + c.failed;
   const parts = [
-    t("counts.made", { count: c.made }),
+    (c.made > 0 || others === 0) && t("counts.made", { count: c.made }),
     c.already_text > 0 && t("counts.alreadyText", { count: c.already_text }),
     c.not_readable > 0 && t("counts.notReadable", { count: c.not_readable }),
     c.too_large > 0 && t("counts.tooLarge", { count: c.too_large }),
@@ -139,6 +144,9 @@ function JobRow({ job }: { job: SearchableJob }) {
   const where = job.title ? t("in", { name: job.title }) : "";
   let headline: ReactNode;
   if (running) headline = job.cancel_requested ? t("stopping") : t("running", { done: job.done, total: job.total });
+  // A finished job that made nothing says so, not "Scans made searchable".
+  else if (job.state === "done" && job.total === 0) headline = t("nothingToDo");
+  else if (job.state === "done" && job.counts.made === 0) headline = t("doneNone");
   else if (job.state === "done") headline = t("done");
   else if (job.state === "failed") headline = t("failed", { error: job.error ?? "" });
   else headline = t("stopped", { done: job.done, total: job.total });
@@ -178,7 +186,7 @@ function JobRow({ job }: { job: SearchableJob }) {
         </div>
       )}
       <p className="text-xs text-muted-foreground" data-testid="searchable-job-counts">
-        <CountsSummary counts={job.counts} />
+        {job.state === "done" && job.total === 0 ? t("nothingFound") : <CountsSummary counts={job.counts} />}
       </p>
     </div>
   );
