@@ -7885,7 +7885,10 @@
         "resent": "Link sent again",
         "passwordChanged": "Changed their password",
         "adminDisabled": "Blocked by an administrator",
-        "adminEnabled": "Unblocked by an administrator"
+        "adminEnabled": "Unblocked by an administrator",
+        "digest": "Daily mail: {count, plural, one {# new file} other {# new files}}",
+        "digestOff": "Turned off the daily mail",
+        "digestOn": "Turned on the daily mail"
       },
       "turnOn": "Turn on",
       "turnOff": "Turn off",
@@ -8655,6 +8658,9 @@
     "passwordSetSignIn": "Your password is saved. Sign in to see your files.",
     "mailboxTitle": "You are signed in to mail",
     "mailboxHint": "This browser is signed in to a mailbox. Sign out of it first, or use another browser, to see files shared with you.",
-    "openMail": "Open mail"
+    "openMail": "Open mail",
+    "digestTitle": "Daily mail about new files",
+    "digestHint": "At most one mail a night when something new was shared with you, from each person who shares with you.",
+    "digestFailed": "Could not change the setting. Try again."
   }
 }

@@ -610,6 +610,24 @@ did, and while no mail has gone out, your default sender identity is shown inste
   since last visit* lists them all, anywhere in the share. A download marks a file seen; they
   can also mark files seen or not seen, or all at once. This is their own state, kept on the
   server; your Files are not changed by it.
+- **Daily mail about new files**: once a night, at 03:00 by default (`FILES_EXTERNAL_DIGEST_HOUR`,
+  read in your calendar's time zone, else the server's), each person you share with this way
+  gets one mail from you listing the files added to your shares with them that they have not
+  seen or downloaded, since your last such mail, their last sign-in and the share itself
+  (whichever is latest): per share the names of up to 20 files, then *and N more*, with a link
+  that opens the share on *New since last visit* (at `FILES_EXTERNAL_URL` or else the public
+  address, as the invitation). Nothing new, no mail; at most one a day from each person who
+  shares with them, so you can add files all day without flooding them. It goes out as your
+  invitations do, but without you being signed in: through the *Send through* server of your
+  login address or default identity, or Rave's SMTP server with your login while Rave keeps it
+  for background work (a Rave window of yours was open lately); when none of those can carry it
+  the mail waits for the next night, and the server log says why. They are only mailed while
+  they can sign in (a password chosen, not blocked, not turned off by you), and each mail is in
+  your activity for them. They turn it off in their Settings (*Daily mail about new files*, on
+  by default) or with the link at the end of the mail; the link opens a page that asks first, so
+  a mail scanner that opens links changes nothing, and it carries a signature of their account
+  made with a key of the server (`files_external_digest.key` in the data directory) that can
+  only turn off their own mail. Turning it off or on again shows in your activity too.
 - **Managing them**: Settings → **Sharing** → *People outside Rave* lists everyone you shared
   with this way: invited or active, last sign-in, what they see and what they did (signed in,
   chose a password, tags). *Turn off* stops their access to what you share (other users who

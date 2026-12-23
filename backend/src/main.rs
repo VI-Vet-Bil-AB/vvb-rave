@@ -679,6 +679,8 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         office_preview,
         mcp: Default::default(),
     };
+    // People outside Rave: the nightly mail about new files shared with them.
+    routes::files_external_digest::spawn(services.clone());
     // Shared mailboxes: the owners into memory, the hourly pass over their rights.
     shared_mailbox::start(shared_mailbox::Ctx::from_app(&services)).await;
     if let Some(fetch) = services.fetch.clone() {

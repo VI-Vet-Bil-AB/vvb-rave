@@ -7885,7 +7885,10 @@
         "resent": "Linkki lähetetty uudelleen",
         "passwordChanged": "Vaihtoi salasanan",
         "adminDisabled": "Ylläpitäjän estämä",
-        "adminEnabled": "Ylläpitäjä poisti eston"
+        "adminEnabled": "Ylläpitäjä poisti eston",
+        "digest": "Päivittäinen viesti: {count, plural, one {# uusi tiedosto} other {# uutta tiedostoa}}",
+        "digestOff": "Poisti päivittäisen viestin käytöstä",
+        "digestOn": "Otti päivittäisen viestin käyttöön"
       },
       "turnOn": "Kytke päälle",
       "turnOff": "Kytke pois",
@@ -8655,6 +8658,9 @@
     "passwordSetSignIn": "Salasanasi on tallennettu. Kirjaudu nähdäksesi tiedostosi.",
     "mailboxTitle": "Olet kirjautunut sähköpostiin",
     "mailboxHint": "Tämä selain on kirjautunut postilaatikkoon. Kirjaudu siitä ensin ulos tai käytä toista selainta nähdäksesi sinulle jaetut tiedostot.",
-    "openMail": "Avaa sähköposti"
+    "openMail": "Avaa sähköposti",
+    "digestTitle": "Päivittäinen sähköposti uusista tiedostoista",
+    "digestHint": "Enintään yksi viesti yössä, kun kanssasi on jaettu jotain uutta, jokaiselta sinulle jakavalta henkilöltä.",
+    "digestFailed": "Asetusta ei voitu muuttaa. Yritä uudelleen."
   }
 }

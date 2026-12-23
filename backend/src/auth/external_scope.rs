@@ -32,6 +32,9 @@ pub const ALLOWED: &[(&str, &str)] = &[
     // Their own account: who they are, their password.
     ("GET", "/external/me"),
     ("POST", "/external/password"),
+    // Their daily mail about new files, on or off.
+    ("GET", "/external/digest"),
+    ("PUT", "/external/digest"),
 ];
 
 /// Marks a request that came in on the listener of people outside Rave
@@ -47,6 +50,9 @@ pub const LISTENER_PUBLIC: &[(&str, &str)] = &[
     ("POST", "/auth/external/login"),
     ("POST", "/auth/external/invitation"),
     ("POST", "/auth/external/onboard"),
+    // The link in the daily mail that turns it off (a page, then its form).
+    ("GET", "/auth/external/digest-off"),
+    ("POST", "/auth/external/digest-off"),
     ("GET", "/health"),
 ];
 

@@ -7885,7 +7885,10 @@
         "resent": "Lenken sendt igjen",
         "passwordChanged": "Byttet passord",
         "adminDisabled": "Sperret av en administrator",
-        "adminEnabled": "Sperren opphevet av en administrator"
+        "adminEnabled": "Sperren opphevet av en administrator",
+        "digest": "Daglig e-post: {count, plural, one {# ny fil} other {# nye filer}}",
+        "digestOff": "Slo av den daglige e-posten",
+        "digestOn": "Slo på den daglige e-posten"
       },
       "turnOn": "Slå på",
       "turnOff": "Slå av",
@@ -8655,6 +8658,9 @@
     "passwordSetSignIn": "Passordet ditt er lagret. Logg inn for å se filene dine.",
     "mailboxTitle": "Du er logget inn i e-post",
     "mailboxHint": "Denne nettleseren er logget inn i en postboks. Logg ut av den først, eller bruk en annen nettleser, for å se filer som er delt med deg.",
-    "openMail": "Åpne e-post"
+    "openMail": "Åpne e-post",
+    "digestTitle": "Daglig e-post om nye filer",
+    "digestHint": "Høyst én e-post per natt når noe nytt er delt med deg, fra hver person som deler med deg.",
+    "digestFailed": "Kunne ikke endre innstillingen. Prøv igjen."
   }
 }

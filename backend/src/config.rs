@@ -722,6 +722,12 @@ pub struct AppConfig {
     #[serde(default = "default_external_max_hours")]
     pub files_external_max_hours: u64,
 
+    /// `FILES_EXTERNAL_DIGEST_HOUR`: the hour (0–23, the sharer's calendar
+    /// time zone, else the server's) at which people outside Rave get the
+    /// daily mail about new files (3 by default; `files::external_digest`).
+    #[serde(default = "default_external_digest_hour")]
+    pub files_external_digest_hour: u32,
+
     /// `FILES_EXTERNAL_BIND`: a listener of its own for people outside Rave
     /// (e.g. `0.0.0.0:3012`), to expose only that port while the rest of
     /// Rave stays internal. It serves only their page, its files, their
@@ -1714,6 +1720,10 @@ impl AppConfig {
 
 /// `FILES_EXTERNAL_MAX_HOURS` unless set.
 pub const DEFAULT_EXTERNAL_MAX_HOURS: u64 = 12;
+
+fn default_external_digest_hour() -> u32 {
+    crate::files::external_digest::DEFAULT_HOUR
+}
 
 fn default_external_max_hours() -> u64 {
     DEFAULT_EXTERNAL_MAX_HOURS

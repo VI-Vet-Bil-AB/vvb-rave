@@ -7885,7 +7885,10 @@
         "resent": "Link erneut gesendet",
         "passwordChanged": "Passwort geändert",
         "adminDisabled": "Von einem Administrator gesperrt",
-        "adminEnabled": "Von einem Administrator entsperrt"
+        "adminEnabled": "Von einem Administrator entsperrt",
+        "digest": "Tägliche E-Mail: {count, plural, one {# neue Datei} other {# neue Dateien}}",
+        "digestOff": "Tägliche E-Mail ausgeschaltet",
+        "digestOn": "Tägliche E-Mail eingeschaltet"
       },
       "turnOn": "Einschalten",
       "turnOff": "Ausschalten",
@@ -8655,6 +8658,9 @@
     "passwordSetSignIn": "Ihr Passwort ist gespeichert. Melden Sie sich an, um Ihre Dateien zu sehen.",
     "mailboxTitle": "Sie sind bei E-Mail angemeldet",
     "mailboxHint": "Dieser Browser ist bei einem Postfach angemeldet. Melden Sie sich zuerst ab oder nutzen Sie einen anderen Browser, um mit Ihnen geteilte Dateien zu sehen.",
-    "openMail": "E-Mail öffnen"
+    "openMail": "E-Mail öffnen",
+    "digestTitle": "Tägliche E-Mail über neue Dateien",
+    "digestHint": "Höchstens eine E-Mail pro Nacht, wenn etwas Neues mit Ihnen geteilt wurde, von jeder Person, die mit Ihnen teilt.",
+    "digestFailed": "Die Einstellung konnte nicht geändert werden. Bitte erneut versuchen."
   }
 }
