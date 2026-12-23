@@ -7,13 +7,17 @@ import { PaymentSection } from "../PaymentSection";
 
 const m = vi.hoisted(() => ({
   save: vi.fn(),
+  args: vi.fn(),
   data: { current: undefined as unknown },
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }));
 
 vi.mock("@/hooks/useDocFields", () => ({
-  usePaymentDetails: () => ({ data: m.data.current }),
+  usePaymentDetails: (...args: unknown[]) => {
+    m.args(...args);
+    return { data: m.data.current };
+  },
   useReadPaymentDetails: () => ({ mutate: m.save, isPending: false }),
 }));
 vi.mock("sonner", () => ({ toast: { success: m.toastSuccess, error: m.toastError, info: vi.fn() } }));
@@ -104,6 +108,18 @@ describe("A file's Payment section", () => {
     expect(m.toastSuccess).toHaveBeenCalledWith("Saved to the payment fields");
     onError(new ApiRequestError({ code: "DOC_NO_PAYMENT", message: "None" }, 422));
     expect(m.toastError).toHaveBeenCalledWith("No payment details found in the file.");
+  });
+
+  it("is read-only for a share's recipient: their path, no saving, nothing about the fields", () => {
+    m.data.current = found([item({ role: "amount", value: "99.00", copy: "99.00", currency: "SEK", saved: false }), item({ role: "payee", value: "Example Ltd", saved: true, other: "Someone else" })], false);
+    render(<PaymentSection fileId={7} path="/files/shared-with-me/s1/payment?file=7" readOnly />);
+    expect(m.args).toHaveBeenCalledWith(7, "/files/shared-with-me/s1/payment?file=7");
+    expect(screen.getByTestId("file-payment-amount-value").textContent).toBe("99.00 SEK");
+    expect(screen.getByTestId("file-payment-payee-copy")).toBeTruthy();
+    expect(screen.getByTestId("file-payment-payee").textContent).toContain("Text");
+    expect(screen.queryByTestId("file-payment-save")).toBeNull();
+    expect(screen.queryByTestId("file-payment-payee-other")).toBeNull();
+    expect(screen.queryByLabelText("In the file's payment field")).toBeNull();
   });
 
   it("closes, and stays closed for the next file", () => {

@@ -6,8 +6,9 @@ import { DETAILS_HEADING, DetailsFacts, DetailsFrame } from "@/components/files/
 import type { FileNav } from "@/components/files/DetailsNav";
 import { DocumentFieldsView } from "@/components/files/DocumentSection";
 import { FileTextSection } from "@/components/files/FileTextSection";
+import { PaymentSection } from "@/components/files/PaymentSection";
 import { FileTags, TagMenu } from "@/components/files/parts";
-import { guestTextPath, useGuestDetails } from "@/hooks/useGuestShare";
+import { guestPaymentPath, guestTextPath, useGuestDetails } from "@/hooks/useGuestShare";
 import { errorMessage } from "@/lib/apiErrors";
 import { formatDateTime } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
@@ -19,7 +20,8 @@ import { toFileEntry } from "./guestEntry";
  * An item's details for a share's recipient: the details of Files
  * (`DetailsFrame`, `DetailsFacts`, the Text section), read only. Its
  * tags with the ones the share lets them set (`allowedTags`), the document
- * fields while the share shows them (never notes), the text the owner's
+ * fields and the payment details found in it (read only) while the share
+ * shows them (never notes), the text the owner's
  * search read from it, and how many versions it has with Download. No
  * rename, retention, source, review or version actions.
  */
@@ -83,6 +85,7 @@ export function GuestFileDetails({
         </section>
       )}
       {file.kind === "file" && d.fields_shown && <DocumentFieldsView doc={d.item.document} fields={d.fields} />}
+      {file.kind === "file" && d.fields_shown && <PaymentSection fileId={file.id} path={guestPaymentPath(share, file.id)} readOnly />}
       {file.kind === "file" && <FileTextSection fileId={file.id} rereadable={false} path={guestTextPath(share, file.id)} />}
       {file.kind === "file" && (
         <section data-testid="guest-details-versions">

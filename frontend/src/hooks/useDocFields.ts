@@ -51,10 +51,14 @@ export function useFileDocument(id: number | null) {
  * reference, payee), each with where it was found and whether its field
  * holds it. Nothing is written by asking.
  */
-export function usePaymentDetails(id: number | null) {
+/**
+ * The payment details found in a file: the owner's (`/files/{id}/document/payment`),
+ * or from `path` (a share's recipient: `guestPaymentPath`).
+ */
+export function usePaymentDetails(id: number | null, path?: string) {
   return useQuery({
-    queryKey: ["files", "payment", id],
-    queryFn: () => apiGet<PaymentDetails>(`/files/${id}/document/payment`),
+    queryKey: path ? ["files", "payment", id, path] : ["files", "payment", id],
+    queryFn: () => apiGet<PaymentDetails>(path ?? `/files/${id}/document/payment`),
     enabled: id !== null,
   });
 }

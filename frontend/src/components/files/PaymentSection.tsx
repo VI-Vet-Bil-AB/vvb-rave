@@ -59,16 +59,20 @@ function shown(item: PaymentItem): { text: string; copy: string } {
  * there when nothing is found. Strong finds are written to the payment
  * fields by themselves; *Save to fields* writes the rest (values set by
  * hand stay). Open at first; closing it is remembered.
+ *
+ * `path`: where to read them instead (a share's recipient,
+ * `guestPaymentPath`); `readOnly`: no *Save to fields* and nothing about
+ * the file's own fields, only what was found.
  */
-export function PaymentSection({ fileId }: { fileId: number }) {
+export function PaymentSection({ fileId, path, readOnly = false }: { fileId: number; path?: string; readOnly?: boolean }) {
   const t = useTranslations("files.payment");
   const locale = useLocale();
   const [open, setOpen] = useState(initiallyOpen);
-  const { data } = usePaymentDetails(fileId);
+  const { data } = usePaymentDetails(fileId, path);
   const save = useReadPaymentDetails();
   if (!data || data.items.length === 0) return null;
   const bodyId = `file-payment-${fileId}`;
-  const unsaved = data.items.some((i) => !i.saved && i.other === null);
+  const unsaved = !readOnly && data.items.some((i) => !i.saved && i.other === null);
 
   const toggle = () => {
     const next = !open;
@@ -118,7 +122,7 @@ export function PaymentSection({ fileId }: { fileId: number }) {
         <span className="min-w-0 break-words font-medium tabular-nums" data-testid={`file-payment-${key}-value`}>
           {text}
         </span>
-        {item.saved && <Check className="size-3 shrink-0 text-muted-foreground" aria-label={t("inField")} />}
+        {item.saved && !readOnly && <Check className="size-3 shrink-0 text-muted-foreground" aria-label={t("inField")} />}
         <span className="ml-auto flex shrink-0 items-center gap-1">
           <span className="text-[10px] uppercase tracking-wide text-muted-foreground/70" title={t("foundIn", { source: source(item.source) })}>
             {source(item.source)}
@@ -135,7 +139,7 @@ export function PaymentSection({ fileId }: { fileId: number }) {
           </Button>
         </span>
       </dd>
-      {item.other !== null && (
+      {item.other !== null && !readOnly && (
         <dd className="col-start-2 -mt-1 text-xs text-muted-foreground" data-testid={`file-payment-${key}-other`}>
           {t("fieldHas", { value: item.other })}
         </dd>

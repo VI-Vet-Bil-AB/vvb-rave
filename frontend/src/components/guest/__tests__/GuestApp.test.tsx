@@ -60,6 +60,12 @@ function signedIn(shares: object[] = [folderShare, fileShare]) {
         version_at: 1_700_000_000,
       });
     if (path === "/files/shared-with-me/s1/details?file=5") return Promise.resolve({ item: { ...folder, etag: "e5", created_at: 1 }, fields_shown: true, fields: [], versions: 0, version_at: null });
+    if (path === "/files/shared-with-me/s1/payment?file=6")
+      return Promise.resolve({
+        file_id: 6,
+        items: [{ role: "amount", value: "12.50", copy: "12.50", kind: null, currency: "EUR", bic: null, source: "qr", saved: false, other: null }],
+        strong: true,
+      });
     if (path === "/files/shared-with-me/s1/text?file=6") return Promise.resolve({ state: "ready", text: "paid in january", truncated: false, total_bytes: 15, version_id: 1, version_created_at: 1_700_000_000, reading_again: false });
     if (path === "/external/sessions") return Promise.resolve({ sessions: [{ id: "x1", user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0", created_at: 1_700_000_000, last_active: 1_700_600_000, current: true }, { id: "x2", user_agent: "", created_at: 1_699_000_000, last_active: 1_699_500_000, current: false }] });
     return Promise.reject(new Error(`unexpected ${path}`));
@@ -112,9 +118,34 @@ describe("The page of people outside Rave", () => {
     // The text the owner's search read, from the share's own route.
     fireEvent.click(within(details).getByTestId("file-text-toggle"));
     expect((await within(details).findByTestId("file-text-body")).textContent).toBe("paid in january");
+    // The payment details found in it, from the share's own route: copy only.
+    expect((await within(details).findByTestId("file-payment-amount-value")).textContent).toBe("12.50 EUR");
+    expect(within(details).getByTestId("file-payment-amount-copy")).toBeDefined();
+    expect(within(details).queryByTestId("file-payment-save")).toBeNull();
     // The previous and next file, as in Files.
     expect(within(details).getByTestId("file-details-position").textContent).toBe("1 / 2");
     onlyGuestRoutes();
+  });
+
+  it("shows no payment details, nor asks for them, when the share hides document fields", async () => {
+    fakeViewport(1280, 800);
+    signedIn();
+    const shown = api.get.getMockImplementation()!;
+    api.get.mockImplementation((path: string) =>
+      path === "/files/shared-with-me/s1/details?file=6"
+        ? Promise.resolve({ item: { ...a, etag: "e6", created_at: 1 }, fields_shown: false, fields: [], versions: 1, version_at: null })
+        : shown(path),
+    );
+    window.history.replaceState(null, "", "/guest?share=s1");
+    wrap(<GuestApp />);
+    await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(2));
+    fireEvent.click(screen.getByTestId("files-details-toggle"));
+    const pane = await screen.findByTestId("files-details-pane");
+    fireEvent.click(within(row("january.pdf")).getByRole("checkbox"));
+    await within(pane).findByRole("heading", { name: "january.pdf" });
+    await within(pane).findByTestId("guest-details-versions");
+    expect(within(pane).queryByTestId("file-payment")).toBeNull();
+    expect(api.get.mock.calls.some(([p]) => String(p).includes("/payment"))).toBe(false);
   });
 
   it("shows the Files preview pane beside the list, and a file shown there is seen", async () => {
