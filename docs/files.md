@@ -372,7 +372,7 @@ What comes over:
 | Custom fields: string, integer, float, monetary, date, boolean, url, select | Text, number, amount with currency (`SEK123.45`), date, yes/no, web address, choice; a text over 2,000 characters becomes a note |
 | Notes | Notes, with their author and time in the text |
 | Matching rules (Any, All, Exact, Regular expression) on tags, correspondents and types | [Document rules](#document-fields), made **turned off**, for you to check and turn on; one you delete is not made again by a later import of the server (saved views alike) |
-| Saved views | Saved views of Files, when Rave's search can say the same (title, content, tags, correspondent, type, ASN, dates) |
+| Saved views | Saved views of Files, when Rave's search can say the same (title, content, tags, correspondent, type, ASN, dates); a second view of the same name gets a number (`This month (2)`), one whose search or name a saved view here has already is left out and listed |
 
 Not imported, and listed in the summary: storage paths (all documents go into the target
 folder), *Fuzzy* and *Auto* matching (and rules Rave cannot express), custom fields of type

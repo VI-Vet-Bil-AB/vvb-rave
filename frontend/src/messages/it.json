@@ -7623,7 +7623,10 @@
           "exists": "esiste già una regola con quel nome",
           "invalid": "non è stato possibile crearla",
           "caseInsensitiveHere": "qui senza distinguere maiuscole e minuscole",
-          "deleted": "creato da un'importazione precedente e poi eliminato qui"
+          "deleted": "creato da un'importazione precedente e poi eliminato qui",
+          "sameSearch": "la stessa ricerca di un'altra vista salvata del server",
+          "searchExists": "qui c'è già una vista salvata con questa ricerca",
+          "nameExists": "qui c'è già una vista salvata con questo nome"
         },
         "errTooMany": "Troppe importazioni avviate in poco tempo. Attendi qualche minuto e riprova.",
         "errRedirect": "Il server ha risposto con un reindirizzamento: indica l'indirizzo a cui è servito Paperless-ngx (forse https).",

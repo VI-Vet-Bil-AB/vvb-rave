@@ -156,7 +156,9 @@ pub struct PaperlessRule {
     pub reason: Option<String>,
 }
 
-/// A saved view as a Files saved view (`query`) or left out (`reason`, `detail`).
+/// A saved view as a Files saved view (`query`) or left out (`reason`:
+/// unsupported_filter | same_search | search_exists, `detail` the saved
+/// view here | name_exists | deleted | limit).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts-export", ts(export))]
@@ -786,6 +788,7 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, made: &
     }
     // Matching rules: made turned off, for the user to review.
     let existing: HashSet<String> = rules::list(c)?.into_iter().map(|r| r.name.to_lowercase()).collect();
+    let mut names_this_run: HashSet<String> = HashSet::new();
     let mut sources: Vec<(&str, &PNamed)> = Vec::new();
     sources.extend(lists.tags.values().map(|n| ("tag", n)));
     sources.extend(lists.correspondents.values().map(|n| ("correspondent", n)));
@@ -806,7 +809,9 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, made: &
                 continue;
             }
         };
-        if existing.contains(&name.to_lowercase()) {
+        // There already, or a list's second of the name (Paperless keeps
+        // names per owner) in this run.
+        if existing.contains(&name.to_lowercase()) || !names_this_run.insert(name.to_lowercase()) {
             push_capped(&mut report.rules, PaperlessRule { name, created: false, reason: Some("exists".into()) });
             continue;
         }
@@ -848,32 +853,66 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, made: &
             Err(e) => return Err(e),
         }
     }
-    // Saved views.
+    // Saved views. Paperless lets several views have one name (two
+    // users', or one user's twice): within a run each gets a name of its
+    // own (`Name (2)`), so that the second is not taken for the first,
+    // made by an earlier run and deleted since.
+    let mut names_here: HashSet<String> = HashSet::new();
+    let mut searches_here: HashSet<String> = HashSet::new();
     for v in &lists.views {
-        let name: String = text_of(&v["name"]).chars().take(100).collect();
-        if name.is_empty() {
+        let first: String = text_of(&v["name"]).chars().take(100).collect();
+        if first.is_empty() {
             continue;
         }
-        match view_query(v, lists) {
-            Ok(q) => {
-                let here: bool = c
-                    .query_row("SELECT EXISTS(SELECT 1 FROM saved_searches WHERE kind = 'files' AND query = ?1)", [&q], |r| r.get(0))
-                    .map_err(|e| DocError::Db(e.to_string()))?;
-                if !here && made.views.contains(&name.to_lowercase()) {
-                    push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: Some(q), reason: Some("deleted".into()), detail: String::new() });
-                    continue;
-                }
-                if !dry && let Err(e) = crate::routes::saved_searches::insert(c, &name, &q, "files") {
-                    push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: Some(q), reason: Some("limit".into()), detail: e });
-                    continue;
-                }
-                if !dry {
-                    made.views.insert(name.to_lowercase());
-                }
-                push_capped(&mut report.saved_views, PaperlessView { name, created: !dry, query: Some(q), reason: None, detail: String::new() });
+        let mut name = first.clone();
+        for n in 2.. {
+            if !names_here.contains(&name.to_lowercase()) {
+                break;
             }
-            Err(detail) => push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: None, reason: Some("unsupported_filter".into()), detail }),
+            name = format!("{} ({n})", first.chars().take(94).collect::<String>());
         }
+        names_here.insert(name.to_lowercase());
+        let q = match view_query(v, lists) {
+            Ok(q) => q,
+            Err(detail) => {
+                push_capped(&mut report.saved_views, PaperlessView { name, created: false, query: None, reason: Some("unsupported_filter".into()), detail });
+                continue;
+            }
+        };
+        let left_out = |name: String, why: &str, detail: String| PaperlessView { name, created: false, query: Some(q.clone()), reason: Some(why.into()), detail };
+        // Another view of this run says the same.
+        if !searches_here.insert(q.clone()) {
+            push_capped(&mut report.saved_views, left_out(name, "same_search", String::new()));
+            continue;
+        }
+        let db = |e: rusqlite::Error| DocError::Db(e.to_string());
+        let search_here: Option<String> =
+            c.query_row("SELECT name FROM saved_searches WHERE kind = 'files' AND query = ?1 LIMIT 1", [&q], |r| r.get(0)).optional().map_err(db)?;
+        if let Some(other) = search_here {
+            // Made by an earlier run (or by the user): there already.
+            push_capped(&mut report.saved_views, left_out(name, "search_exists", other));
+            continue;
+        }
+        let name_here: bool =
+            c.query_row("SELECT EXISTS(SELECT 1 FROM saved_searches WHERE kind = 'files' AND lower(name) = lower(?1))", [&name], |r| r.get(0)).map_err(db)?;
+        if name_here {
+            // A view of this name with another search: the user's, or this
+            // import's from before the view changed in Paperless.
+            push_capped(&mut report.saved_views, left_out(name, "name_exists", String::new()));
+            continue;
+        }
+        if made.views.contains(&name.to_lowercase()) {
+            push_capped(&mut report.saved_views, left_out(name, "deleted", String::new()));
+            continue;
+        }
+        if !dry && let Err(e) = crate::routes::saved_searches::insert(c, &name, &q, "files") {
+            push_capped(&mut report.saved_views, left_out(name, "limit", e));
+            continue;
+        }
+        if !dry {
+            made.views.insert(name.to_lowercase());
+        }
+        push_capped(&mut report.saved_views, PaperlessView { name, created: !dry, query: Some(q), reason: None, detail: String::new() });
     }
     Ok(())
 }

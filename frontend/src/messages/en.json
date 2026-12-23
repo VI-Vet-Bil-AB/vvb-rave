@@ -7623,7 +7623,10 @@
           "exists": "a rule of that name is here already",
           "invalid": "could not be made",
           "caseInsensitiveHere": "matched regardless of case here",
-          "deleted": "made by an earlier import and deleted here since"
+          "deleted": "made by an earlier import and deleted here since",
+          "sameSearch": "the same search as another saved view of the server",
+          "searchExists": "a saved view with this search is here already",
+          "nameExists": "a saved view with this name is here already"
         },
         "errTooMany": "Too many imports started in a short time. Wait a few minutes and try again.",
         "errRedirect": "The server answered with a redirect: give the address Paperless-ngx is served at (perhaps https).",

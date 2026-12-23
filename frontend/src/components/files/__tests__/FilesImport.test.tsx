@@ -252,7 +252,7 @@ describe("Files → Import", () => {
       asn_conflicts: [{ asn: 7, title: "Power bill", other: "binder.pdf" }],
       values_skipped: [], archive_skipped: [],
       rules: [{ name: "Paperless tag: Bills", created: false, reason: null }, { name: "Paperless tag: Guess", created: false, reason: "auto" }, { name: "Paperless tag: Old", created: false, reason: "deleted" }],
-      saved_views: [{ name: "Power bills", created: false, query: "tag:Bills", reason: null, detail: "" }, { name: "Inbox", created: false, query: null, reason: "unsupported_filter", detail: "rule 7" }],
+      saved_views: [{ name: "Power bills", created: false, query: "tag:Bills", reason: null, detail: "" }, { name: "Inbox", created: false, query: null, reason: "unsupported_filter", detail: "rule 7" }, { name: "Bills", created: false, query: "tag:Bills", reason: "name_exists", detail: "" }],
       storage_paths: ["By year"], not_readable: [], nested_tags: ["Home/Insurance"], matched_existing: 0,
     };
     stub({
@@ -270,6 +270,7 @@ describe("Files → Import", () => {
     expect(within(dry).getByText("Paperless tag: Guess — automatic (learned) matching has no counterpart")).toBeTruthy();
     expect(within(dry).getByText("Paperless tag: Old — made by an earlier import and deleted here since")).toBeTruthy();
     expect(within(dry).getByText("Power bills: tag:Bills")).toBeTruthy();
+    expect(within(dry).getByText("Bills — a saved view with this name is here already")).toBeTruthy();
     expect(within(dry).getByText("By year")).toBeTruthy();
     expect(within(dry).getByText("Tags with “/” in their name, nested here (A/B is below A)")).toBeTruthy();
     expect(within(dry).getByText("Home/Insurance")).toBeTruthy();

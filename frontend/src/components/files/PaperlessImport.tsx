@@ -197,6 +197,9 @@ const LEFT_OUT = [
   "invalid",
   "deleted",
   "case_insensitive_here",
+  "same_search",
+  "search_exists",
+  "name_exists",
 ] as const;
 type LeftOutCode = (typeof LEFT_OUT)[number];
 

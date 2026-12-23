@@ -7623,7 +7623,10 @@
           "exists": "eine Regel dieses Namens gibt es schon",
           "invalid": "konnte nicht angelegt werden",
           "caseInsensitiveHere": "hier ohne Rücksicht auf Groß- und Kleinschreibung",
-          "deleted": "von einem früheren Import angelegt und hier seither gelöscht"
+          "deleted": "von einem früheren Import angelegt und hier seither gelöscht",
+          "sameSearch": "dieselbe Suche wie eine andere gespeicherte Ansicht des Servers",
+          "searchExists": "eine gespeicherte Ansicht mit dieser Suche gibt es hier schon",
+          "nameExists": "eine gespeicherte Ansicht mit diesem Namen gibt es hier schon"
         },
         "errTooMany": "Zu viele Importe in kurzer Zeit gestartet. Warte einige Minuten und versuche es erneut.",
         "errRedirect": "Der Server hat mit einer Weiterleitung geantwortet: Gib die Adresse an, unter der Paperless-ngx läuft (vielleicht https).",

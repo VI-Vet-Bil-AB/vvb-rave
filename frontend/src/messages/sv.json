@@ -7623,7 +7623,10 @@
           "exists": "en regel med det namnet finns redan",
           "invalid": "kunde inte skapas",
           "caseInsensitiveHere": "matchas här oavsett versaler",
-          "deleted": "skapad av en tidigare import och borttagen här sedan dess"
+          "deleted": "skapad av en tidigare import och borttagen här sedan dess",
+          "sameSearch": "samma sökning som en annan sparad vy på servern",
+          "searchExists": "en sparad vy med den här sökningen finns redan här",
+          "nameExists": "en sparad vy med det här namnet finns redan här"
         },
         "errTooMany": "För många importer startade på kort tid. Vänta några minuter och försök igen.",
         "errRedirect": "Servern svarade med en omdirigering: ange adressen som Paperless-ngx nås på (kanske https).",

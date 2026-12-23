@@ -904,6 +904,47 @@ async fn a_download_that_takes_too_long_in_all_breaks_off() {
     assert_eq!(pa::ApiError::Unreachable("redirect".into()).fail().message, "Paperless-ngx could not be reached (redirect)");
 }
 
+#[tokio::test]
+async fn saved_views_of_one_name_each_get_a_name_of_their_own() {
+    let mut m = paperless();
+    m.lists.insert(
+        "saved_views",
+        vec![
+            json!({"id": 1, "name": "This month", "filter_rules": [{"rule_type": 9, "value": "2026-12-01"}]}),
+            json!({"id": 2, "name": "This month", "filter_rules": [{"rule_type": 9, "value": "2026-11-01"}]}),
+            json!({"id": 3, "name": "Same again", "filter_rules": [{"rule_type": 9, "value": "2026-12-01"}]}),
+        ],
+    );
+    let fx = fixture(m).await;
+    // The user has a view of a name Paperless uses, with another search.
+    fx.q(|c| crate::routes::saved_searches::insert(c, "Bills", "tag:Mine", "files")).await;
+    fx.mock.lock().unwrap().lists.get_mut("saved_views").unwrap().push(json!({"id": 4, "name": "Bills", "filter_rules": [{"rule_type": 6, "value": "1"}]}));
+    let id = fx.start().await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let r = fx.view(id).await.report.unwrap();
+    let of = |n: &str| r.saved_views.iter().find(|v| v.name == n).map(|v| (v.created, v.reason.clone())).unwrap_or_else(|| panic!("{n}: {:?}", r.saved_views));
+    assert_eq!(of("This month"), (true, None));
+    assert_eq!(of("This month (2)"), (true, None));
+    assert_eq!(of("Same again"), (false, Some("same_search".into())));
+    assert_eq!(of("Bills"), (false, Some("name_exists".into())));
+    assert!(r.saved_views.iter().all(|v| v.reason.as_deref() != Some("deleted")), "{:?}", r.saved_views);
+    // Run again: they are there; none is taken for deleted.
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let r = fx.view(id).await.report.unwrap();
+    let reasons: Vec<(String, Option<String>)> = r.saved_views.iter().map(|v| (v.name.clone(), v.reason.clone())).collect();
+    assert!(reasons.contains(&("This month".into(), Some("search_exists".into()))), "{reasons:?}");
+    assert!(reasons.contains(&("This month (2)".into(), Some("search_exists".into()))), "{reasons:?}");
+    // The second deleted here: that one is not made again; the first is still there.
+    fx.q(|c| c.execute("DELETE FROM saved_searches WHERE name = 'This month (2)'", []).map_err(|e| e.to_string())).await;
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let r = fx.view(id).await.report.unwrap();
+    let reasons: Vec<(String, Option<String>)> = r.saved_views.iter().map(|v| (v.name.clone(), v.reason.clone())).collect();
+    assert!(reasons.contains(&("This month (2)".into(), Some("deleted".into()))), "{reasons:?}");
+    assert!(reasons.contains(&("This month".into(), Some("search_exists".into()))), "{reasons:?}");
+}
+
 #[test]
 fn private_hosts_need_the_allowlist() {
     let none = crate::calendar::http::PrivateHosts::parse_for("", "FILES_IMPORT_ALLOWED_PRIVATE_HOSTS").unwrap();

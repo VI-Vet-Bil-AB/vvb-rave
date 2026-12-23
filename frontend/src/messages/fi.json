@@ -7623,7 +7623,10 @@
           "exists": "samanniminen sääntö on jo olemassa",
           "invalid": "ei voitu luoda",
           "caseInsensitiveHere": "täällä kirjainkoosta riippumatta",
-          "deleted": "aiemman tuonnin luoma ja sittemmin täällä poistettu"
+          "deleted": "aiemman tuonnin luoma ja sittemmin täällä poistettu",
+          "sameSearch": "sama haku kuin palvelimen toisessa tallennetussa näkymässä",
+          "searchExists": "tällä haulla on jo tallennettu näkymä täällä",
+          "nameExists": "tällä nimellä on jo tallennettu näkymä täällä"
         },
         "errTooMany": "Liian monta tuontia aloitettu lyhyessä ajassa. Odota muutama minuutti ja yritä uudelleen.",
         "errRedirect": "Palvelin vastasi uudelleenohjauksella: anna osoite, jossa Paperless-ngx toimii (ehkä https).",
