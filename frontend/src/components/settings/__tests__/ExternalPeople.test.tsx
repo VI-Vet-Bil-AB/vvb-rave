@@ -28,7 +28,7 @@ const active: Person = {
   invited_at: 1_700_000_000,
   last_login_at: 1_700_100_000,
   invite_expires_at: null,
-  shares: [{ id: "s1", file_id: 5, created_at: 1_700_000_000, last_access_at: null, tag_ids: [], item: { id: 5, name: "Receipts", kind: "folder", file_type: "folder", size: 0, mime: "", modified_at: 1 } as never }],
+  shares: [{ id: "s1", file_id: 5, created_at: 1_700_000_000, last_access_at: null, tag_ids: [], show_fields: true, item: { id: 5, name: "Receipts", kind: "folder", file_type: "folder", size: 0, mime: "", modified_at: 1 } as never }],
   activity: [{ at: 1_700_100_000, event: "external_sign_in", detail: null }],
 };
 const invited: Person = { ...active, id: "fedcba9876543210fedcba9876543210", name: "Ivo", email: "ivo@example.net", status: "invited", last_login_at: null, shares: [], activity: [] };

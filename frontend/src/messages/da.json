@@ -4179,7 +4179,9 @@
       "textCut": "Viser de første {size}. Download for hele filen.",
       "tooLargeToPreview": "Filen er for stor til at blive vist her. Download den for at åbne den.",
       "videoUnplayable": "Videoens format kan ikke afspilles i denne browser (telefoner optager ofte i HEVC). Download den for at se den.",
-      "videoConverting": "Konverterer videoen til denne browser…"
+      "videoConverting": "Konverterer videoen til denne browser…",
+      "openFull": "Åbn stort eksempel",
+      "previewOf": "Eksempel på {name}"
     },
     "remote": {
       "blocked": "Eksterne ressourcer er blokeret for at beskytte dit privatliv.",
@@ -4673,6 +4675,7 @@
       "title": "Filer",
       "next": "Detaljer: næste fil",
       "prev": "Detaljer: forrige fil",
+      "select": "Vælg forrige eller næste element",
       "trash": "Flyt til papirkurven",
       "rename": "Omdøb",
       "up": "Én mappe op"
@@ -5093,7 +5096,8 @@
       "externalBusy": "Serveren har travlt. Prøv igen om et øjeblik.",
       "externalResendLimit": "Invitationen er sendt flere gange lige nu. Vent et par minutter, før du sender den igen.",
       "docRegexInvalid": "Det regulære udtryk kan ikke bruges.",
-      "docRegexGroup": "Det regulære udtryk skal have en gruppe, ( ), om værdien."
+      "docRegexGroup": "Det regulære udtryk skal have en gruppe, ( ), om værdien.",
+      "zipTooLarge": "For meget til én zip-fil: vælg færre filer eller download en mindre mappe."
     }
   },
   "compose": {
@@ -7414,7 +7418,9 @@
       "position": "Fil {index} af {total} på listen",
       "done": "Færdig",
       "doneHint": "Fjern tagget {tag} og gå til næste fil",
-      "doneToast": "{name} er færdig"
+      "doneToast": "{name} er færdig",
+      "name": "Navn",
+      "extensionKept": "Filtypenavnet {ext} beholdes"
     },
     "upload": {
       "progress": "{percent} % af {size}",
@@ -7645,13 +7651,29 @@
           "exists": "en regel med det navn findes allerede",
           "invalid": "kunne ikke oprettes",
           "caseInsensitiveHere": "matches her uanset store og små bogstaver",
-          "deleted": "oprettet af en tidligere import og slettet her siden"
+          "deleted": "oprettet af en tidligere import og slettet her siden",
+          "sameSearch": "samme søgning som en anden gemt visning på serveren",
+          "searchExists": "en gemt visning med denne søgning findes allerede her",
+          "nameExists": "en gemt visning med dette navn findes allerede her"
         },
         "errTooMany": "For mange importer startet på kort tid. Vent et par minutter, og prøv igen.",
         "errRedirect": "Serveren svarede med en omdirigering: angiv adressen, som Paperless-ngx kører på (måske https).",
         "lastFolder": "mappen fra den tidligere import, {name}",
         "nestedTags": "Tags med “/” i navnet, indlejret her (A/B ligger under A)",
-        "matchedExisting": "{count, plural, one {# dokument fandtes allerede som fil her: det, filen manglede, blev udfyldt fra Paperless-ngx} other {# dokumenter fandtes allerede som filer her: det, filerne manglede, blev udfyldt fra Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# dokument fandtes allerede som fil her: det, filen manglede, blev udfyldt fra Paperless-ngx} other {# dokumenter fandtes allerede som filer her: det, filerne manglede, blev udfyldt fra Paperless-ngx}}",
+        "names": {
+          "label": "Filnavne:",
+          "title": "Titel (datoen tilføjes, når navnet er optaget)",
+          "titleDate": "Titel og dato",
+          "dateCorrespondentTitle": "Dato - korrespondent - titel"
+        },
+        "dryNames": "Navne: {names}. {count, plural, =0 {Intet dokument deler navn med et andet.} one {# dokument deler navn med et andet og får datoen (derefter et nummer).} other {# dokumenter deler navn med et andet og får datoen (derefter et nummer).}}",
+        "dryNameExamples": "For eksempel: {names}",
+        "dryContent": "Om et dokuments indhold allerede findes i Filer, ses først under importen: en fil i målmappen med samme indhold får det, den mangler, udfyldt; indhold, der findes et andet sted i Filer, tilføjes også i målmappen uden at fylde mere.",
+        "alsoElsewhere": "{count, plural, one {# dokument fandtes også et andet sted i Filer; det blev også tilføjet her (ingen ekstra plads)} other {# dokumenter fandtes også et andet sted i Filer; de blev også tilføjet her (ingen ekstra plads)}}",
+        "elsewhereItem": "{title}: samme indhold som {name} i",
+        "myFiles": "Mine filer",
+        "renamed": "{count, plural, one {# fil fra en tidligere kørsel fik nyt navn efter de valgte filnavne} other {# filer fra tidligere kørsler fik nye navne efter de valgte filnavne}}"
       }
     },
     "saveEditedImageHint": "Det redigerede billede gemmes som en ny fil med et link til dets besked.",
@@ -7898,7 +7920,12 @@
         "resent": "Link sendt igen",
         "passwordChanged": "Skiftede adgangskode",
         "adminDisabled": "Spærret af en administrator",
-        "adminEnabled": "Spærring ophævet af en administrator"
+        "adminEnabled": "Spærring ophævet af en administrator",
+        "digest": "Daglig mail: {count, plural, one {# ny fil} other {# nye filer}}",
+        "digestOff": "Slog den daglige mail fra",
+        "digestOn": "Slog den daglige mail til",
+        "preview": "Så",
+        "zip": "Downloadede en zip"
       },
       "turnOn": "Slå til",
       "turnOff": "Slå fra",
@@ -7924,8 +7951,24 @@
           "enable": "Spærring ophævet",
           "delete": "Slettet"
         }
-      }
-    }
+      },
+      "showFields": "Vis dokumentfelter",
+      "showFieldsHint": "Dokumentdato, korrespondent, type, ASN og egne felter. Noter vises aldrig."
+    },
+    "previewPane": {
+      "toggle": "Eksempelrude",
+      "label": "Eksempel",
+      "none": "Vælg en fil for at se den her.",
+      "folder": "Mapper har intet eksempel. Åbn mappen for at se dens filer.",
+      "many": "{count} valgt. Vælg én fil for at se den her."
+    },
+    "sort": {
+      "button": "Sortér: {by}",
+      "date": "Dokumentdato",
+      "asc": "Stigende",
+      "desc": "Faldende"
+    },
+    "moreTags": "{count} mærker mere: {tags}"
   },
   "imageMenu": {
     "label": "Billede",
@@ -8668,6 +8711,37 @@
     "passwordSetSignIn": "Din adgangskode er gemt. Log ind for at se dine filer.",
     "mailboxTitle": "Du er logget ind i mail",
     "mailboxHint": "Denne browser er logget ind i en postkasse. Log ud af den først, eller brug en anden browser, for at se filer, der er delt med dig.",
-    "openMail": "Åbn mail"
+    "openMail": "Åbn mail",
+    "digestTitle": "Daglig mail om nye filer",
+    "digestHint": "Højst én mail pr. nat, når der er delt noget nyt med dig, fra hver person, der deler med dig.",
+    "digestFailed": "Indstillingen kunne ikke ændres. Prøv igen.",
+    "view": {
+      "open": "Åbn",
+      "downloadZip": "Download som zip",
+      "downloadFolder": "Download mappen",
+      "searchIn": "Søg i {name}",
+      "search": "Søg",
+      "filters": "Filtre",
+      "results": "{count, plural, one {# resultat} other {# resultater}}",
+      "resultsCut": "Viser {shown} af {total} resultater; indsnævr søgningen for at se resten.",
+      "dateFrom": "Dokumentdato fra",
+      "dateTo": "Dokumentdato til",
+      "modifiedFrom": "Ændret fra",
+      "modifiedTo": "Ændret til",
+      "any": "Alle",
+      "tag": "Mærke",
+      "clearFilters": "Ryd filtre",
+      "yes": "Ja",
+      "no": "Nej",
+      "versionCount": "{count, plural, one {# version} other {# versioner}}",
+      "currentVersion": "Nuværende version fra {date}",
+      "bestMatch": "Bedste match"
+    },
+    "devices": {
+      "title": "Loggede ind-enheder",
+      "hint": "Browsere, der er logget ind på din konto. Log dem ud, du ikke genkender.",
+      "othersSignedOut": "Logget ud alle andre steder",
+      "signOutDevice": "Log {device} ud"
+    }
   }
 }

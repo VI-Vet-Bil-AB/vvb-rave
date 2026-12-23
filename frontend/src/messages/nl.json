@@ -4179,7 +4179,9 @@
       "textCut": "De eerste {size} worden getoond. Download het hele bestand.",
       "tooLargeToPreview": "Dit bestand is te groot om hier te bekijken. Download het om het te openen.",
       "videoUnplayable": "Het formaat van deze video kan niet in deze browser worden afgespeeld (telefoons nemen vaak op in HEVC). Download hem om te kijken.",
-      "videoConverting": "De video wordt omgezet voor deze browser…"
+      "videoConverting": "De video wordt omgezet voor deze browser…",
+      "openFull": "Groot voorbeeld openen",
+      "previewOf": "Voorbeeld van {name}"
     },
     "remote": {
       "blocked": "Externe inhoud is geblokkeerd om je privacy te beschermen.",
@@ -4673,6 +4675,7 @@
       "title": "Bestanden",
       "next": "Details: volgend bestand",
       "prev": "Details: vorig bestand",
+      "select": "Vorig of volgend item selecteren",
       "trash": "Naar de prullenbak",
       "rename": "Naam wijzigen",
       "up": "Eén map omhoog"
@@ -5093,7 +5096,8 @@
       "externalBusy": "De server is bezet. Probeer het zo meteen opnieuw.",
       "externalResendLimit": "De uitnodiging is net meerdere keren verstuurd. Wacht een paar minuten voordat je hem opnieuw verstuurt.",
       "docRegexInvalid": "De reguliere expressie kan niet worden gebruikt.",
-      "docRegexGroup": "De reguliere expressie heeft een groep, ( ), rond de waarde nodig."
+      "docRegexGroup": "De reguliere expressie heeft een groep, ( ), rond de waarde nodig.",
+      "zipTooLarge": "Te veel voor één zipbestand: kies minder bestanden of download een kleinere map."
     }
   },
   "compose": {
@@ -7414,7 +7418,9 @@
       "position": "Bestand {index} van {total} in de lijst",
       "done": "Klaar",
       "doneHint": "Tag {tag} verwijderen en naar het volgende bestand gaan",
-      "doneToast": "{name} is klaar"
+      "doneToast": "{name} is klaar",
+      "name": "Naam",
+      "extensionKept": "De extensie {ext} blijft behouden"
     },
     "upload": {
       "progress": "{percent} % van {size}",
@@ -7645,13 +7651,29 @@
           "exists": "er is al een regel met die naam",
           "invalid": "kon niet worden aangemaakt",
           "caseInsensitiveHere": "hier zonder onderscheid tussen hoofd- en kleine letters",
-          "deleted": "door een eerdere import gemaakt en hier sindsdien verwijderd"
+          "deleted": "door een eerdere import gemaakt en hier sindsdien verwijderd",
+          "sameSearch": "dezelfde zoekopdracht als een andere opgeslagen weergave van de server",
+          "searchExists": "een opgeslagen weergave met deze zoekopdracht is hier al",
+          "nameExists": "een opgeslagen weergave met deze naam is hier al"
         },
         "errTooMany": "Te veel imports in korte tijd gestart. Wacht een paar minuten en probeer het opnieuw.",
         "errRedirect": "De server antwoordde met een doorverwijzing: geef het adres waarop Paperless-ngx draait (misschien https).",
         "lastFolder": "de map van de eerdere import, {name}",
         "nestedTags": "Tags met „/” in de naam, hier genest (A/B valt onder A)",
-        "matchedExisting": "{count, plural, one {# document was hier al een bestand: wat dat bestand miste is aangevuld uit Paperless-ngx} other {# documenten waren hier al bestanden: wat die bestanden misten is aangevuld uit Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# document was hier al een bestand: wat dat bestand miste is aangevuld uit Paperless-ngx} other {# documenten waren hier al bestanden: wat die bestanden misten is aangevuld uit Paperless-ngx}}",
+        "names": {
+          "label": "Bestandsnamen:",
+          "title": "Titel (de datum erbij als de naam al bestaat)",
+          "titleDate": "Titel en datum",
+          "dateCorrespondentTitle": "Datum - correspondent - titel"
+        },
+        "dryNames": "Namen: {names}. {count, plural, =0 {Geen document deelt zijn naam met een ander.} one {# document deelt zijn naam met een ander en krijgt de datum (daarna een nummer).} other {# documenten delen hun naam met een ander en krijgen de datum (daarna een nummer).}}",
+        "dryNameExamples": "Bijvoorbeeld: {names}",
+        "dryContent": "Of de inhoud van een document al in Bestanden staat, blijkt pas bij het importeren: een bestand in de doelmap met dezelfde inhoud krijgt aangevuld wat het mist; inhoud die elders in Bestanden staat, wordt ook aan de doelmap toegevoegd, zonder meer ruimte te gebruiken.",
+        "alsoElsewhere": "{count, plural, one {# document stond ook elders in Bestanden; het is hier ook toegevoegd (geen extra ruimte)} other {# documenten stonden ook elders in Bestanden; ze zijn hier ook toegevoegd (geen extra ruimte)}}",
+        "elsewhereItem": "{title}: dezelfde inhoud als {name} in",
+        "myFiles": "Mijn bestanden",
+        "renamed": "{count, plural, one {# bestand van een eerdere run is hernoemd naar de gekozen bestandsnamen} other {# bestanden van eerdere runs zijn hernoemd naar de gekozen bestandsnamen}}"
       }
     },
     "saveEditedImageHint": "De bewerkte afbeelding wordt opgeslagen als nieuw bestand met een link naar het bericht.",
@@ -7898,7 +7920,12 @@
         "resent": "Link opnieuw gestuurd",
         "passwordChanged": "Wachtwoord gewijzigd",
         "adminDisabled": "Geblokkeerd door een beheerder",
-        "adminEnabled": "Gedeblokkeerd door een beheerder"
+        "adminEnabled": "Gedeblokkeerd door een beheerder",
+        "digest": "Dagelijkse e-mail: {count, plural, one {# nieuw bestand} other {# nieuwe bestanden}}",
+        "digestOff": "Dagelijkse e-mail uitgezet",
+        "digestOn": "Dagelijkse e-mail aangezet",
+        "preview": "Bekeken",
+        "zip": "Zip gedownload"
       },
       "turnOn": "Inschakelen",
       "turnOff": "Uitschakelen",
@@ -7924,8 +7951,24 @@
           "enable": "Gedeblokkeerd",
           "delete": "Verwijderd"
         }
-      }
-    }
+      },
+      "showFields": "Documentvelden tonen",
+      "showFieldsHint": "Documentdatum, correspondent, type, ASN en eigen velden. Notities worden nooit getoond."
+    },
+    "previewPane": {
+      "toggle": "Voorbeeldvenster",
+      "label": "Voorbeeld",
+      "none": "Selecteer een bestand om het hier te zien.",
+      "folder": "Mappen hebben geen voorbeeld. Open de map om de bestanden te zien.",
+      "many": "{count} geselecteerd. Selecteer één bestand om het hier te zien."
+    },
+    "sort": {
+      "button": "Sorteren: {by}",
+      "date": "Documentdatum",
+      "asc": "Oplopend",
+      "desc": "Aflopend"
+    },
+    "moreTags": "Nog {count} labels: {tags}"
   },
   "imageMenu": {
     "label": "Afbeelding",
@@ -8668,6 +8711,37 @@
     "passwordSetSignIn": "Je wachtwoord is opgeslagen. Meld je aan om je bestanden te zien.",
     "mailboxTitle": "Je bent aangemeld bij e-mail",
     "mailboxHint": "Deze browser is aangemeld bij een mailbox. Meld je daar eerst af, of gebruik een andere browser, om bestanden te zien die met je zijn gedeeld.",
-    "openMail": "E-mail openen"
+    "openMail": "E-mail openen",
+    "digestTitle": "Dagelijkse e-mail over nieuwe bestanden",
+    "digestHint": "Hoogstens één e-mail per nacht als er iets nieuws met je is gedeeld, van elke persoon die met je deelt.",
+    "digestFailed": "De instelling kon niet worden gewijzigd. Probeer het opnieuw.",
+    "view": {
+      "open": "Openen",
+      "downloadZip": "Downloaden als zip",
+      "downloadFolder": "Map downloaden",
+      "searchIn": "Zoeken in {name}",
+      "search": "Zoeken",
+      "filters": "Filters",
+      "results": "{count, plural, one {# resultaat} other {# resultaten}}",
+      "resultsCut": "{shown} van {total} resultaten getoond; verfijn de zoekopdracht om de rest te zien.",
+      "dateFrom": "Documentdatum vanaf",
+      "dateTo": "Documentdatum tot",
+      "modifiedFrom": "Gewijzigd vanaf",
+      "modifiedTo": "Gewijzigd tot",
+      "any": "Alle",
+      "tag": "Label",
+      "clearFilters": "Filters wissen",
+      "yes": "Ja",
+      "no": "Nee",
+      "versionCount": "{count, plural, one {# versie} other {# versies}}",
+      "currentVersion": "Huidige versie van {date}",
+      "bestMatch": "Beste overeenkomst"
+    },
+    "devices": {
+      "title": "Aangemelde apparaten",
+      "hint": "Browsers die bij je account zijn aangemeld. Meld af wat je niet herkent.",
+      "othersSignedOut": "Overal elders afgemeld",
+      "signOutDevice": "{device} afmelden"
+    }
   }
 }

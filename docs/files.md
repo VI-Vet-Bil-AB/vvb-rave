@@ -40,7 +40,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   folder was deleted shows as broken in Settings and is left out of the dialog and the app until
   you give it another folder. Signing out of the app or *Change server* removes its shortcuts.
 - **The list**: folders first, sorted by name, change date, size, type or [document
-  date](#document-fields); a click on a name
+  date](#document-fields), set with *Sort* (⇅) in the header or by clicking a column's heading
+  (the grid follows the same order; the browser remembers it on this device); a click on a name
   opens a folder or previews a file (images, PDFs with text you can select and copy, text; office
   files when the server converts
   them, `OFFICE_CONVERTER_URL` or `OFFICE_CLI_URL`); other files download. Select rows with their box, Ctrl/⌘ or
@@ -51,13 +52,40 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   at the pointer, or those of the selection when the row is one of several selected. Delete puts things in the trash (Undo in the toast); the trash restores
   them, or deletes some or all forever after asking. *Details* (the ⓘ) shows a file's dates,
   where it is, its tags, the mail it came from (a link to the message), the text read from it
-  (see *The text read from a file* below) and its versions.
+  (see *The text read from a file* below) and its versions. Its first row, *Name*, is a field
+  like the document fields: type a new name and press Enter or leave the field to rename it
+  (Escape puts it back; a name already taken is said under the field). A file's extension is
+  shown after the field and kept (typing it as well does not add it twice); to change the
+  extension use *Rename* in the ⋯ menu. F2 with the details shown puts the cursor there with the
+  name selected.
   Under its name, ‹ and › (or `k` and `j`) go to the previous and next file of the list as it
   is shown: the folder in its order, the search results or a saved view, folders passed over,
   with where the file is (*3 / 41*); at the end of what is loaded the next page is loaded. The
   row of the file shown is selected, and on a phone the details sheet steps the same way. Stepping
   through the preview with ← and → takes the details along, so they show the last file previewed
   when it closes.
+- **Preview pane**: on a wide window (at least 1200 px), the *Preview pane* button in the header
+  (beside the ⓘ) shows the selected file beside the list, between it and its details, as
+  Paperless-ngx shows a document beside its fields: fill in a scan's date, correspondent and
+  type while you read it. Turning it on opens *Details* too (the ⓘ still hides them). The pane
+  shows what the preview shows (PDFs with their text, pictures, video and audio, text, office
+  files converted to PDF) without the overlay, with *Download* and *Open full preview* (⤢) in its
+  header; a folder, several items or nothing selected leave a line saying so. A file is loaded
+  only once it has been selected a moment, so holding ↓ does not fetch each file passed, and a
+  long PDF draws only the pages in view. The arrow keys in the list (and `j` and `k`) move the
+  selection, and the preview and the details follow it; so does *Done*. A click on a file's name
+  selects it, a second click (or Enter, or a double-click) opens the full preview. Drag the
+  dividers to make the list or the details wider or narrower; a narrow list shows only the names,
+  and the selection's actions become icons. The browser remembers the pane and the widths on
+  this device; it is off by default, and not offered on phones, in narrower windows, or in *Mail
+  attachments*, *Chat files* and Immich.
+- **The preview's strip**: the row of files above the full preview shows the same thumbnails
+  as the grid (a picture, a PDF's or office document's first page), loaded as the tiles come
+  into view, and the type's icon where there is none; *Mail attachments* too.
+- **Tags and dates in the list**: a row's tags sit beside its name, cut with … (the whole name
+  on hover) and *+N* for those that do not fit; a narrow list shows them as coloured dots. The
+  date column is *Modified*, or, sorted by the document date, *Date*: each file's document date
+  (when the file last changed for one without, in italics), so the order and the dates agree.
 - **List or grid**: the *List* / *Grid* switch in the header shows a place as tiles, folders
   first, pictures with a thumbnail (made by the server on first view) and other files with their
   type's icon. Selecting, the arrow keys, Enter, Delete, the menus and dragging work as in the
@@ -343,20 +371,44 @@ removed and a week after the import stopped or failed (going on then asks for th
 again); it is never shown again or written to a log. Rave only reads from Paperless.
 
 - **Dry run** first, if you like: it reads the whole server and says how many documents and
-  how much would come (originals and archive copies), how many are already here, which tags,
+  how much would come (originals and archive copies), how many were imported before, which tags,
   correspondents, types and fields would be made, which rules and saved views would be made or
-  left out, and what is not supported. Nothing is written.
+  left out, how the files would be named (a few names, and how many documents share a name
+  with another), and what is not supported. Nothing is written. Whether a document's content
+  is already in Files it cannot say (Paperless gives an MD5 of the original, Files keeps
+  SHA-256), so that shows only while importing.
 - **Import** puts everything in a new folder, *Paperless-ngx (imported YYYY-MM-DD)*, or a
   folder you pick; with *A folder per document type* each type gets a subfolder. It runs in
   the background with progress, Stop and Resume (also after a restart). One import runs at a
   time; a folder under a retention lock or a scan folder is a target like any other, and
   nothing in it is removed or replaced.
+- **File names**: Paperless lets many documents have one title, so *File names* chooses how
+  they are told apart (the extension is always the original's, `.pdf` with the searchable
+  copy; characters a name may not have become `_`, and a title is cut at 150 characters):
+  - *Title* (the default): `Broadband.pdf`; when the folder has a file of that name, the
+    document date is added, `Broadband 2026-03-10.pdf`, and only when that is taken too a
+    number, `Broadband 2026-03-10 (2).pdf`.
+  - *Title and date*: always `Broadband 2026-03-10.pdf`.
+  - *Date - correspondent - title*, as Paperless names its files: `2026-03-10 - Example Net
+    AB - Broadband.pdf`, leaving out what a document has no value for (`2026-03-10 -
+    Broadband.pdf`).
+- **Content already in Files**: a document whose original is a file in the target folder
+  (or a folder in it) already is not brought again: what that file has no value for (date,
+  correspondent, type, ASN, a custom field; notes when it has none) is filled in from
+  Paperless and its tags are added, never changing what is set; the summary counts these as
+  *already here*. A document whose original is a file only elsewhere in My files (an earlier
+  Google Drive import, say) is brought into the target folder all the same, as a file of its
+  own with all its fields, on the bytes Files has stored already: no more space is used and
+  the quota does not change (Files stores each content once, however many files have it). The
+  file elsewhere is left as it is. The summary lists these documents with the folder their
+  content was in, and counts them as imported.
 - **Import again** (start it again with the same address) brings only what is new, into the
   folder of the earlier import unless you choose another or *Use a new folder*: each
-  Paperless document is remembered by its id, and a document whose original is already in My
-  files is skipped as *already in Files*: what that file has no value for (date,
-  correspondent, type, ASN, a custom field; notes when it has none) is filled in from Paperless
-  and its tags are added, never changing what is set; the summary counts these.
+  Paperless document is remembered by its id, so one already brought, or one deleted here
+  since, is not brought again. Files it brought that still have the name it gave them are
+  named again by the *File names* chosen (in the folder they are in now; a file you renamed
+  keeps your name), and the summary counts them. A document an earlier version of Rave
+  skipped because its content was a file outside the target folder comes into the folder now.
 
 What comes over:
 
@@ -373,7 +425,7 @@ What comes over:
 | Custom fields: string, integer, float, monetary, date, boolean, url, select | Text, number, amount with currency (`SEK123.45`), date, yes/no, web address, choice; a text over 2,000 characters becomes a note |
 | Notes | Notes, with their author and time in the text |
 | Matching rules (Any, All, Exact, Regular expression) on tags, correspondents and types | [Document rules](#document-fields), made **turned off**, for you to check and turn on; one you delete is not made again by a later import of the server (saved views alike) |
-| Saved views | Saved views of Files, when Rave's search can say the same (title, content, tags, correspondent, type, ASN, dates) |
+| Saved views | Saved views of Files, when Rave's search can say the same (title, content, tags, correspondent, type, ASN, dates); a second view of the same name gets a number (`This month (2)`), one whose search or name a saved view here has already is left out and listed |
 
 Not imported, and listed in the summary: storage paths (all documents go into the target
 folder), *Fuzzy* and *Auto* matching (and rules Rave cannot express), custom fields of type
@@ -505,7 +557,8 @@ their name and text. All of it is per user and optional.
      `sort:oldest` to go through them in the order they came).
 
   Open the view, select the first file and open *Details* (the ⓘ): set its date,
-  correspondent, type and fields, press *Done*, and the next one is there. Done files leave the
+  correspondent, type and fields, press *Done*, and the next one is there. With the [preview
+  pane](#working-with-files) on, the document is beside its fields and follows them. Done files leave the
   view; `j` and `k` step without marking anything done. A tag deleted later leaves no review tag
   set.
 - **AI agents**: `get_document_fields` (with `files.read`) and `set_document_fields` (with
@@ -641,10 +694,30 @@ Rave login. Rave keeps the name and address of your latest such mail; for shares
 did, and while no mail has gone out, your default sender identity is shown instead.
 
 - **What they see**: on `https://<your Rave>/guest` they sign in with their email address and
-  password and see only *Shared with you*: the items shared with them, the folders inside, a
-  download of each file, and their settings (language, theme, password, sign out). No mail,
-  calendar, contacts, chat, search or anything else of Rave, and nothing they can change in
-  your files apart from the tags below. Uploading is not there yet.
+  password and see only *Shared with you*: the items shared with them and the folders inside
+  (with just one shared folder, it opens at once; *Back* still leads to the list). A shared
+  folder looks much like your own Files, read-only:
+  - **List or grid**, with thumbnails of pictures and the first pages of PDFs in the grid, sorted
+    by name, modified date, document date, size or type; their choice is kept in their browser.
+  - **Preview** with a click, as in Files (PDFs with selectable text, pictures, video and audio,
+    office files as PDF when the server converts them), stepping through the folder with ← →.
+  - **Download** a file, **several at once** (tick them, or click and shift-click, or select all)
+    or a **whole folder** as one zip, made as it downloads. One zip holds at most 5,000 files
+    and 4 GB, or 500 picked items; past that they pick fewer.
+  - **Search** in the share: names and the text of the files (also text read from scans), with
+    the matching words shown; filter on the document date (else the last change), correspondent,
+    document type and the tags they may set. Only ever within the share.
+  - **Details** of a file: size, modified, how many versions and when the current one was made,
+    and, unless you turn them off, its document fields (document date, correspondent, type, ASN
+    and custom fields), also as columns in the list. *Show document fields* under each such
+    share in the Share dialog turns these off for that share (on by default). Notes are never
+    shown.
+  - **Their settings**: language, theme, how dates are written, the daily mail below, their
+    password, and the browsers signed in to their account (sign out one, or every other one),
+    and sign out.
+
+  No mail, calendar, contacts, chat, Rave's own search or anything else of Rave, and nothing
+  they can change in your files apart from the tags below. Uploading is not there yet.
 - **Tags they may set**: under each such share in the Share dialog, pick which of your tags they
   may add and remove on the files in it (none by default), say *Booked* or *Paid*. They see
   only those tags and can toggle them; every change is written to your Files as any tag, and
@@ -653,6 +726,24 @@ did, and while no mail has gone out, your default sender identity is shown inste
   since last visit* lists them all, anywhere in the share. A download marks a file seen; they
   can also mark files seen or not seen, or all at once. This is their own state, kept on the
   server; your Files are not changed by it.
+- **Daily mail about new files**: once a night, at 03:00 by default (`FILES_EXTERNAL_DIGEST_HOUR`,
+  read in your calendar's time zone, else the server's), each person you share with this way
+  gets one mail from you listing the files added to your shares with them that they have not
+  seen or downloaded, since your last such mail, their last sign-in and the share itself
+  (whichever is latest): per share the names of up to 20 files, then *and N more*, with a link
+  that opens the share on *New since last visit* (at `FILES_EXTERNAL_URL` or else the public
+  address, as the invitation). Nothing new, no mail; at most one a day from each person who
+  shares with them, so you can add files all day without flooding them. It goes out as your
+  invitations do, but without you being signed in: through the *Send through* server of your
+  login address or default identity, or Rave's SMTP server with your login while Rave keeps it
+  for background work (a Rave window of yours was open lately); when none of those can carry it
+  the mail waits for the next night, and the server log says why. They are only mailed while
+  they can sign in (a password chosen, not blocked, not turned off by you), and each mail is in
+  your activity for them. They turn it off in their Settings (*Daily mail about new files*, on
+  by default) or with the link at the end of the mail; the link opens a page that asks first, so
+  a mail scanner that opens links changes nothing, and it carries a signature of their account
+  made with a key of the server (`files_external_digest.key` in the data directory) that can
+  only turn off their own mail. Turning it off or on again shows in your activity too.
 - **Managing them**: Settings → **Sharing** → *People outside Rave* lists everyone you shared
   with this way: invited or active, last sign-in, what they see and what they did (signed in,
   chose a password, tags). *Turn off* stops their access to what you share (other users who
@@ -678,18 +769,24 @@ did, and while no mail has gone out, your default sender identity is shown inste
 - **What they can never do**, whatever the page shows (the server refuses it, and a test walks
   every route to keep it so):
   - **No editing**: no editors (documents, spreadsheets, presentations, PDFs), no PDF actions, no
-    *Make searchable*, no conversions that make files. Downloading the current file is all.
+    *Open in*, no *Make searchable*, no conversions that make files. Previews and downloads of
+    the current file (or a zip of several) are all.
   - **The current version only**: no version history, no older version to download or restore.
-  - **Nothing of yours beyond the share**: no folders above what you shared, no notes or other
-    details, no tags but those you allow for the share, no activity, no other shares or links.
+  - **Nothing of yours beyond the share**: no folders above what you shared, nothing in the
+    trash, no notes, no document fields when you turn them off, no tags but those you allow for
+    the share, no saved views, no activity, no other shares or links. Previews, zips and search
+    reach only items inside the share, whatever id, folder or search words they send.
   - **No passing it on or changing it**: no public links, no shares, no copying into files of
     their own (they have none), no upload, new folder, rename, move or delete.
   - **No other ways in**: no WebDAV, app passwords, AI agents (MCP), push notifications, live
     updates, mailing a file or sharing to chat.
   - **Short sessions**: signed out after 30 minutes without use and after 12 hours in all
-    (`FILES_EXTERNAL_IDLE_MINUTES`, `FILES_EXTERNAL_MAX_HOURS`); changing the password signs out
-    their other browsers, and turning them off everywhere signs them out at the next request.
-  - **Downloads are noted**: each download is in your activity for them, with the file and when.
+    (`FILES_EXTERNAL_IDLE_MINUTES`, `FILES_EXTERNAL_MAX_HOURS`); changing the password or *Sign
+    out everywhere else* signs out their other browsers, and turning them off everywhere signs
+    them out at the next request. They see and end only their own sessions.
+  - **Downloads are noted**: each download and zip is in your activity for them, with the file
+    (or the zip's name and how many files) and when; a file they view is noted too, at most once
+    in 10 minutes.
 - **Only their page on the internet**: to let people outside Rave in without exposing the rest of
   Rave, give them a port of their own: `FILES_EXTERNAL_BIND=0.0.0.0:3012` and
   `FILES_EXTERNAL_URL=https://files.example.com` (the address they reach it at, for the links in

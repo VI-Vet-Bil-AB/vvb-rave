@@ -494,7 +494,7 @@ async fn imports_documents_with_versions_fields_tags_and_notes() {
 async fn a_folder_per_type_and_originals_only() {
     let fx = fixture(paperless()).await;
     let target = fx.q(|c| fdb::create_folder(c, None, "Archive", now()).map(|f| f.id).map_err(|e| format!("{e:?}"))).await;
-    let id = fx.start_with(pp::PaperlessOptions { archive_current: false, per_type: true }, false, Some(target), TOKEN).await;
+    let id = fx.start_with(pp::PaperlessOptions { archive_current: false, per_type: true, ..Default::default() }, false, Some(target), TOKEN).await;
     assert_eq!(fx.run(id).await, Outcome::Done);
     let tree = fx.tree().await;
     let names: Vec<&str> = tree.keys().map(String::as_str).collect();
@@ -635,25 +635,38 @@ async fn rules_and_views_deleted_after_an_import_are_not_made_again() {
     assert_eq!(fx.view(id).await.options, Some(pp::PaperlessOptions::default()));
 }
 
+/// A file `name` in `parent` with these bytes (as an upload or an earlier import made it).
+async fn file_with(fx: &Fx, parent: Option<i64>, name: &'static str, bytes: &'static [u8], mime: &'static str) -> i64 {
+    fx.q(move |c| {
+        let sha = crate::files::filter_save::sha256_hex(bytes);
+        let content = fdb::NewContent { sha256: sha, size: bytes.len() as u64, mime: mime.into(), created_by: "web".into(), note: None, source: "upload".into() };
+        let (f, _) = fdb::add_file(c, parent, name, &content, fdb::OnExisting::Rename, None, now()).map_err(|e| format!("{e:?}"))?;
+        Ok(f.id)
+    })
+    .await
+}
+
+async fn folder(fx: &Fx, parent: Option<i64>, name: &'static str) -> i64 {
+    fx.q(move |c| fdb::create_folder(c, parent, name, now()).map(|f| f.id).map_err(|e| format!("{e:?}"))).await
+}
+
 #[tokio::test]
-async fn a_document_already_here_fills_in_what_the_file_lacks() {
+async fn a_document_already_in_the_target_folder_fills_in_what_the_file_lacks() {
     let fx = fixture(paperless()).await;
-    // The receipt's original is a file here already, with a correspondent of its own and a note.
-    let existing = fx
-        .q(|c| {
-            let sha = crate::files::filter_save::sha256_hex(b"\xff\xd8\xff jpeg receipt");
-            let content = fdb::NewContent { sha256: sha, size: 16, mime: "image/jpeg".into(), created_by: "web".into(), note: None, source: "upload".into() };
-            let (f, _) = fdb::add_file(c, None, "receipt.jpg", &content, fdb::OnExisting::Rename, None, now()).map_err(|e| format!("{e:?}"))?;
-            let mine = ds::find_or_add(c, ds::List::Correspondents, "Corner Cafe", now()).map_err(|e| format!("{e:?}"))?;
-            ds::apply(c, f.id, &ds::DocChange { correspondent_id: Some(Some(mine)), ..Default::default() }, now()).map_err(|e| format!("{e:?}"))?;
-            Ok(f.id)
-        })
-        .await;
+    let target = folder(&fx, None, "Archive").await;
+    let below = folder(&fx, Some(target), "Older").await;
+    // The receipt's original is a file in the target (a folder below it), with a correspondent of its own.
+    let existing = file_with(&fx, Some(below), "receipt.jpg", b"\xff\xd8\xff jpeg receipt", "image/jpeg").await;
+    fx.q(move |c| {
+        let mine = ds::find_or_add(c, ds::List::Correspondents, "Corner Cafe", now()).map_err(|e| format!("{e:?}"))?;
+        ds::apply(c, existing, &ds::DocChange { correspondent_id: Some(Some(mine)), ..Default::default() }, now()).map_err(|e| format!("{e:?}"))
+    })
+    .await;
     fx.mock.lock().unwrap().docs.get_mut(&2).unwrap().meta["correspondent"] = json!(5);
-    let id = fx.start().await;
+    let id = fx.start_with(pp::PaperlessOptions::default(), false, Some(target), TOKEN).await;
     assert_eq!(fx.run(id).await, Outcome::Done);
     let tree = fx.tree().await;
-    assert!(!tree.contains_key(&p("Coffee receipt.pdf")), "not brought again");
+    assert!(!tree.contains_key("Archive/Coffee receipt.pdf"), "not brought again");
     let d = fx.q(move |c| ds::document(c, existing).map_err(|e| format!("{e:?}"))).await;
     assert_eq!(d.summary.correspondent.as_deref(), Some("Corner Cafe"), "what was set stays");
     assert_eq!(d.summary.doc_type.as_deref(), Some("Receipt"), "what was empty is filled in");
@@ -662,10 +675,102 @@ async fn a_document_already_here_fills_in_what_the_file_lacks() {
         fx.q(move |c| c.query_row("SELECT processed_at FROM file_documents WHERE file_id = ?1", [existing], |r| r.get(0)).map_err(|e| e.to_string())).await;
     assert_eq!(processed, None, "whether the rules ran stays as it was");
     let v = fx.view(id).await;
-    assert_eq!(v.report.unwrap().matched_existing, 1);
+    let r = v.report.unwrap();
+    assert_eq!((r.matched_existing, r.also_elsewhere), (1, 0));
     assert_eq!(v.reasons.get(super::DUPLICATE), Some(&1));
     let it = fx.q(move |c| db::get_item(c, id, "doc:2")).await.unwrap();
     assert_eq!(it.local_id, Some(existing));
+    // Run again: still skipped, nothing more made.
+    let files = tree.len();
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    assert_eq!(fx.tree().await.len(), files);
+    assert_eq!(fx.downloads(2, true), 1, "a skip for the folder's own file is not tried again");
+}
+
+#[tokio::test]
+async fn a_document_whose_content_is_elsewhere_is_added_to_the_target_on_the_same_bytes() {
+    let fx = fixture(paperless()).await;
+    let drive = folder(&fx, None, "Drive").await;
+    let target = folder(&fx, None, "Archive").await;
+    // The receipt's original came with another import, into another folder.
+    let elsewhere = file_with(&fx, Some(drive), "IMG_2001.jpg", b"\xff\xd8\xff jpeg receipt", "image/jpeg").await;
+    let sha = crate::files::filter_save::sha256_hex(b"\xff\xd8\xff jpeg receipt");
+    let used_before = fx.q(|c| fdb::usage(c).map(|u| u.used as i64).map_err(|e| format!("{e:?}"))).await;
+    let id = fx.start_with(pp::PaperlessOptions::default(), false, Some(target), TOKEN).await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let tree = fx.tree().await;
+    let names: Vec<&str> = tree.keys().map(String::as_str).collect();
+    let made = tree.get("Archive/Coffee receipt.pdf").unwrap_or_else(|| panic!("not in the target: {names:?}"));
+    // Its original is the same stored bytes: one blob, used twice.
+    let v = fx.versions(made.id).await;
+    assert_eq!(v[0].0, b"\xff\xd8\xff jpeg receipt");
+    let s2 = sha.clone();
+    let (rows, refs): (i64, i64) =
+        fx.q(move |c| c.query_row("SELECT COUNT(*), COALESCE(SUM(refcount), 0) FROM file_blobs WHERE sha256 = ?1", [&s2], |r| Ok((r.get(0)?, r.get(1)?))).map_err(|e| e.to_string())).await;
+    assert_eq!((rows, refs), (1, 2));
+    // The quota counts the bytes once: what grew is the other documents and the archive copies.
+    let used_after = fx.q(|c| fdb::usage(c).map(|u| u.used as i64).map_err(|e| format!("{e:?}"))).await;
+    let others = (pdf("original 1").len() + pdf("archive 1").len() + pdf("archive 2").len() + b"plain notes".len()) as i64;
+    assert_eq!(used_after - used_before, others);
+    // The document's fields are on the new file; the file elsewhere is as it was.
+    let mid = made.id;
+    let d = fx.q(move |c| ds::document(c, mid).map_err(|e| format!("{e:?}"))).await;
+    assert_eq!((d.summary.doc_type.as_deref(), d.summary.date.as_deref()), (Some("Receipt"), Some("2026-02-01")));
+    let o = fx.q(move |c| ds::document(c, elsewhere).map_err(|e| format!("{e:?}"))).await;
+    assert_eq!((o.summary.doc_type.as_deref(), o.summary.date.as_deref()), (None, None), "left as it was");
+    assert_eq!(tree["Drive/IMG_2001.jpg"].id, elsewhere);
+    // Counted as brought, with where the content was.
+    let view = fx.view(id).await;
+    assert_eq!((view.counts.done, view.counts.skipped), (3, 0));
+    assert!(view.not_imported.is_empty());
+    let r = view.report.unwrap();
+    assert_eq!((r.matched_existing, r.also_elsewhere), (0, 1));
+    let e = &r.elsewhere[0];
+    assert_eq!((e.title.as_str(), e.file_id, e.other_id, e.other_name.as_str()), ("Coffee receipt", made.id, elsewhere, "IMG_2001.jpg"));
+    assert_eq!((e.other_folder_id, e.other_folder.as_str()), (Some(drive), "Drive"));
+    let it = fx.q(move |c| db::get_item(c, id, "doc:2")).await.unwrap();
+    assert_eq!((it.state.as_str(), it.local_id), (item::DONE, Some(made.id)));
+
+    // Run again: the ledger knows the file it made; nothing new.
+    let files = fx.tree().await.len();
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    assert_eq!(fx.tree().await.len(), files);
+    assert_eq!(fx.downloads(2, true), 1);
+    // The copy deleted here: not brought again, as any document deleted after its import.
+    fx.q(move |c| fdb::trash(c, mid, now()).map(|_| ()).map_err(|e| format!("{e:?}"))).await;
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    assert!(!fx.tree().await.contains_key("Archive/Coffee receipt.pdf"));
+    assert_eq!(fx.downloads(2, true), 1);
+}
+
+#[tokio::test]
+async fn documents_an_earlier_version_skipped_for_content_elsewhere_come_on_the_next_run() {
+    let fx = fixture(paperless()).await;
+    let drive = folder(&fx, None, "Drive").await;
+    let target = folder(&fx, None, "Archive").await;
+    let elsewhere = file_with(&fx, Some(drive), "IMG_2001.jpg", b"\xff\xd8\xff jpeg receipt", "image/jpeg").await;
+    let id = fx.start_with(pp::PaperlessOptions::default(), false, Some(target), TOKEN).await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    // As an earlier version left it: the copy not made, the document skipped for the file elsewhere.
+    let made = fx.tree().await["Archive/Coffee receipt.pdf"].id;
+    fx.q(move |c| {
+        fdb::trash(c, made, now()).map_err(|e| format!("{e:?}"))?;
+        c.execute(
+            "UPDATE files_import_items SET state = 'skipped', reason = 'duplicate', local_id = ?2, imported_modified = NULL, imported_md5 = NULL WHERE job_id = ?1 AND item_id = 'doc:2'",
+            rusqlite::params![id, elsewhere],
+        )
+        .map_err(|e| e.to_string())
+    })
+    .await;
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    assert!(fx.tree().await.contains_key("Archive/Coffee receipt.pdf"), "brought into the folder now");
+    let v = fx.view(id).await;
+    assert_eq!((v.counts.done, v.counts.skipped), (3, 0));
+    assert_eq!(v.report.unwrap().also_elsewhere, 1);
 }
 
 #[tokio::test]
@@ -752,7 +857,7 @@ async fn a_dry_run_reports_and_writes_nothing() {
     let real = fx.start().await;
     assert_eq!(fx.run(real).await, Outcome::Done);
     assert!(fx.q(move |c| db::job(c, id)).await.is_none());
-    let dry = fx.start_with(pp::PaperlessOptions { archive_current: false, per_type: false }, true, None, TOKEN).await;
+    let dry = fx.start_with(pp::PaperlessOptions { archive_current: false, per_type: false, ..Default::default() }, true, None, TOKEN).await;
     assert_eq!(fx.run(dry).await, Outcome::Done);
     let r = fx.view(dry).await.report.unwrap();
     assert_eq!((r.already_imported, r.bytes, r.tags.new.len()), (3, 0, 0));
@@ -902,6 +1007,189 @@ async fn a_download_that_takes_too_long_in_all_breaks_off() {
     assert_eq!(pa::DOWNLOAD_TIMEOUT, Duration::from_secs(600));
     // Every unreachable reason reads alike, the redirect too.
     assert_eq!(pa::ApiError::Unreachable("redirect".into()).fail().message, "Paperless-ngx could not be reached (redirect)");
+}
+
+/// Four bills of one title (Paperless allows that), two of them of one
+/// day, one from a correspondent; no archive copies.
+fn bills() -> Mock {
+    let mut m = Mock { page_size: 10, ..Mock::default() };
+    m.lists.insert("correspondents", vec![json!({"id": 5, "name": "Example Net AB", "match": "", "matching_algorithm": 0})]);
+    for (id, created, corr) in [(1, "2026-01-10", json!(5)), (2, "2026-02-10", json!(null)), (3, "2026-02-10", json!(null)), (4, "2026-03-10", json!(5))] {
+        m.docs.insert(
+            id,
+            Doc {
+                meta: json!({
+                    "id": id, "title": "Broadband", "correspondent": corr, "document_type": null, "tags": [], "created": created,
+                    "modified": "2026-03-11T10:00:00Z", "archive_serial_number": null, "original_file_name": "scan.pdf", "archived_file_name": null,
+                    "custom_fields": []
+                }),
+                original: pdf(&format!("bill {id}")),
+                original_type: "application/pdf",
+                archive: None,
+                notes: vec![],
+            },
+        );
+    }
+    m
+}
+
+fn names_in(tree: &BTreeMap<String, fdb::FileRow>, folder: &str) -> Vec<String> {
+    tree.keys().filter_map(|k| k.strip_prefix(&format!("{folder}/"))).filter(|k| !k.contains('/')).map(str::to_string).collect()
+}
+
+fn with_names(names: pp::NameScheme) -> pp::PaperlessOptions {
+    pp::PaperlessOptions { names, ..Default::default() }
+}
+
+#[tokio::test]
+async fn a_taken_title_gets_the_date_then_a_number() {
+    let fx = fixture(bills()).await;
+    let id = fx.start().await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let got = names_in(&fx.tree().await, TOP);
+    assert_eq!(got, ["Broadband 2026-02-10 (2).pdf", "Broadband 2026-02-10.pdf", "Broadband 2026-03-10.pdf", "Broadband.pdf"]);
+    // A file the user had there already counts as taken too.
+    let fx = fixture(bills()).await;
+    let target = folder(&fx, None, "Bills").await;
+    file_with(&fx, Some(target), "Broadband.pdf", b"mine", "application/pdf").await;
+    let id = fx.start_with(pp::PaperlessOptions::default(), false, Some(target), TOKEN).await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let got = names_in(&fx.tree().await, "Bills");
+    assert!(got.contains(&"Broadband 2026-01-10.pdf".to_string()) && got.contains(&"Broadband.pdf".to_string()), "{got:?}");
+    assert_eq!(got.len(), 5);
+}
+
+#[tokio::test]
+async fn title_and_date_always_and_paperless_style_names() {
+    let fx = fixture(bills()).await;
+    let id = fx.start_with(with_names(pp::NameScheme::TitleDate), false, None, TOKEN).await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let got = names_in(&fx.tree().await, TOP);
+    assert_eq!(got, ["Broadband 2026-01-10.pdf", "Broadband 2026-02-10 (2).pdf", "Broadband 2026-02-10.pdf", "Broadband 2026-03-10.pdf"]);
+    assert_eq!(fx.view(id).await.options.unwrap().names, pp::NameScheme::TitleDate, "kept with the job's choices");
+
+    let fx = fixture(bills()).await;
+    let id = fx.start_with(with_names(pp::NameScheme::DateCorrespondentTitle), false, None, TOKEN).await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let got = names_in(&fx.tree().await, TOP);
+    assert_eq!(
+        got,
+        ["2026-01-10 - Example Net AB - Broadband.pdf", "2026-02-10 - Broadband (2).pdf", "2026-02-10 - Broadband.pdf", "2026-03-10 - Example Net AB - Broadband.pdf"]
+    );
+}
+
+#[test]
+fn names_keep_the_extension_and_stay_within_limits() {
+    let dn = pp::DocName { stem: "a/b: report".into(), ext: Some("pdf".into()), date: None, correspondent: None };
+    assert_eq!(dn.candidates(pp::NameScheme::Title), ["a_b_ report.pdf"]);
+    assert_eq!(dn.candidates(pp::NameScheme::DateCorrespondentTitle), ["a_b_ report.pdf"]);
+    let long = pp::DocName { stem: "x".repeat(400), ext: Some("pdf".into()), date: Some("2026-01-02".into()), correspondent: Some("y".repeat(300)) };
+    for scheme in [pp::NameScheme::Title, pp::NameScheme::TitleDate, pp::NameScheme::DateCorrespondentTitle] {
+        for n in long.candidates(scheme) {
+            assert!(n.ends_with(".pdf") && n.len() <= crate::files::names::MAX_NAME_BYTES, "{n}");
+        }
+    }
+    assert!(long.candidates(pp::NameScheme::TitleDate)[0].ends_with(" 2026-01-02.pdf"));
+    assert_eq!(pp::name_parts("Report.PDF", "x.pdf", "application/pdf"), ("Report".to_string(), Some("pdf".to_string())));
+    let plain = pp::DocName { stem: "Note".into(), ext: None, date: Some("2026-01-02".into()), correspondent: None };
+    assert_eq!(plain.candidates(pp::NameScheme::Title), ["Note", "Note 2026-01-02"]);
+    assert!(plain.fits(pp::NameScheme::Title, "Note 2026-01-02 (3)"));
+    assert!(!plain.fits(pp::NameScheme::Title, "Note (3)"));
+}
+
+#[tokio::test]
+async fn running_again_renames_the_files_it_named_and_leaves_those_the_user_renamed() {
+    let fx = fixture(bills()).await;
+    let id = fx.start().await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let tree = fx.tree().await;
+    let id_of = |n: &str| tree[&p(n)].id;
+    let (a, b, c3, d) = (id_of("Broadband.pdf"), id_of("Broadband 2026-02-10.pdf"), id_of("Broadband 2026-02-10 (2).pdf"), id_of("Broadband 2026-03-10.pdf"));
+    // As an earlier version named them (numbers, no name kept in the ledger), and one renamed by the user.
+    fx.q(move |c| {
+        for (fid, name) in [(b, "Broadband (2).pdf"), (c3, "Broadband (3).pdf"), (d, "Phone and net.pdf")] {
+            fdb::rename_move(c, fid, Some(name), None, now()).map_err(|e| format!("{e:?}"))?;
+        }
+        c.execute("UPDATE files_import_items SET imported_md5 = NULL WHERE job_id = ?1", [id]).map_err(|e| e.to_string())
+    })
+    .await;
+    let modified_before = fx.tree().await[&p("Broadband (2).pdf")].modified_at;
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let tree = fx.tree().await;
+    assert_eq!(names_in(&tree, TOP), ["Broadband 2026-02-10 (2).pdf", "Broadband 2026-02-10.pdf", "Broadband.pdf", "Phone and net.pdf"]);
+    assert_eq!(tree[&p("Broadband.pdf")].id, a);
+    assert_eq!(tree[&p("Phone and net.pdf")].id, d, "the user's name stays");
+    assert_eq!(tree[&p("Broadband 2026-02-10.pdf")].id, b);
+    assert_eq!(tree[&p("Broadband 2026-02-10.pdf")].modified_at, modified_before, "a rename by the import is no change");
+    assert_eq!(fx.view(id).await.report.unwrap().renamed, 2);
+    assert_eq!(fx.downloads(1, true), 1, "nothing downloaded again");
+
+    // Another way chosen: the files the import named follow it; the user's own name stays.
+    fx.q(move |c| fdb::rename_move(c, a, Some("Broadband first.pdf"), None, now()).map(|_| ()).map_err(|e| format!("{e:?}"))).await;
+    let again = fx.start_with(with_names(pp::NameScheme::DateCorrespondentTitle), false, None, TOKEN).await;
+    assert_eq!(again, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let got = names_in(&fx.tree().await, TOP);
+    assert_eq!(got, ["2026-02-10 - Broadband (2).pdf", "2026-02-10 - Broadband.pdf", "Broadband first.pdf", "Phone and net.pdf"]);
+    assert_eq!(fx.view(id).await.report.unwrap().renamed, 2);
+    // Once more: nothing to rename.
+    assert_eq!(fx.start_with(with_names(pp::NameScheme::DateCorrespondentTitle), false, None, TOKEN).await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    assert_eq!(fx.view(id).await.report.unwrap().renamed, 0);
+}
+
+#[tokio::test]
+async fn the_dry_run_shows_the_names() {
+    let fx = fixture(bills()).await;
+    let dry = fx.start_with(pp::PaperlessOptions::default(), true, None, TOKEN).await;
+    assert_eq!(fx.run(dry).await, Outcome::Done);
+    let r = fx.view(dry).await.report.unwrap();
+    assert_eq!(r.names, pp::NameScheme::Title);
+    assert_eq!(r.name_collisions, 3);
+    assert_eq!(r.name_examples, ["Broadband.pdf", "Broadband 2026-02-10.pdf", "Broadband 2026-02-10 (2).pdf", "Broadband 2026-03-10.pdf"]);
+    assert!(fx.tree().await.is_empty(), "nothing written");
+}
+
+#[tokio::test]
+async fn saved_views_of_one_name_each_get_a_name_of_their_own() {
+    let mut m = paperless();
+    m.lists.insert(
+        "saved_views",
+        vec![
+            json!({"id": 1, "name": "This month", "filter_rules": [{"rule_type": 9, "value": "2026-12-01"}]}),
+            json!({"id": 2, "name": "This month", "filter_rules": [{"rule_type": 9, "value": "2026-11-01"}]}),
+            json!({"id": 3, "name": "Same again", "filter_rules": [{"rule_type": 9, "value": "2026-12-01"}]}),
+        ],
+    );
+    let fx = fixture(m).await;
+    // The user has a view of a name Paperless uses, with another search.
+    fx.q(|c| crate::routes::saved_searches::insert(c, "Bills", "tag:Mine", "files")).await;
+    fx.mock.lock().unwrap().lists.get_mut("saved_views").unwrap().push(json!({"id": 4, "name": "Bills", "filter_rules": [{"rule_type": 6, "value": "1"}]}));
+    let id = fx.start().await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let r = fx.view(id).await.report.unwrap();
+    let of = |n: &str| r.saved_views.iter().find(|v| v.name == n).map(|v| (v.created, v.reason.clone())).unwrap_or_else(|| panic!("{n}: {:?}", r.saved_views));
+    assert_eq!(of("This month"), (true, None));
+    assert_eq!(of("This month (2)"), (true, None));
+    assert_eq!(of("Same again"), (false, Some("same_search".into())));
+    assert_eq!(of("Bills"), (false, Some("name_exists".into())));
+    assert!(r.saved_views.iter().all(|v| v.reason.as_deref() != Some("deleted")), "{:?}", r.saved_views);
+    // Run again: they are there; none is taken for deleted.
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let r = fx.view(id).await.report.unwrap();
+    let reasons: Vec<(String, Option<String>)> = r.saved_views.iter().map(|v| (v.name.clone(), v.reason.clone())).collect();
+    assert!(reasons.contains(&("This month".into(), Some("search_exists".into()))), "{reasons:?}");
+    assert!(reasons.contains(&("This month (2)".into(), Some("search_exists".into()))), "{reasons:?}");
+    // The second deleted here: that one is not made again; the first is still there.
+    fx.q(|c| c.execute("DELETE FROM saved_searches WHERE name = 'This month (2)'", []).map_err(|e| e.to_string())).await;
+    assert_eq!(fx.start().await, id);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let r = fx.view(id).await.report.unwrap();
+    let reasons: Vec<(String, Option<String>)> = r.saved_views.iter().map(|v| (v.name.clone(), v.reason.clone())).collect();
+    assert!(reasons.contains(&("This month (2)".into(), Some("deleted".into()))), "{reasons:?}");
+    assert!(reasons.contains(&("This month".into(), Some("search_exists".into()))), "{reasons:?}");
 }
 
 #[test]

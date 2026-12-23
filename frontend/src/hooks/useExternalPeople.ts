@@ -75,6 +75,16 @@ export function useSetShareTags() {
   });
 }
 
+/** Whether a share's recipient sees the files' document fields (on by default). */
+export function useSetShareFields() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ share, show }: { share: string; show: boolean }) =>
+      apiPut<{ show: boolean }>(`/files/shares/${encodeURIComponent(share)}/fields`, { show }),
+    onSettled: invalidate,
+  });
+}
+
 // The recipient's side of a share.
 
 export function useShareMarks(share: string | null, folder: number | null) {
@@ -125,6 +135,24 @@ export function useGuestMe(enabled = true) {
     queryKey: ["external", "me"],
     queryFn: ({ signal }) => apiGet<GuestMe>("/external/me", signal),
     enabled,
+  });
+}
+
+/** Whether the person outside Rave gets the daily mail about new files. */
+export function useGuestDigest(enabled = true) {
+  return useQuery({
+    queryKey: ["external", "digest"],
+    queryFn: ({ signal }) => apiGet<{ on: boolean }>("/external/digest", signal),
+    enabled,
+  });
+}
+
+/** Turn their daily mail about new files on or off. */
+export function useSetGuestDigest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (on: boolean) => apiPut<{ on: boolean }>("/external/digest", { on }),
+    onSuccess: (data) => qc.setQueryData(["external", "digest"], data),
   });
 }
 

@@ -12,6 +12,7 @@ import { useUiStore } from "@/stores/useUiStore";
 import { useServerCapability } from "@/hooks/usePgp";
 import { useEditFile } from "@/hooks/useEditor";
 import { EditButton } from "./EditButton";
+import { thumbFit, useThumbCaps } from "./FileGrid";
 import type { Attachment } from "@/types/message";
 import type { FileEntry } from "@/types/files";
 
@@ -20,14 +21,30 @@ import type { FileEntry } from "@/types/files";
  * files converted to PDF, text; otherwise Download), with the other files
  * of the list to step through, and *Edit* when an editor takes it. A
  * picture has quick edits (#107) saved as a new version of it. `onShow`
- * hears of each file shown (the first one too).
+ * hears of each file shown (the first one too). `embedded`: in the page
+ * (the preview pane), without quick edits; `onExpand` opens the overlay.
  */
-export function FilePreview({ files, initial, onClose, onShow }: { files: FileEntry[]; initial: number; onClose: () => void; onShow?: (id: number) => void }) {
+export function FilePreview({
+  files,
+  initial,
+  onClose,
+  onShow,
+  embedded = false,
+  onExpand,
+}: {
+  files: FileEntry[];
+  initial: number;
+  onClose: () => void;
+  onShow?: (id: number) => void;
+  embedded?: boolean;
+  onExpand?: () => void;
+}) {
   const officePreview = useServerCapability("office_preview", false);
   const heicPreview = useServerCapability("heic_preview", false);
   const videoTranscode = useServerCapability("video_transcode", false);
   const videoThumbs = useServerCapability("video_thumbs", false);
   const { editorOf, edit } = useEditFile();
+  const thumbCaps = useThumbCaps();
   const t = useTranslations("reader.image");
   const qc = useQueryClient();
   const fileOf = (a: Attachment) => files.find((f) => String(f.id) === a.id);
@@ -51,6 +68,8 @@ export function FilePreview({ files, initial, onClose, onShow }: { files: FileEn
       officePreview={officePreview}
       heicPreview={heicPreview}
       videoTranscode={videoTranscode}
+      embedded={embedded}
+      onExpand={onExpand}
       // The version in the address, so a picture saved meanwhile is loaded again.
       urlOf={(a) => {
         const etag = fileOf(a)?.etag;
@@ -59,6 +78,11 @@ export function FilePreview({ files, initial, onClose, onShow }: { files: FileEn
       }}
       officeUrlOf={(a) => filePreviewUrl(Number(a.id))}
       videoUrlOf={(a) => fileVideoUrl(Number(a.id))}
+      // The strip's tiles: the grid's thumbnails (cached with them), not the files.
+      thumbUrlOf={(a) => {
+        const file = fileOf(a);
+        return file && thumbFit(file, thumbCaps) ? fileThumbUrl(file) : null;
+      }}
       // A video's thumbnail is its poster (and gives the player its shape before Play).
       posterUrlOf={(a) => {
         const file = fileOf(a);
@@ -71,7 +95,7 @@ export function FilePreview({ files, initial, onClose, onShow }: { files: FileEn
       }}
       imageEdit={(a) => {
         const file = fileOf(a);
-        if (!file || !isEditableImage(file.mime, file.name)) return null;
+        if (embedded || !file || !isEditableImage(file.mime, file.name)) return null;
         return {
           kind: "version",
           save: async (ops) => {

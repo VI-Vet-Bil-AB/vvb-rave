@@ -3,7 +3,7 @@
 import { ImagePreview, type ImageEditTarget } from "@/components/shared/ImagePreview";
 import { useState, useEffect, useCallback, useRef, lazy, Suspense } from "react";
 import { isTypingTarget } from "@/lib/shortcuts/engine";
-import { Dialog, DialogClose, DialogTitle } from "@/components/ui/Dialog";
+import { Dialog, DialogClose, DialogTitle, type DialogProps } from "@/components/ui/Dialog";
 import {
   Paperclip,
   X,
@@ -18,6 +18,7 @@ import {
   File,
   CalendarDays,
   Mail,
+  Maximize2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { formatFileSize } from "./utils";
@@ -26,6 +27,7 @@ import { IcsPreview } from "./IcsPreview";
 import type { Attachment } from "@/types/message";
 import { officeKind } from "@/lib/officeTypes";
 import { usePlayableVideo, useVideoAspect } from "@/hooks/usePlayableVideo";
+import { useThumbnail } from "@/hooks/useThumbnail";
 
 /** HEIC/HEIF (iPhone photos), by type or name: only Safari shows them, so the server converts them to JPEG (capability `heic_preview`). */
 export function isHeic(contentType: string, filename?: string | null): boolean {
@@ -130,6 +132,36 @@ const THUMB_BYTES = 8 * 1024 * 1024;
 function thumbnailShown(thumb: Attachment, i: number, index: number): boolean {
   // A HEIC, PSD or JPEG 2000 picture would need converting on the server: an icon.
   return thumb.content_type.startsWith("image/") && !isHeic(thumb.content_type, thumb.filename) && !isPsd(thumb.content_type, thumb.filename) && !isJp2(thumb.content_type, thumb.filename) && Math.abs(i - index) <= THUMB_WINDOW && thumb.size <= THUMB_BYTES;
+}
+
+/**
+ * A tile of the strip from the server's thumbnail (Files, mail attachments):
+ * fetched only once the tile is near the visible part of the strip, through
+ * the grid's thumbnail cache; the type's icon until it has loaded, and when
+ * there is none.
+ */
+function StripThumb({ src, contentType, filename }: { src: string; contentType: string; filename?: string | null }) {
+  const { target, url, onError } = useThumbnail(src);
+  const [shown, setShown] = useState<string | null>(null);
+  const loaded = !!url && shown === url;
+  return (
+    <span ref={target} className="relative flex size-full items-center justify-center">
+      {!loaded && <ThumbnailIcon contentType={contentType} filename={filename} />}
+      {url && (
+        // eslint-disable-next-line @next/next/no-img-element -- an API thumbnail (object URL)
+        <img
+          src={url}
+          data-src={src}
+          alt={filename ?? ""}
+          decoding="async"
+          onLoad={() => setShown(url)}
+          onError={onError}
+          className={cn("absolute inset-0 size-full object-cover", !loaded && "opacity-0")}
+          data-testid="preview-strip-thumb"
+        />
+      )}
+    </span>
+  );
 }
 
 /** The start of `url` as text, at most `max` bytes, and whether there was more. */
@@ -256,6 +288,20 @@ function VideoPreview({ url, converted, poster, filename }: { url: string; conve
   );
 }
 
+/**
+ * The overlay (a dialog), or with `embedded` the same content in the page:
+ * `embeddedHeader` above it instead of the dialog's header.
+ */
+function PreviewFrame({ embedded, embeddedHeader, children, ...dialog }: DialogProps & { embedded: boolean; embeddedHeader: React.ReactNode }) {
+  if (!embedded) return <Dialog {...dialog}>{children}</Dialog>;
+  return (
+    <div className="flex min-h-0 flex-1 flex-col" data-testid="attachment-preview-embedded">
+      {embeddedHeader}
+      {children}
+    </div>
+  );
+}
+
 interface AttachmentPreviewerProps {
   attachments: Attachment[];
   baseUrl: string;
@@ -298,6 +344,24 @@ interface AttachmentPreviewerProps {
   imageEdit?: (att: Attachment) => ImageEditTarget | null;
   /** Each file as it is shown, the first one too (Files: the details follow it). */
   onShow?: (att: Attachment) => void;
+  /**
+   * Where Download (and the fallbacks' download) takes a file, when not where the
+   * preview reads it (a share's recipient: a view and a download are noted apart).
+   */
+  downloadUrlOf?: (att: Attachment) => string;
+  /**
+   * The server's thumbnail of a file for the strip (Files, mail attachments:
+   * pictures, a PDF's or office document's first page), null for the icon.
+   * With it the strip loads thumbnails as tiles come near view, not the files.
+   */
+  thumbUrlOf?: (att: Attachment) => string | null;
+  /**
+   * In the page instead of over it (Files' preview pane): no overlay, no
+   * thumbnail strip and no keys of its own (the list beside it has them);
+   * `onExpand` opens the full preview.
+   */
+  embedded?: boolean;
+  onExpand?: () => void;
 }
 
 export function AttachmentPreviewer({
@@ -318,6 +382,10 @@ export function AttachmentPreviewer({
   actions,
   imageEdit,
   onShow,
+  downloadUrlOf,
+  thumbUrlOf,
+  embedded = false,
+  onExpand,
 }: AttachmentPreviewerProps) {
   const [index, setIndex] = useState(initialIndex);
   // A picture being edited keeps the preview on it.
@@ -343,6 +411,7 @@ export function AttachmentPreviewer({
     return accountId ? `${path}?account_id=${encodeURIComponent(accountId)}` : path;
   };
   const url = buildUrl(att.id);
+  const downloadUrl = downloadUrlOf ? downloadUrlOf(att) : url;
   // Office files are converted to PDF by the server and shown like PDFs
   // (not files only this browser has).
   const asOffice = (!urlOf || !!officeUrlOf) && officePreview && officeKind(att.content_type, att.filename) !== null;
@@ -377,16 +446,19 @@ export function AttachmentPreviewer({
   );
 
   const [layer] = useState(() => Symbol("preview"));
-  const isTop = useCallback(() => openPreviews[openPreviews.length - 1] === layer, [layer]);
+  // Embedded, it is never the top one: its picture takes no keys either.
+  const isTop = useCallback(() => !embedded && openPreviews[openPreviews.length - 1] === layer, [embedded, layer]);
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (embedded) return;
     openPreviews.push(layer);
     return () => {
       openPreviews.splice(openPreviews.indexOf(layer), 1);
     };
-  }, [layer]);
+  }, [embedded, layer]);
 
   useEffect(() => {
+    if (embedded) return;
     const handleKey = (e: KeyboardEvent) => {
       if (openPreviews[openPreviews.length - 1] !== layer) return;
       if (e.key === "ArrowLeft") goPrev();
@@ -408,10 +480,45 @@ export function AttachmentPreviewer({
     };
     window.addEventListener("keydown", handleKey);
     return () => window.removeEventListener("keydown", handleKey);
-  }, [goPrev, goNext, layer]);
+  }, [embedded, goPrev, goNext, layer]);
 
   return (
-    <Dialog
+    <PreviewFrame
+      embedded={embedded}
+      embeddedHeader={
+        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2">
+          <h2 className="flex min-w-0 items-center gap-2 text-sm font-semibold">
+            <span className="truncate" title={att.filename ?? undefined}>
+              {att.filename ?? t("attachment")}
+            </span>
+            <span className="shrink-0 text-xs font-normal text-muted-foreground">({formatFileSize(att.size)})</span>
+          </h2>
+          <div className="flex shrink-0 items-center gap-1">
+            {actions?.(att)}
+            <a
+              href={url}
+              download={att.filename ?? undefined}
+              className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+              title={tc("download")}
+              aria-label={tc("download")}
+            >
+              <Download className="size-4" />
+            </a>
+            {onExpand && (
+              <button
+                type="button"
+                onClick={onExpand}
+                className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                title={t("openFull")}
+                aria-label={t("openFull")}
+                data-testid="attachment-preview-expand"
+              >
+                <Maximize2 className="size-4" />
+              </button>
+            )}
+          </div>
+        </div>
+      }
       onClose={onClose}
       size="full"
       initialFocus={false}
@@ -461,7 +568,7 @@ export function AttachmentPreviewer({
               </>
             )}
             <a
-              href={url}
+              href={downloadUrl}
               download={att.filename ?? undefined}
               className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
               title={tc("download")}
@@ -480,13 +587,20 @@ export function AttachmentPreviewer({
         </div>
       }
     >
-      {/* The app's shortcuts (useKeyboardShortcuts) leave the keys alone while open. */}
-      <div ref={contentRef} data-attachment-preview="" className="flex min-h-0 flex-1 flex-col">
+      {/* The app's shortcuts (useKeyboardShortcuts) leave the keys alone while open (not beside an embedded one). */}
+      <div
+        ref={contentRef}
+        data-attachment-preview={embedded ? undefined : ""}
+        role={embedded ? "group" : undefined}
+        aria-label={embedded ? t("previewOf", { name: att.filename ?? t("attachment") }) : undefined}
+        className="flex min-h-0 flex-1 flex-col"
+      >
         {/* Thumbnail strip */}
-        {attachments.length > 1 && (
+        {attachments.length > 1 && !embedded && (
           <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border bg-muted/30 px-4 py-2">
             {attachments.map((thumb, i) => {
-              const thumbUrl = thumbnailShown(thumb, i, index) ? buildUrl(thumb.id) : "";
+              const serverThumb = thumbUrlOf?.(thumb) ?? null;
+              const thumbUrl = !thumbUrlOf && thumbnailShown(thumb, i, index) ? buildUrl(thumb.id) : "";
               const isActive = i === index;
               return (
                 <button
@@ -501,7 +615,9 @@ export function AttachmentPreviewer({
                   )}
                   title={thumb.filename ?? t("attachmentNumber", { number: i + 1 })}
                 >
-                  {thumbnailShown(thumb, i, index) ? (
+                  {serverThumb ? (
+                    <StripThumb src={serverThumb} contentType={thumb.content_type} filename={thumb.filename} />
+                  ) : thumbUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- blob URL thumbnail, not optimizable
                     <img
                       src={thumbUrl}
@@ -527,7 +643,7 @@ export function AttachmentPreviewer({
           )}
         >
           {!asPsd && (asHeic || att.content_type.startsWith("image/")) && att.size > IMAGE_PREVIEW_BYTES ? (
-            <DownloadFallback url={url} filename={att.filename} message={t("tooLargeToPreview")} />
+            <DownloadFallback url={downloadUrl} filename={att.filename} message={t("tooLargeToPreview")} />
           ) : asHeic ? (
             <ImagePreview
               key={`${url}#jpeg`}
@@ -552,8 +668,8 @@ export function AttachmentPreviewer({
                 key={`${url}#office`}
                 url={officeUrlOf ? officeUrlOf(att) : buildUrl(att.id, "/preview.pdf")}
                 loadingText={t("converting")}
-                fallback={<DownloadFallback url={url} filename={att.filename} message={t("officeUnavailable")} />}
-                tooLong={(pages) => <DownloadFallback url={url} filename={att.filename} message={t("pdfTooLong", { pages })} />}
+                fallback={<DownloadFallback url={downloadUrl} filename={att.filename} message={t("officeUnavailable")} />}
+                tooLong={(pages) => <DownloadFallback url={downloadUrl} filename={att.filename} message={t("pdfTooLong", { pages })} />}
               />
             </Suspense>
           ) : isPdfType(att.content_type) ? (
@@ -561,8 +677,8 @@ export function AttachmentPreviewer({
               <PdfPreview
                 key={url}
                 url={url}
-                fallback={<DownloadFallback url={url} filename={att.filename} message={t("pdfUnavailable")} />}
-                tooLong={(pages) => <DownloadFallback url={url} filename={att.filename} message={t("pdfTooLong", { pages })} />}
+                fallback={<DownloadFallback url={downloadUrl} filename={att.filename} message={t("pdfUnavailable")} />}
+                tooLong={(pages) => <DownloadFallback url={downloadUrl} filename={att.filename} message={t("pdfTooLong", { pages })} />}
               />
             </Suspense>
           ) : isMessageType(att.content_type) ? (
@@ -570,7 +686,7 @@ export function AttachmentPreviewer({
               <MessagePreview
                 key={url}
                 url={url}
-                fallback={<DownloadFallback url={url} filename={att.filename} message={t("previewFailed")} />}
+                fallback={<DownloadFallback url={downloadUrl} filename={att.filename} message={t("previewFailed")} />}
               />
             </Suspense>
           ) : isCalendarType(att.content_type) ? (
@@ -582,10 +698,10 @@ export function AttachmentPreviewer({
           ) : isAudioType(att.content_type) ? (
             <audio src={url} controls className="w-full max-w-md" />
           ) : (
-            <DownloadFallback url={url} filename={att.filename} message={t("previewUnavailable")} />
+            <DownloadFallback url={downloadUrl} filename={att.filename} message={t("previewUnavailable")} />
           )}
         </div>
       </div>
-    </Dialog>
+    </PreviewFrame>
   );
 }

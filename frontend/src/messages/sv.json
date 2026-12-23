@@ -4179,7 +4179,9 @@
       "textCut": "Visar de första {size}. Ladda ned för hela filen.",
       "tooLargeToPreview": "Filen är för stor för att förhandsgranskas här. Ladda ned den för att öppna den.",
       "videoUnplayable": "Videons format kan inte spelas i den här webbläsaren (mobiler spelar ofta in i HEVC). Ladda ner den för att titta.",
-      "videoConverting": "Konverterar videon för den här webbläsaren…"
+      "videoConverting": "Konverterar videon för den här webbläsaren…",
+      "openFull": "Öppna stor förhandsgranskning",
+      "previewOf": "Förhandsgranskning av {name}"
     },
     "remote": {
       "blocked": "Fjärrinnehåll har blockerats för att skydda din integritet.",
@@ -4673,6 +4675,7 @@
       "title": "Filer",
       "next": "Detaljer: nästa fil",
       "prev": "Detaljer: föregående fil",
+      "select": "Markera föregående eller nästa objekt",
       "trash": "Flytta till papperskorgen",
       "rename": "Byt namn",
       "up": "Upp en mapp"
@@ -5093,7 +5096,8 @@
       "externalBusy": "Servern är upptagen. Försök igen om en stund.",
       "externalResendLimit": "Inbjudan har skickats flera gånger nyss. Vänta några minuter innan du skickar den igen.",
       "docRegexInvalid": "Det reguljära uttrycket kan inte användas.",
-      "docRegexGroup": "Det reguljära uttrycket behöver en grupp, ( ), runt värdet."
+      "docRegexGroup": "Det reguljära uttrycket behöver en grupp, ( ), runt värdet.",
+      "zipTooLarge": "För mycket för en zip-fil: välj färre filer eller ladda ner en mindre mapp."
     }
   },
   "compose": {
@@ -7414,7 +7418,9 @@
       "position": "Fil {index} av {total} i listan",
       "done": "Klar",
       "doneHint": "Ta bort taggen {tag} och gå till nästa fil",
-      "doneToast": "{name} är klar"
+      "doneToast": "{name} är klar",
+      "name": "Namn",
+      "extensionKept": "Filändelsen {ext} behålls"
     },
     "upload": {
       "progress": "{percent} % av {size}",
@@ -7645,13 +7651,29 @@
           "exists": "en regel med det namnet finns redan",
           "invalid": "kunde inte skapas",
           "caseInsensitiveHere": "matchas här oavsett versaler",
-          "deleted": "skapad av en tidigare import och borttagen här sedan dess"
+          "deleted": "skapad av en tidigare import och borttagen här sedan dess",
+          "sameSearch": "samma sökning som en annan sparad vy på servern",
+          "searchExists": "en sparad vy med den här sökningen finns redan här",
+          "nameExists": "en sparad vy med det här namnet finns redan här"
         },
         "errTooMany": "För många importer startade på kort tid. Vänta några minuter och försök igen.",
         "errRedirect": "Servern svarade med en omdirigering: ange adressen som Paperless-ngx nås på (kanske https).",
         "lastFolder": "mappen från den tidigare importen, {name}",
         "nestedTags": "Taggar med ”/” i namnet, nästlade här (A/B ligger under A)",
-        "matchedExisting": "{count, plural, one {# dokument fanns redan som fil här: det filen saknade fylldes i från Paperless-ngx} other {# dokument fanns redan som filer här: det filerna saknade fylldes i från Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# dokument fanns redan som fil här: det filen saknade fylldes i från Paperless-ngx} other {# dokument fanns redan som filer här: det filerna saknade fylldes i från Paperless-ngx}}",
+        "names": {
+          "label": "Filnamn:",
+          "title": "Titel (datumet läggs till när namnet är upptaget)",
+          "titleDate": "Titel och datum",
+          "dateCorrespondentTitle": "Datum - korrespondent - titel"
+        },
+        "dryNames": "Namn: {names}. {count, plural, =0 {Inget dokument delar namn med ett annat.} one {# dokument delar namn med ett annat och får datumet (sedan ett nummer).} other {# dokument delar namn med ett annat och får datumet (sedan ett nummer).}}",
+        "dryNameExamples": "Till exempel: {names}",
+        "dryContent": "Om ett dokuments innehåll redan finns i Filer syns först vid importen: en fil i målmappen med samma innehåll får det den saknar ifyllt; innehåll som finns på annat ställe i Filer läggs till i målmappen också, utan att ta mer plats.",
+        "alsoElsewhere": "{count, plural, one {# dokument fanns också på annat ställe i Filer; det lades till här också (ingen extra plats)} other {# dokument fanns också på annat ställe i Filer; de lades till här också (ingen extra plats)}}",
+        "elsewhereItem": "{title}: samma innehåll som {name} i",
+        "myFiles": "Mina filer",
+        "renamed": "{count, plural, one {# fil från en tidigare körning fick nytt namn enligt de valda filnamnen} other {# filer från tidigare körningar fick nya namn enligt de valda filnamnen}}"
       }
     },
     "saveEditedImageHint": "Den redigerade bilden sparas som en ny fil med en länk till sitt meddelande.",
@@ -7898,7 +7920,12 @@
         "resent": "Länken skickad igen",
         "passwordChanged": "Bytte lösenord",
         "adminDisabled": "Spärrad av en administratör",
-        "adminEnabled": "Spärren hävd av en administratör"
+        "adminEnabled": "Spärren hävd av en administratör",
+        "digest": "Dagligt mejl: {count, plural, one {# ny fil} other {# nya filer}}",
+        "digestOff": "Stängde av det dagliga mejlet",
+        "digestOn": "Slog på det dagliga mejlet",
+        "preview": "Visade",
+        "zip": "Laddade ner en zip"
       },
       "turnOn": "Slå på",
       "turnOff": "Stäng av",
@@ -7924,8 +7951,24 @@
           "enable": "Spärren hävd",
           "delete": "Raderad"
         }
-      }
-    }
+      },
+      "showFields": "Visa dokumentfält",
+      "showFieldsHint": "Dokumentdatum, korrespondent, typ, ASN och egna fält. Anteckningar visas aldrig."
+    },
+    "previewPane": {
+      "toggle": "Förhandsgranskningsfönster",
+      "label": "Förhandsgranskning",
+      "none": "Markera en fil för att se den här.",
+      "folder": "Mappar har ingen förhandsgranskning. Öppna mappen för att se dess filer.",
+      "many": "{count} markerade. Markera en fil för att se den här."
+    },
+    "sort": {
+      "button": "Sortera: {by}",
+      "date": "Dokumentdatum",
+      "asc": "Stigande",
+      "desc": "Fallande"
+    },
+    "moreTags": "{count} taggar till: {tags}"
   },
   "imageMenu": {
     "label": "Bild",
@@ -8668,6 +8711,37 @@
     "passwordSetSignIn": "Ditt lösenord är sparat. Logga in för att se dina filer.",
     "mailboxTitle": "Du är inloggad i e-posten",
     "mailboxHint": "Den här webbläsaren är inloggad i en brevlåda. Logga ut från den först, eller använd en annan webbläsare, för att se filer som delats med dig.",
-    "openMail": "Öppna e-posten"
+    "openMail": "Öppna e-posten",
+    "digestTitle": "Dagligt mejl om nya filer",
+    "digestHint": "Högst ett mejl per natt när något nytt har delats med dig, från varje person som delar med dig.",
+    "digestFailed": "Det gick inte att ändra inställningen. Försök igen.",
+    "view": {
+      "open": "Öppna",
+      "downloadZip": "Ladda ner som zip",
+      "downloadFolder": "Ladda ner mappen",
+      "searchIn": "Sök i {name}",
+      "search": "Sök",
+      "filters": "Filter",
+      "results": "{count, plural, one {# träff} other {# träffar}}",
+      "resultsCut": "Visar {shown} av {total} träffar; smalna av sökningen för att se resten.",
+      "dateFrom": "Dokumentdatum från",
+      "dateTo": "Dokumentdatum till",
+      "modifiedFrom": "Ändrad från",
+      "modifiedTo": "Ändrad till",
+      "any": "Alla",
+      "tag": "Tagg",
+      "clearFilters": "Rensa filter",
+      "yes": "Ja",
+      "no": "Nej",
+      "versionCount": "{count, plural, one {# version} other {# versioner}}",
+      "currentVersion": "Nuvarande version från {date}",
+      "bestMatch": "Bästa träff"
+    },
+    "devices": {
+      "title": "Inloggade enheter",
+      "hint": "Webbläsare som är inloggade på ditt konto. Logga ut de du inte känner igen.",
+      "othersSignedOut": "Utloggad överallt annars",
+      "signOutDevice": "Logga ut {device}"
+    }
   }
 }

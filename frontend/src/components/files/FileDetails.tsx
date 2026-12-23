@@ -28,6 +28,7 @@ import { tagTerm } from "./filterQuery";
 import { FileTags, FileTypeIcon, TagMenu, fileSize, useFileTypeLabel } from "./parts";
 import { useStartSearchableJob } from "./MakeSearchable";
 import { FileTextSection } from "./FileTextSection";
+import { NameField } from "./NameField";
 
 function when(seconds: number): string {
   return formatDateTime(seconds * 1000);
@@ -203,7 +204,8 @@ export function FileDetails({
       </div>
       {file.kind === "file" && <DetailsNavBar file={file} nav={nav} />}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
-        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
+        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+          {file.trashed_at === null && <NameField key={file.id} item={file} />}
           {file.kind === "file" && (
             <>
               <dt className="text-muted-foreground">{t("size")}</dt>

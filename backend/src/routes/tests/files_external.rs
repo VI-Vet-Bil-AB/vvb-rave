@@ -553,7 +553,7 @@ async fn every_route_but_the_allowed_refuses_an_external_session() {
         }
         checked += 1;
         let method = if method == "ANY" { "GET" } else { method };
-        if (method, path) == ("POST", "/api/auth/logout") {
+        if [("POST", "/api/auth/logout"), ("POST", "/api/external/sessions/sign-out-others")].contains(&(method, path)) {
             // Allowed, and it would end the session the walk goes on with.
             allowed += 1;
             continue;
@@ -590,6 +590,208 @@ async fn every_route_but_the_allowed_refuses_an_external_session() {
         &guest.1
     )
     .is_none());
+}
+
+// ---------------------------------------------------------------------------
+// Their page: listing, details, search, previews, zips (`routes::files_guest`)
+// ---------------------------------------------------------------------------
+
+/// The names in a zip.
+fn zip_names(bytes: &[u8]) -> Vec<String> {
+    let mut z = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+    let mut names: Vec<String> = (0..z.len()).map(|i| z.by_index(i).unwrap().name().unwrap().to_string()).collect();
+    names.sort();
+    names
+}
+
+/// Every guest route stays within the share's subtree: Alice's other files,
+/// another guest's share, a trashed item and a share taken back are out of
+/// reach by id, by folder and by search.
+#[tokio::test]
+async fn the_guest_routes_reach_only_what_is_shared() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Receipts").await;
+    let inside = e.upload(Some(folder), "invoice-march.txt", b"march invoice").await;
+    let (s, v) = e.json(Some(&e.alice), "POST", "/api/files/folders", Some(json!({ "name": "Sub", "parent_id": folder }))).await;
+    assert!(s.is_success(), "{v}");
+    let sub = v["id"].as_i64().unwrap();
+    let deep = e.upload(Some(sub), "invoice-deep.txt", b"deep invoice").await;
+    let trashed = e.upload(Some(folder), "invoice-trashed.txt", b"gone").await;
+    let other_folder = e.folder("Private").await;
+    let secret = e.upload(Some(other_folder), "invoice-secret.txt", b"secret").await;
+    let loose = e.upload(None, "invoice-loose.txt", b"loose").await;
+    assert!(e.json(Some(&e.alice), "DELETE", &format!("/api/files/{trashed}"), None).await.0.is_success());
+
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let share = v["items"][0]["id"].as_str().unwrap().to_string();
+    // Another person outside Rave with a share of the other folder.
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/{other_folder}/external-shares"), Some(json!({ "name": "Other", "email": "other@outside.example" }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let other = e.onboard(v["person"]["id"].as_str().unwrap()).await;
+    let (_, v) = e.json(Some(&other), "GET", "/api/files/shared-with-me", None).await;
+    let other_share = v["items"][0]["id"].as_str().unwrap().to_string();
+
+    // What is theirs.
+    let base = format!("/api/files/shared-with-me/{share}");
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/items"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let names: Vec<&str> = v["items"].as_array().unwrap().iter().map(|i| i["name"].as_str().unwrap()).collect();
+    assert_eq!(names, ["Sub", "invoice-march.txt"], "folders first, nothing trashed");
+    assert_eq!(v["fields"], true);
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/items?folder={sub}"), None).await;
+    assert_eq!((s, v["items"][0]["name"].as_str()), (StatusCode::OK, Some("invoice-deep.txt")));
+    assert_eq!(v["path"].as_array().unwrap().len(), 2);
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/details?file={deep}"), None).await;
+    assert_eq!((s, v["versions"].as_u64()), (StatusCode::OK, Some(1)), "{v}");
+    assert!(v.get("notes").is_none() && !v.to_string().contains("note"), "never notes: {v}");
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/search?q=invoice"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let mut found: Vec<&str> = v["items"].as_array().unwrap().iter().map(|i| i["name"].as_str().unwrap()).collect();
+    found.sort();
+    assert_eq!(found, ["invoice-deep.txt", "invoice-march.txt"]);
+    // A search's words are only words: no operator reaches elsewhere.
+    for q in [format!("in:{other_folder} invoice"), "folder:Private invoice".into(), "is:trash invoice".into()] {
+        let (_, v) = e.json(Some(&guest), "GET", &format!("{base}/search?q={}", q.replace(':', "%3A").replace(' ', "%20")), None).await;
+        assert!(v["items"].as_array().unwrap().iter().all(|i| [inside, deep].contains(&i["id"].as_i64().unwrap())), "{q}: {v}");
+    }
+    let (s, h, b) = e.send(Some(&guest), "GET", &format!("{base}/zip"), &[], Body::empty()).await;
+    assert_eq!(s, StatusCode::OK);
+    assert!(h.get("content-disposition").unwrap().to_str().unwrap().starts_with("attachment"));
+    assert_eq!(zip_names(&b), ["Receipts/Sub/invoice-deep.txt", "Receipts/invoice-march.txt"], "under the folder's own name");
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/zip?files={inside},{sub}&check=1"), None).await;
+    assert_eq!((s, v["files"].as_u64()), (StatusCode::OK, Some(2)), "{v}");
+
+    // Not theirs, by id, by folder, through another share.
+    for f in [secret, loose, trashed, other_folder, folder + 10_000] {
+        for route in ["details", "preview.pdf", "preview.jpg", "video.mp4", "thumb", "content"] {
+            let (s, _, _) = e.send(Some(&guest), "GET", &format!("{base}/{route}?file={f}"), &[], Body::empty()).await;
+            assert!(s == StatusCode::NOT_FOUND || s == StatusCode::BAD_REQUEST, "{route} {f}: {s}");
+            assert_ne!(s, StatusCode::OK);
+        }
+        let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/items?folder={f}"), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "items of {f}");
+        let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/zip?files={f}&check=1"), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "zip of {f}");
+        let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/zip?files={inside},{f}&check=1"), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "zip with {f}");
+        let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/zip?folder={f}&check=1"), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "zip of folder {f}");
+    }
+    for route in ["items", "details?file=1", "search?q=invoice", "filters", "zip", "preview.pdf?file=1", "thumb?file=1"] {
+        let (s, _) = e.json(Some(&guest), "GET", &format!("/api/files/shared-with-me/{other_share}/{route}"), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "another guest's share: {route}");
+    }
+
+    // Taken back: nothing of it answers any more.
+    let (s, _) = e.json(Some(&e.alice), "DELETE", &format!("/api/files/shares/{share}"), None).await;
+    assert!(s.is_success());
+    for route in ["items", &format!("details?file={inside}"), "search?q=invoice", "filters", "zip?check=1", &format!("thumb?file={inside}")] {
+        let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/{route}"), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "a share taken back: {route}");
+    }
+}
+
+/// Per share, the owner turns the document fields off: listing, details,
+/// search and its filters leave them out and refuse to filter on them.
+#[tokio::test]
+async fn the_owner_can_hide_the_document_fields_of_a_share() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Ledger").await;
+    let file = e.upload(Some(folder), "bill.txt", b"a bill").await;
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let share = v["items"][0]["id"].as_str().unwrap().to_string();
+    let base = format!("/api/files/shared-with-me/{share}");
+    let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/external-people", None).await;
+    assert_eq!(v["people"][0]["shares"][0]["show_fields"], true, "on by default");
+
+    // Only the owner, never the guest or another user.
+    for who in [&guest, &e.bob] {
+        let (s, _) = e.json(Some(who), "PUT", &format!("/api/files/shares/{share}/fields"), Some(json!({ "show": false }))).await;
+        assert!(s == StatusCode::NOT_FOUND || s == StatusCode::FORBIDDEN, "{s}");
+    }
+    let (s, v) = e.json(Some(&e.alice), "PUT", &format!("/api/files/shares/{share}/fields"), Some(json!({ "show": false }))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/external-people", None).await;
+    assert_eq!(v["people"][0]["shares"][0]["show_fields"], false);
+    // The switch is not one of the tags they may set.
+    assert_eq!(v["people"][0]["shares"][0]["tag_ids"], json!([]));
+    let (s, _) = e.json(Some(&guest), "PUT", &format!("{base}/tags/{}?file={file}", ext::FIELDS_HIDDEN), None).await;
+    assert_eq!(s, StatusCode::FORBIDDEN);
+
+    let (_, v) = e.json(Some(&guest), "GET", &format!("{base}/items"), None).await;
+    assert_eq!(v["fields"], false);
+    assert!(v["items"][0]["document"].is_null(), "{v}");
+    let (_, v) = e.json(Some(&guest), "GET", &format!("{base}/details?file={file}"), None).await;
+    assert_eq!((v["fields_shown"].as_bool(), v["fields"].as_array().map(Vec::len)), (Some(false), Some(0)), "{v}");
+    assert!(v["item"]["document"].is_null());
+    let (_, v) = e.json(Some(&guest), "GET", &format!("{base}/filters"), None).await;
+    assert_eq!((v["fields"].as_bool(), v["correspondents"].as_array().map(Vec::len)), (Some(false), Some(0)));
+    let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/search?correspondent=Acme"), None).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "no filtering on hidden fields");
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/search?q=bill&sort=date"), None).await;
+    assert_eq!((s, v["fields"].as_bool()), (StatusCode::OK, Some(false)), "{v}");
+
+    // On again.
+    assert_eq!(e.json(Some(&e.alice), "PUT", &format!("/api/files/shares/{share}/fields"), Some(json!({ "show": true }))).await.0, StatusCode::OK);
+    let (_, v) = e.json(Some(&guest), "GET", &format!("{base}/items"), None).await;
+    assert_eq!(v["fields"], true);
+}
+
+/// Their signed-in browsers: only their own, one signed out by id, all the
+/// others at once (this one goes on with a new session).
+#[tokio::test]
+async fn a_guest_sees_and_ends_only_their_own_sessions() {
+    let e = env(|_| {}).await;
+    let file = e.upload(None, "a.txt", b"x").await;
+    let id = e.invite(file).await;
+    let first = e.onboard(&id).await;
+    let (_, v, h) = e.login(PASSWORD, "10.6.0.1").await;
+    let second = auth_from(&h, &v);
+    let (_, v, h) = e.login(PASSWORD, "10.6.0.2").await;
+    let third = auth_from(&h, &v);
+
+    let (s, v, _) = e.json_h(Some(&second), "GET", "/api/external/sessions", None, &[("user-agent", "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0".into())]).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let list = v["sessions"].as_array().unwrap();
+    assert_eq!(list.len(), 3, "{v}");
+    assert_eq!(list.iter().filter(|s| s["current"] == true).count(), 1);
+    assert_eq!(list[0]["current"], true, "this one first");
+    assert!(list[0]["user_agent"].as_str().unwrap().contains("Firefox"), "{v}");
+    let current = list[0]["id"].as_str().unwrap().to_string();
+
+    // Not for a mailbox user; no other person's ids; not this one.
+    let (s, v) = e.json(Some(&e.alice), "GET", "/api/external/sessions", None).await;
+    assert_eq!((s, code(&v)), (StatusCode::FORBIDDEN, codes::EXTERNAL_NOT_ALLOWED));
+    let alice_session = e.services.store.user_sessions(&e.alice_hash).into_iter().next().unwrap().id;
+    let (s, _) = e.json(Some(&second), "DELETE", &format!("/api/external/sessions/{alice_session}"), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
+    assert_eq!(e.json(Some(&e.alice), "GET", "/api/files", None).await.0, StatusCode::OK, "Alice is still signed in");
+    let (s, _) = e.json(Some(&second), "DELETE", &format!("/api/external/sessions/{current}"), None).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST);
+
+    // One other, by id.
+    let (_, v) = e.json(Some(&first), "GET", "/api/external/sessions", None).await;
+    let first_id = v["sessions"][0]["id"].as_str().unwrap().to_string();
+    let (s, _) = e.json(Some(&second), "DELETE", &format!("/api/external/sessions/{first_id}"), None).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(e.json(Some(&first), "GET", "/api/files/shared-with-me", None).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(e.json(Some(&third), "GET", "/api/files/shared-with-me", None).await.0, StatusCode::OK);
+
+    // Every other: the third ends, this browser goes on with its new session.
+    tokio::time::sleep(std::time::Duration::from_millis(1100)).await;
+    let (s, v, h) = e.json_h(Some(&second), "POST", "/api/external/sessions/sign-out-others", Some(json!({})), &[]).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let renewed = auth_from(&h, &v);
+    assert_eq!(e.json(Some(&third), "GET", "/api/files/shared-with-me", None).await.0, StatusCode::UNAUTHORIZED);
+    assert_eq!(e.json(Some(&renewed), "GET", "/api/files/shared-with-me", None).await.0, StatusCode::OK);
+    let (_, v) = e.json(Some(&renewed), "GET", "/api/external/sessions", None).await;
+    assert_eq!(v["sessions"].as_array().unwrap().len(), 1, "{v}");
+    // The password still works.
+    assert_eq!(e.login(PASSWORD, "10.6.0.3").await.0, StatusCode::CREATED);
 }
 
 // ---------------------------------------------------------------------------
@@ -685,7 +887,9 @@ async fn the_listener_has_only_their_routes() {
     assert_eq!((s, h.get("location").unwrap().to_str().unwrap()), (StatusCode::SEE_OTHER, "/guest"));
     // Health says no more than that they can sign in there.
     let (_, v, _) = e.ext(vec![], "GET", "/api/health", None).await;
-    assert_eq!(v["capabilities"], json!(["files_external", "files_external_signin"]));
+    let caps: Vec<&str> = v["capabilities"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+    assert_eq!(caps[..2], ["files_external", "files_external_signin"]);
+    assert!(caps[2..].iter().all(|c| crate::routes::health::LISTENER_PREVIEWS.contains(c)), "only which previews it can show: {caps:?}");
 }
 
 #[tokio::test]

@@ -31,7 +31,7 @@ export function savableDate(v: string): boolean {
   return v === "" || /^[1-9]\d{3}-\d{2}-\d{2}$/.test(v);
 }
 
-const FIELD = "w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50";
+export const FIELD = "w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50";
 
 /**
  * A text field that saves when it is left or Enter is pressed (Escape

@@ -32,6 +32,7 @@ pub mod blank;
 pub mod db;
 pub mod docs;
 pub mod external;
+pub mod external_digest;
 pub mod filter_save;
 pub mod image_edit;
 pub mod ingest;

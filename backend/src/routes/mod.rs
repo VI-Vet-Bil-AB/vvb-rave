@@ -65,6 +65,8 @@ pub mod files_searchable;
 pub mod files_share;
 pub mod files_text;
 pub mod files_external;
+pub mod files_guest;
+pub mod files_external_digest;
 pub mod external_listener;
 pub mod filter_suggestions;
 pub mod filters;
@@ -160,6 +162,7 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(setup::routes(&limits))
         .merge(files_share::public_routes(&limits))
         .merge(files_external::public_routes(&limits))
+        .merge(files_external_digest::public_routes(&limits))
         .merge(image_proxy::routes())
         .merge(link_proxy::routes())
         .merge(oidc::public_routes(&limits))
@@ -236,6 +239,8 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(files_share::routes())
         .merge(files_text::routes())
         .merge(files_external::routes(&limits))
+        .merge(files_guest::routes())
+        .merge(files_external_digest::routes())
         .merge(sharing::routes())
         .merge(notebook::routes())
         .merge(notebook_capture::routes());

@@ -978,6 +978,19 @@ pub fn files_created_since(conn: &Connection, root: i64, since: i64, limit: u32)
     Ok(rows.collect::<Result<_, _>>()?)
 }
 
+/// `root` and every live item below it (none in the trash, nor below one
+/// that is), folders first, at most `limit`: what a share holds (search and
+/// zips of a share's recipient, `routes::files_guest`).
+pub fn subtree_live(conn: &Connection, root: i64, limit: u32) -> R<Vec<FileRow>> {
+    let mut stmt = conn.prepare(&format!(
+        "WITH RECURSIVE sub(id) AS (SELECT id FROM files WHERE id = ?1 AND trashed_at IS NULL
+           UNION ALL SELECT f.id FROM files f JOIN sub ON f.parent_id = sub.id WHERE f.trashed_at IS NULL)
+         SELECT {COLS} FROM files WHERE id IN sub AND trashed_at IS NULL ORDER BY kind = '{KIND_FILE}', id LIMIT ?2"
+    ))?;
+    let rows = stmt.query_map(params![root, limit], row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 /// Put an item (and what is in it) in the trash.
 pub fn trash(conn: &Connection, id: i64, now: i64) -> R<FileRow> {
     tx(conn, |c| {

@@ -89,7 +89,7 @@ describe("KeyboardShortcuts dialog", () => {
     const { unmount } = render(<KeyboardShortcuts />);
     const section = screen.getByTestId("shortcuts-files");
     expect(within(section).getByRole("heading", { name: "Files" })).toBeTruthy();
-    expect(Array.from(section.querySelectorAll("kbd")).map((k) => k.textContent)).toEqual(["j", "k", "Delete", "F2", "Backspace"]);
+    expect(Array.from(section.querySelectorAll("kbd")).map((k) => k.textContent)).toEqual(["j", "k", "↑ ↓", "Delete", "F2", "Backspace"]);
     expect(within(section).getByText("Details: next file")).toBeTruthy();
     unmount();
     mockUiState.viewMode = "mail";

@@ -4179,7 +4179,9 @@
       "textCut": "Sono mostrati i primi {size}. Scarica il file completo.",
       "tooLargeToPreview": "Il file è troppo grande per l’anteprima. Scaricalo per aprirlo.",
       "videoUnplayable": "Il formato di questo video non può essere riprodotto in questo browser (i telefoni registrano spesso in HEVC). Scaricalo per guardarlo.",
-      "videoConverting": "Conversione del video per questo browser…"
+      "videoConverting": "Conversione del video per questo browser…",
+      "openFull": "Apri anteprima completa",
+      "previewOf": "Anteprima di {name}"
     },
     "remote": {
       "blocked": "Per proteggere la tua privacy, i contenuti remoti sono stati bloccati.",
@@ -4673,6 +4675,7 @@
       "title": "File",
       "next": "Dettagli: file successivo",
       "prev": "Dettagli: file precedente",
+      "select": "Seleziona l'elemento precedente o successivo",
       "trash": "Sposta nel cestino",
       "rename": "Rinomina",
       "up": "Su di una cartella"
@@ -5093,7 +5096,8 @@
       "externalBusy": "Il server è occupato. Riprova tra un momento.",
       "externalResendLimit": "L’invito è stato appena inviato più volte. Attendi qualche minuto prima di inviarlo di nuovo.",
       "docRegexInvalid": "L'espressione regolare non può essere usata.",
-      "docRegexGroup": "L'espressione regolare richiede un gruppo, ( ), intorno al valore."
+      "docRegexGroup": "L'espressione regolare richiede un gruppo, ( ), intorno al valore.",
+      "zipTooLarge": "Troppo per un unico file zip: scegli meno file o scarica una cartella più piccola."
     }
   },
   "compose": {
@@ -7414,7 +7418,9 @@
       "position": "File {index} di {total} nell’elenco",
       "done": "Fatto",
       "doneHint": "Rimuovi l’etichetta {tag} e passa al file successivo",
-      "doneToast": "{name} è fatto"
+      "doneToast": "{name} è fatto",
+      "name": "Nome",
+      "extensionKept": "L'estensione {ext} viene mantenuta"
     },
     "upload": {
       "progress": "{percent} % di {size}",
@@ -7645,13 +7651,29 @@
           "exists": "esiste già una regola con quel nome",
           "invalid": "non è stato possibile crearla",
           "caseInsensitiveHere": "qui senza distinguere maiuscole e minuscole",
-          "deleted": "creato da un'importazione precedente e poi eliminato qui"
+          "deleted": "creato da un'importazione precedente e poi eliminato qui",
+          "sameSearch": "la stessa ricerca di un'altra vista salvata del server",
+          "searchExists": "qui c'è già una vista salvata con questa ricerca",
+          "nameExists": "qui c'è già una vista salvata con questo nome"
         },
         "errTooMany": "Troppe importazioni avviate in poco tempo. Attendi qualche minuto e riprova.",
         "errRedirect": "Il server ha risposto con un reindirizzamento: indica l'indirizzo a cui è servito Paperless-ngx (forse https).",
         "lastFolder": "la cartella dell'importazione precedente, {name}",
         "nestedTags": "Tag con «/» nel nome, annidati qui (A/B sta sotto A)",
-        "matchedExisting": "{count, plural, one {# documento era già un file qui: ciò che gli mancava è stato completato da Paperless-ngx} other {# documenti erano già file qui: ciò che mancava loro è stato completato da Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# documento era già un file qui: ciò che gli mancava è stato completato da Paperless-ngx} other {# documenti erano già file qui: ciò che mancava loro è stato completato da Paperless-ngx}}",
+        "names": {
+          "label": "Nomi dei file:",
+          "title": "Titolo (con la data se il nome è già usato)",
+          "titleDate": "Titolo e data",
+          "dateCorrespondentTitle": "Data - corrispondente - titolo"
+        },
+        "dryNames": "Nomi: {names}. {count, plural, =0 {Nessun documento condivide il nome con un altro.} one {# documento condivide il nome con un altro e riceve la data (poi un numero).} other {# documenti condividono il nome con un altro e ricevono la data (poi un numero).}}",
+        "dryNameExamples": "Per esempio: {names}",
+        "dryContent": "Se il contenuto di un documento è già in File si vede solo durante l'importazione: a un file della cartella di destinazione con lo stesso contenuto viene completato ciò che manca; un contenuto presente altrove in File viene aggiunto anche alla cartella di destinazione, senza occupare altro spazio.",
+        "alsoElsewhere": "{count, plural, one {# documento esisteva anche altrove in File; è stato aggiunto anche qui (nessuno spazio in più)} other {# documenti esistevano anche altrove in File; sono stati aggiunti anche qui (nessuno spazio in più)}}",
+        "elsewhereItem": "{title}: lo stesso contenuto di {name} in",
+        "myFiles": "I miei file",
+        "renamed": "{count, plural, one {# file di un'esecuzione precedente è stato rinominato secondo i nomi scelti} other {# file di esecuzioni precedenti sono stati rinominati secondo i nomi scelti}}"
       }
     },
     "saveEditedImageHint": "L’immagine modificata viene salvata come nuovo file con un collegamento al suo messaggio.",
@@ -7898,7 +7920,12 @@
         "resent": "Link inviato di nuovo",
         "passwordChanged": "Ha cambiato la password",
         "adminDisabled": "Bloccata da un amministratore",
-        "adminEnabled": "Sbloccata da un amministratore"
+        "adminEnabled": "Sbloccata da un amministratore",
+        "digest": "Email giornaliera: {count, plural, one {# nuovo file} other {# nuovi file}}",
+        "digestOff": "Ha disattivato l'email giornaliera",
+        "digestOn": "Ha attivato l'email giornaliera",
+        "preview": "Ha visualizzato",
+        "zip": "Ha scaricato uno zip"
       },
       "turnOn": "Attiva",
       "turnOff": "Disattiva",
@@ -7924,8 +7951,24 @@
           "enable": "Sbloccato",
           "delete": "Eliminato"
         }
-      }
-    }
+      },
+      "showFields": "Mostra campi del documento",
+      "showFieldsHint": "Data del documento, corrispondente, tipo, ASN e campi personalizzati. Le note non vengono mai mostrate."
+    },
+    "previewPane": {
+      "toggle": "Riquadro di anteprima",
+      "label": "Anteprima",
+      "none": "Seleziona un file per vederlo qui.",
+      "folder": "Le cartelle non hanno anteprima. Apri la cartella per vederne i file.",
+      "many": "{count} selezionati. Seleziona un solo file per vederlo qui."
+    },
+    "sort": {
+      "button": "Ordina: {by}",
+      "date": "Data del documento",
+      "asc": "Crescente",
+      "desc": "Decrescente"
+    },
+    "moreTags": "Altre {count} etichette: {tags}"
   },
   "imageMenu": {
     "label": "Immagine",
@@ -8668,6 +8711,37 @@
     "passwordSetSignIn": "La password è salvata. Accedi per vedere i tuoi file.",
     "mailboxTitle": "Hai effettuato l'accesso alla posta",
     "mailboxHint": "Questo browser ha effettuato l'accesso a una casella di posta. Esci prima da quella, o usa un altro browser, per vedere i file condivisi con te.",
-    "openMail": "Apri la posta"
+    "openMail": "Apri la posta",
+    "digestTitle": "Email giornaliera sui nuovi file",
+    "digestHint": "Al massimo un'email per notte quando è stato condiviso qualcosa di nuovo con te, da ogni persona che condivide con te.",
+    "digestFailed": "Impossibile modificare l'impostazione. Riprova.",
+    "view": {
+      "open": "Apri",
+      "downloadZip": "Scarica come zip",
+      "downloadFolder": "Scarica cartella",
+      "searchIn": "Cerca in {name}",
+      "search": "Cerca",
+      "filters": "Filtri",
+      "results": "{count, plural, one {# risultato} other {# risultati}}",
+      "resultsCut": "Mostrati {shown} di {total} risultati; restringi la ricerca per vedere il resto.",
+      "dateFrom": "Data documento dal",
+      "dateTo": "Data documento al",
+      "modifiedFrom": "Modificato dal",
+      "modifiedTo": "Modificato al",
+      "any": "Qualsiasi",
+      "tag": "Etichetta",
+      "clearFilters": "Cancella filtri",
+      "yes": "Sì",
+      "no": "No",
+      "versionCount": "{count, plural, one {# versione} other {# versioni}}",
+      "currentVersion": "Versione attuale del {date}",
+      "bestMatch": "Migliore corrispondenza"
+    },
+    "devices": {
+      "title": "Dispositivi connessi",
+      "hint": "Browser connessi al tuo account. Disconnetti quelli che non riconosci.",
+      "othersSignedOut": "Disconnesso ovunque altrove",
+      "signOutDevice": "Disconnetti {device}"
+    }
   }
 }

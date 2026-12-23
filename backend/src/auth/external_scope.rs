@@ -29,10 +29,33 @@ pub const ALLOWED: &[(&str, &str)] = &[
     ("POST", "/files/shared-with-me/{share}/seen"),
     ("PUT", "/files/shared-with-me/{share}/tags/{tag}"),
     ("DELETE", "/files/shared-with-me/{share}/tags/{tag}"),
-    // Their own account: who they are, their password.
+    // Inside a share, read-only (`routes::files_guest`): the list with its
+    // sorting and document fields, one item's details, search, the
+    // search's filter choices, a zip of what they pick, and the previews.
+    ("GET", "/files/shared-with-me/{share}/items"),
+    ("GET", "/files/shared-with-me/{share}/details"),
+    ("GET", "/files/shared-with-me/{share}/search"),
+    ("GET", "/files/shared-with-me/{share}/filters"),
+    ("GET", "/files/shared-with-me/{share}/zip"),
+    ("GET", "/files/shared-with-me/{share}/preview.pdf"),
+    ("GET", "/files/shared-with-me/{share}/preview.jpg"),
+    ("GET", "/files/shared-with-me/{share}/video.mp4"),
+    ("GET", "/files/shared-with-me/{share}/thumb"),
+    // Their own account: who they are, their password, their sessions.
     ("GET", "/external/me"),
     ("POST", "/external/password"),
+    ("GET", "/external/sessions"),
+    ("DELETE", "/external/sessions/{id}"),
+    ("POST", "/external/sessions/sign-out-others"),
+    // Their daily mail about new files, on or off.
+    ("GET", "/external/digest"),
+    ("PUT", "/external/digest"),
 ];
+
+/// The public id (`SessionStore::public_id`) of the session of a person
+/// outside Rave making the request, set by the session check.
+#[derive(Debug, Clone)]
+pub struct ExternalSessionId(pub String);
 
 /// Marks a request that came in on the listener of people outside Rave
 /// (`FILES_EXTERNAL_BIND`, `routes::external_listener`).
@@ -47,6 +70,9 @@ pub const LISTENER_PUBLIC: &[(&str, &str)] = &[
     ("POST", "/auth/external/login"),
     ("POST", "/auth/external/invitation"),
     ("POST", "/auth/external/onboard"),
+    // The link in the daily mail that turns it off (a page, then its form).
+    ("GET", "/auth/external/digest-off"),
+    ("POST", "/auth/external/digest-off"),
     ("GET", "/health"),
 ];
 
@@ -92,5 +118,10 @@ mod tests {
         assert!(!allowed(&Method::GET, "/api/files/{id}/text"), "a file's read text is the owner's");
         assert!(!allowed(&Method::POST, "/api/auth/password"));
         assert!(!allowed(&Method::GET, "/api/files/shared-with-me/extra"));
+        assert!(allowed(&Method::GET, "/api/files/shared-with-me/{share}/zip"));
+        assert!(!allowed(&Method::POST, "/api/files/shared-with-me/{share}/zip"));
+        assert!(!allowed(&Method::GET, "/api/files/{id}/preview.pdf"), "the owner's previews are not theirs");
+        assert!(!allowed(&Method::GET, "/api/files/search"), "nor the owner's search");
+        assert!(!allowed(&Method::GET, "/api/auth/sessions"), "nor a mailbox's sessions");
     }
 }

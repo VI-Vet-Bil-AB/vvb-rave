@@ -131,8 +131,8 @@ export function thumbFit(item: FileEntry, can: ThumbCaps): "cover" | "page" | nu
  * until the thumbnail has loaded (the server may still be making it), and
  * stays when there is none.
  */
-function Thumb({ item, fit }: { item: FileEntry; fit: "cover" | "page" | null }) {
-  const { target, url, onError } = useThumbnail(fit ? fileThumbUrl(item) : null);
+function Thumb({ item, fit, src }: { item: FileEntry; fit: "cover" | "page" | null; src: string }) {
+  const { target, url, onError } = useThumbnail(fit ? src : null);
   const [shown, setShown] = useState<string | null>(null);
   const loaded = !!url && shown === url;
   const icon = <FileTypeIcon type={item.file_type} className="size-12 sm:size-14" />;
@@ -140,7 +140,7 @@ function Thumb({ item, fit }: { item: FileEntry; fit: "cover" | "page" | null })
     // eslint-disable-next-line @next/next/no-img-element -- an API image, not a static asset
     <img
       src={url}
-      data-src={fileThumbUrl(item)}
+      data-src={src}
       alt=""
       decoding="async"
       draggable={false}
@@ -215,6 +215,8 @@ export function FileGrid({
   dropOnFolders = true,
   onMoveInto,
   menuFor,
+  thumbUrl = fileThumbUrl,
+  badge,
 }: {
   items: FileEntry[];
   isMobile: boolean;
@@ -231,6 +233,10 @@ export function FileGrid({
   onMoveInto?: (ids: number[], target: number | null) => void;
   /** The context menu of a tile (desktop); without it the tile's ⋯ actions. */
   menuFor?: (item: FileEntry) => RowMenu;
+  /** Where a file's thumbnail is (My files' own by default; a share's for its recipient). */
+  thumbUrl?: (item: FileEntry) => string;
+  /** A mark on a tile (a share's recipient: *New*). */
+  badge?: (item: FileEntry) => ReactNode;
 }) {
   const t = useTranslations("files");
   const { toggle, selectOne, selectRange, click } = useClickSelect(items, selected, onSelect);
@@ -380,17 +386,21 @@ export function FileGrid({
                   {...dropProps(item)}
                 >
                   <TileFace
-                    thumb={<Thumb item={item} fit={thumbFit(item, thumbsOf)} />}
+                    thumb={<Thumb item={item} fit={thumbFit(item, thumbsOf)} src={thumbUrl(item)} />}
                     name={item.name}
                     meta={meta}
                     extra={
-                      item.tags.length > 0 && (
-                        <span role="img" className="ml-auto flex shrink-0 gap-0.5" aria-label={item.tags.map((x) => x.name).join(", ")}>
-                          {item.tags.slice(0, 4).map((x) => (
-                            <span key={x.id} className="size-2 rounded-full" style={{ backgroundColor: x.color }} title={x.name} />
-                          ))}
-                        </span>
-                      )
+                      <>
+                        {badge?.(item)}
+                        {item.tags.length > 0 && (
+                          <span role="img" className="ml-auto flex shrink-0 items-center gap-0.5" aria-label={item.tags.map((x) => x.name).join(", ")} title={item.tags.map((x) => x.name).join(", ")}>
+                            {item.tags.slice(0, 4).map((x) => (
+                              <span key={x.id} className="size-2 rounded-full" style={{ backgroundColor: x.color }} />
+                            ))}
+                            {item.tags.length > 4 && <span className="text-[10px] leading-none text-muted-foreground">+{item.tags.length - 4}</span>}
+                          </span>
+                        )}
+                      </>
                     }
                   />
                   {showChecks && (
