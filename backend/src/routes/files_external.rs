@@ -984,7 +984,9 @@ pub struct LoginBody {
 
 /// `POST /api/auth/external/login`: sign in as a person outside Rave.
 /// Wrong address, wrong password, a locked-out source, no password yet and
-/// an address that is a mailbox here all get the same 401.
+/// an address that is a mailbox here all get the same 401, after the same
+/// work (an Argon2id check, a lockout count: for an unknown address under
+/// [`ext::UNKNOWN_ACCOUNT`]).
 pub async fn login(
     services: AppServices,
     listener: Option<Extension<ExternalListener>>,
@@ -1034,10 +1036,11 @@ pub async fn login(
         .unwrap_or(false)
         && hash.is_some();
     let Some((u, _)) = found.clone().filter(|_| ok) else {
-        if let Some((u, false)) = found {
-            let src = source.clone();
-            let _ = server_db(&services, move |c| ext::record_failure(c, &u.id, &src, now())).await;
-        }
+        // The same counting for every failure: the account's (or, for an
+        // unknown address, the placeholder's) count for this source.
+        let uid = found.map_or_else(|| ext::UNKNOWN_ACCOUNT.to_string(), |(u, _)| u.id);
+        let src = source.clone();
+        let _ = server_db(&services, move |c| ext::record_failure(c, &uid, &src, now())).await;
         super::auth::log_failed_login(ip, &email, "external_invalid_credentials");
         return super::auth::unauthorized_response();
     };

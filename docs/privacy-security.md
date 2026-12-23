@@ -115,7 +115,8 @@ they are kept away from everything but the files shared with them:
   over an account another user invited. The page takes it out of the address bar at once and
   is `no-referrer` and `noindex`.
 - **Passwords**: 10 to 256 characters, Argon2id. Sign-in answers the same for an unknown
-  address, a wrong password and an account without a password, and takes as long; five wrong
+  address, a wrong password and an account without a password, and does the same work (one
+  Argon2id check, one count of a wrong password, for an unknown address under a placeholder); five wrong
   passwords from one address lock it out of that account for 15 minutes; sign-in, the link and
   password changes are rate-limited per address. Their Argon2id checks share the server-wide cap
   of link passwords (a 503 with `Retry-After` when busy, not counted as a wrong password). Password only: passkeys and two-step

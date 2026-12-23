@@ -800,3 +800,17 @@ async fn no_turn_for_a_password_check_is_a_503_that_counts_nothing() {
     assert_eq!(n, 0);
 }
 
+#[tokio::test]
+async fn a_wrong_password_for_an_unknown_address_is_counted_like_any_other() {
+    let e = env(|_| {}).await;
+    let (s, _, _) = e.json_h(None, "POST", "/api/auth/external/login", Some(json!({ "email": "nobody@outside.example", "password": "wrong password" })), &[("x-test-ip", "10.9.0.1".into())]).await;
+    assert_eq!(s, StatusCode::UNAUTHORIZED);
+    let n: i64 = e
+        .server(|c| {
+            c.query_row("SELECT failed_count FROM external_user_lockouts WHERE user_id = ?1 AND source = '10.9.0.1'", [ext::UNKNOWN_ACCOUNT], |r| r.get(0))
+                .map_err(|e| e.to_string())
+        })
+        .await;
+    assert_eq!(n, 1, "the same database work as a wrong password for an account");
+}
+

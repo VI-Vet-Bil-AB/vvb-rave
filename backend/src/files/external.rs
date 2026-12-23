@@ -37,6 +37,10 @@ pub const MAX_PER_INVITER: i64 = 100;
 pub const MAX_FAILURES: i64 = 5;
 pub const LOCKOUT_SECS: i64 = 900;
 
+/// Whose count a wrong password for an unknown address goes to (no account
+/// id has this shape): so a failed sign-in does the same work either way.
+pub const UNKNOWN_ACCOUNT: &str = "-";
+
 fn sql(e: rusqlite::Error) -> String {
     format!("external users: {e}")
 }
