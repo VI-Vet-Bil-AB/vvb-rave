@@ -8,6 +8,7 @@ import {
   FilePlus,
   FileSpreadsheet,
   FileText,
+  Folder,
   FolderClosed,
   Inbox,
   Keyboard,
@@ -33,8 +34,14 @@ import {
   Users,
 } from "lucide-react";
 import { useDemo } from "@/components/shared/DemoLocked";
+import { formatFolderName } from "@/components/mail/FolderTree";
+import { sharedDisplayName } from "@/components/mail/folderTreeModel";
+import { accountLabels } from "@/components/settings/accounts/model";
 import { useMailNavBadge, type NavBadgeState } from "@/components/shared/NavMarkRead";
 import { useChatConnected } from "@/hooks/useChat";
+import { useDisplayPreferences } from "@/hooks/useDisplayPreferences";
+import { useFolders } from "@/hooks/useFolders";
+import { useFolderSources } from "@/hooks/useFolderSources";
 import { useEditFile } from "@/hooks/useEditor";
 import { useFilesEnabled } from "@/hooks/useFiles";
 import { useNotebookEnabled } from "@/hooks/useNotebook";
@@ -43,6 +50,7 @@ import { focusMailSearch, goToView, openSettingsTab, runViewAction } from "@/lib
 import { useTranslations } from "@/lib/i18n";
 import { EN_MESSAGES } from "@/lib/i18n/messages";
 import { NEW_FILE_KINDS, type NewFileType } from "@/lib/newFiles";
+import { decodeImapUtf7 } from "@/lib/imapUtf7";
 import { availableGroups } from "@/lib/settingsRegistry";
 import type { ShortcutAction } from "@/lib/shortcuts/presets";
 import { useCalendarStore } from "@/stores/useCalendarStore";
@@ -57,7 +65,7 @@ import { useUiStore } from "@/stores/useUiStore";
  * not set up, no Files, the demo's locks) are left out.
  */
 
-export type PaletteGroup = "create" | "actions" | "navigate" | "settings";
+export type PaletteGroup = "create" | "actions" | "navigate" | "folders" | "settings";
 
 /** Commands with their own label and keywords in commandPalette.labels / .keywords. */
 type CommandKey = keyof (typeof EN_MESSAGES)["commandPalette"]["labels"];
@@ -86,9 +94,82 @@ const NEW_FILE: Record<NewFileType, { key: CommandKey; action: "files.newDocumen
   presentation: { key: "newPresentation", action: "files.newPresentation", icon: <Presentation className="size-4" /> },
 };
 
+/** Show a mail folder, as a click on it in the folder list does (a search ends). */
 function goToFolder(folder: string) {
   goToView("mail");
-  useUiStore.getState().setActiveFolder(folder);
+  const ui = useUiStore.getState();
+  ui.clearSearch();
+  ui.setActiveFolder(folder);
+}
+
+/** The folders the Go to commands open already (Inbox, Sent, Drafts, Trash): not listed again. */
+const GO_TO_FOLDERS = new Set(["inbox", "Sent", "Drafts", "Trash"]);
+
+/**
+ * Each mail folder by name, nested ones with their path ("Projects / Alpha"),
+ * a shared mailbox's under its name, and with the inbox shown by account
+ * (Settings → Reading) each connected account's inbox ("Inbox · Work"). From
+ * the folder list and inbox entries the sidebar has loaded already.
+ */
+function usePaletteFolders(): PaletteCommand[] {
+  const t = useTranslations("commandPalette");
+  const en = EN_MESSAGES.commandPalette;
+  const { data } = useFolders();
+  const { data: prefs } = useDisplayPreferences();
+  const folders = data?.folders ?? [];
+  const inbox = folders.find((f) => f.name.toLowerCase() === "inbox")?.name ?? null;
+  const byAccount = prefs?.inbox_by_account !== false;
+  const { data: sources } = useFolderSources(inbox, byAccount);
+
+  const out: PaletteCommand[] = [];
+  const folderWords = [...splitKeywords(t("keywords.folder")), ...splitKeywords(en.keywords.folder)];
+  for (const f of folders) {
+    if (f.attributes.some((a) => a.toLowerCase() === "\\noselect")) continue;
+    if (!f.shared && (GO_TO_FOLDERS.has(f.name) || f.name.toLowerCase() === "inbox")) continue;
+    const raw = decodeImapUtf7(f.name);
+    const parts = f.name.split(f.delimiter || "/").map(decodeImapUtf7);
+    let label: string;
+    if (f.shared) {
+      // shared/<owner> is the mailbox's inbox, its other folders below it.
+      const rest = parts.slice(2);
+      label = [f.shared.mailbox_name, sharedDisplayName(f) ?? (rest.length > 0 ? rest.join(" / ") : raw)].join(" / ");
+    } else {
+      const special = formatFolderName(f.name);
+      label = special !== raw ? special : parts.join(" / ");
+    }
+    out.push({
+      id: `folder:${f.name}`,
+      group: "folders",
+      label,
+      // The server's own name too ("Sent Items", "[Gmail]/Starred").
+      keywords: [...folderWords, raw],
+      icon: <Folder className="size-4" />,
+      run: () => goToFolder(f.name),
+    });
+  }
+
+  if (inbox && byAccount && sources && sources.accounts.length > 0) {
+    const labelOf = accountLabels(sources.accounts);
+    const inboxName = formatFolderName(inbox);
+    const accountWords = [...splitKeywords(t("keywords.accountInbox")), ...splitKeywords(en.keywords.accountInbox)];
+    for (const a of sources.accounts) {
+      out.push({
+        id: `account:${a.id}`,
+        group: "folders",
+        // As the list's title says it.
+        label: `${inboxName} · ${labelOf(a)}`,
+        keywords: [...accountWords, a.name, a.username],
+        icon: <Inbox className="size-4" />,
+        run: () => {
+          goToView("mail");
+          const ui = useUiStore.getState();
+          ui.clearSearch();
+          ui.setActiveSource(inbox, String(a.id));
+        },
+      });
+    }
+  }
+  return out;
 }
 
 /** The commands available now, in the order the palette lists them. */
@@ -105,6 +186,7 @@ export function usePaletteCommands({ toggleTheme, dark }: { toggleTheme: () => v
   const { editorOf } = useEditFile();
   const has = useSettingsRequirements();
   const mailBadge = useMailNavBadge();
+  const folders = usePaletteFolders();
   const en = EN_MESSAGES.commandPalette;
 
   const commands: PaletteCommand[] = [];
@@ -173,6 +255,9 @@ export function usePaletteCommands({ toggleTheme, dark }: { toggleTheme: () => v
   add("goToContacts", "navigate", <Users className="size-4" />, () => goToView("contacts"), "goContacts");
   add("goToTasks", "navigate", <ListTodo className="size-4" />, () => goToView("tasks"), "goTasks");
   add("goToSettings", "navigate", <Settings className="size-4" />, () => goToView("settings"));
+
+  // Mail folders and the accounts' inboxes, by name.
+  commands.push(...folders);
 
   // Settings: each section this account has, by name.
   const settingsWords = [...splitKeywords(t("keywords.settingsSection")), ...splitKeywords(en.keywords.settingsSection)];

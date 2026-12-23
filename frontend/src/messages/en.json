@@ -4449,7 +4449,8 @@
       "actions": "Actions",
       "navigate": "Navigate",
       "settings": "Settings",
-      "search": "Search"
+      "search": "Search",
+      "folders": "Mail folders"
     },
     "labels": {
       "newMail": "New mail",
@@ -4513,7 +4514,9 @@
       "newNote": "notes, notebook, write",
       "todaysNote": "journal, day note, diary",
       "goToNotes": "notebook, journal, trilium",
-      "jumpToNote": "notes, find note, go to note, open note, title"
+      "jumpToNote": "notes, find note, go to note, open note, title",
+      "folder": "folder, mailbox",
+      "accountInbox": "inbox, account"
     },
     "searchMailFor": "Search mail for “{query}”",
     "searchEverythingFor": "Search everything for “{query}”",

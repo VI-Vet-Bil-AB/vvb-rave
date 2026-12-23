@@ -4449,7 +4449,8 @@
       "actions": "Åtgärder",
       "navigate": "Gå till",
       "settings": "Inställningar",
-      "search": "Sök"
+      "search": "Sök",
+      "folders": "E-postmappar"
     },
     "labels": {
       "newMail": "Nytt e-postmeddelande",
@@ -4513,7 +4514,9 @@
       "newNote": "anteckningar, anteckningsbok, skriva",
       "todaysNote": "dagbok, dagsanteckning, journal",
       "goToNotes": "anteckningsbok, dagbok, trilium",
-      "jumpToNote": "anteckningar, hitta anteckning, gå till anteckning, öppna anteckning, titel"
+      "jumpToNote": "anteckningar, hitta anteckning, gå till anteckning, öppna anteckning, titel",
+      "folder": "mapp, brevlåda",
+      "accountInbox": "inkorg, konto"
     },
     "searchMailFor": "Sök i e-post efter ”{query}”",
     "searchEverythingFor": "Sök i allt efter ”{query}”",

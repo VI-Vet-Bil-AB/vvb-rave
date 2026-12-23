@@ -4449,7 +4449,8 @@
       "actions": "Actions",
       "navigate": "Navigation",
       "settings": "Paramètres",
-      "search": "Rechercher"
+      "search": "Rechercher",
+      "folders": "Dossiers de messagerie"
     },
     "labels": {
       "newMail": "Nouvel e-mail",
@@ -4513,7 +4514,9 @@
       "newNote": "notes, carnet, écrire",
       "todaysNote": "journal, note du jour, agenda",
       "goToNotes": "carnet, journal, trilium",
-      "jumpToNote": "notes, trouver une note, aller à une note, ouvrir une note, titre"
+      "jumpToNote": "notes, trouver une note, aller à une note, ouvrir une note, titre",
+      "folder": "dossier, boîte aux lettres",
+      "accountInbox": "boîte de réception, compte"
     },
     "searchMailFor": "Rechercher « {query} » dans les e-mails",
     "searchEverythingFor": "Rechercher « {query} » partout",

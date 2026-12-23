@@ -29,7 +29,10 @@ the words inside attachments, scans and photos.
   Any text also offers *Search mail for "…"* and *Search everything for "…"*, after the commands
   that match it, or first when none does (so `ChatGPT` searches your mail instead of opening
   *Settings › Chat*). Start with `/` to search mail straight away: `/is:unread from:anna` and Enter
-  runs that search in Mail, operators and all.
+  runs that search in Mail, operators and all. Mail folders open by name too, nested ones by their
+  path (*Projects / Alpha*) and a shared mailbox's under its name, and with the inbox shown by
+  account (Settings → Reading) each connected account's inbox by the account's name or address
+  (*Inbox · Work*); like the Settings sections they show once you type.
 - Results as you type, ranked, across all folders, from Rave's own index (Tantivy).
 - Words inside PDF, Word, Excel, PowerPoint, OpenDocument, RTF and text attachments (read by Rave
   itself), and in scanned PDFs, faxes

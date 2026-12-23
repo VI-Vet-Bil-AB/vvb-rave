@@ -4449,7 +4449,8 @@
       "actions": "Toiminnot",
       "navigate": "Siirry",
       "settings": "Asetukset",
-      "search": "Haku"
+      "search": "Haku",
+      "folders": "Sähköpostikansiot"
     },
     "labels": {
       "newMail": "Uusi sähköposti",
@@ -4513,7 +4514,9 @@
       "newNote": "muistiinpanot, muistikirja, kirjoita",
       "todaysNote": "päiväkirja, päivän muistiinpano, journal",
       "goToNotes": "muistikirja, päiväkirja, trilium",
-      "jumpToNote": "muistiinpanot, etsi muistiinpano, siirry muistiinpanoon, avaa muistiinpano, otsikko"
+      "jumpToNote": "muistiinpanot, etsi muistiinpano, siirry muistiinpanoon, avaa muistiinpano, otsikko",
+      "folder": "kansio, postilaatikko",
+      "accountInbox": "saapuneet, tili"
     },
     "searchMailFor": "Hae sähköposteista: ”{query}”",
     "searchEverythingFor": "Hae kaikesta: ”{query}”",

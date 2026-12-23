@@ -4449,7 +4449,8 @@
       "actions": "Aktionen",
       "navigate": "Navigieren",
       "settings": "Einstellungen",
-      "search": "Suchen"
+      "search": "Suchen",
+      "folders": "E-Mail-Ordner"
     },
     "labels": {
       "newMail": "Neue E-Mail",
@@ -4513,7 +4514,9 @@
       "newNote": "notizen, notizbuch, schreiben",
       "todaysNote": "tagebuch, tagesnotiz, journal",
       "goToNotes": "notizbuch, tagebuch, trilium",
-      "jumpToNote": "notizen, notiz finden, zu notiz, notiz öffnen, titel"
+      "jumpToNote": "notizen, notiz finden, zu notiz, notiz öffnen, titel",
+      "folder": "Ordner, Postfach",
+      "accountInbox": "Posteingang, Konto"
     },
     "searchMailFor": "E-Mails nach „{query}“ durchsuchen",
     "searchEverythingFor": "Alles nach „{query}“ durchsuchen",

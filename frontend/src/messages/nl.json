@@ -4449,7 +4449,8 @@
       "actions": "Acties",
       "navigate": "Navigeren",
       "settings": "Instellingen",
-      "search": "Zoeken"
+      "search": "Zoeken",
+      "folders": "E-mailmappen"
     },
     "labels": {
       "newMail": "Nieuwe e-mail",
@@ -4513,7 +4514,9 @@
       "newNote": "notities, notitieboek, schrijven",
       "todaysNote": "dagboek, dagnotitie, journal",
       "goToNotes": "notitieboek, dagboek, trilium",
-      "jumpToNote": "notities, notitie zoeken, naar notitie, notitie openen, titel"
+      "jumpToNote": "notities, notitie zoeken, naar notitie, notitie openen, titel",
+      "folder": "map, mailbox",
+      "accountInbox": "inbox, account"
     },
     "searchMailFor": "E-mails doorzoeken op ‘{query}’",
     "searchEverythingFor": "Alles doorzoeken op ‘{query}’",

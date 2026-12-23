@@ -4449,7 +4449,8 @@
       "actions": "Handlinger",
       "navigate": "Gå til",
       "settings": "Innstillinger",
-      "search": "Søk"
+      "search": "Søk",
+      "folders": "E-postmapper"
     },
     "labels": {
       "newMail": "Ny e-post",
@@ -4513,7 +4514,9 @@
       "newNote": "notater, notatbok, skriv",
       "todaysNote": "dagbok, dagsnotat, journal",
       "goToNotes": "notatbok, dagbok, trilium",
-      "jumpToNote": "notater, finn notat, gå til notat, åpne notat, tittel"
+      "jumpToNote": "notater, finn notat, gå til notat, åpne notat, tittel",
+      "folder": "mappe, postkasse",
+      "accountInbox": "innboks, konto"
     },
     "searchMailFor": "Søk i e-post etter «{query}»",
     "searchEverythingFor": "Søk i alt etter «{query}»",

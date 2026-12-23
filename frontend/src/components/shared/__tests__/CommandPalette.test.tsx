@@ -65,13 +65,30 @@ vi.mock("cmdk", async (importOriginal) => {
   return { Command: CommandRoot, defaultFilter };
 });
 
+type TestFolder = { name: string; delimiter: string | null; attributes: string[]; shared?: { mailbox_id: number; mailbox_name: string; kind?: string; rights: string } };
 const { env, markAllRead } = vi.hoisted(() => ({
-  env: { files: false, chat: false, demo: false, editors: false, unread: 0 },
+  env: {
+    files: false,
+    chat: false,
+    demo: false,
+    editors: false,
+    unread: 0,
+    folders: [] as TestFolder[],
+    accounts: [] as { id: number; name: string; username: string }[],
+    inboxByAccount: true,
+  },
   markAllRead: { fn: (() => {}) as () => void },
 }));
 
 vi.mock("@/hooks/useDisplayPreferences", () => ({
   useUpdateDisplayPreferences: () => ({ mutate: vi.fn() }),
+  useDisplayPreferences: () => ({ data: { inbox_by_account: env.inboxByAccount } }),
+}));
+vi.mock("@/hooks/useFolders", () => ({ useFolders: () => ({ data: { folders: env.folders } }) }));
+vi.mock("@/hooks/useFolderSources", () => ({
+  useFolderSources: (folder: string | null, enabled: boolean) => ({
+    data: folder && enabled ? { accounts: env.accounts.map((a) => ({ ...a, auth: "password", host: "imap.example.com", unread: 0 })), direct_unread: 0, unknown: 0 } : undefined,
+  }),
 }));
 vi.mock("@/hooks/useFiles", () => ({ useFilesEnabled: () => env.files }));
 vi.mock("@/hooks/useNotebook", () => ({ useNotebookEnabled: () => false }));
@@ -145,7 +162,7 @@ const reopen = () => act(() => useUiStore.getState().setCommandPaletteOpen(true)
 describe("CommandPalette", () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    Object.assign(env, { files: false, chat: false, demo: false, editors: false, unread: 0 });
+    Object.assign(env, { files: false, chat: false, demo: false, editors: false, unread: 0, folders: [], accounts: [], inboxByAccount: true });
     useUiStore.setState({
       commandPaletteOpen: true,
       viewMode: "mail",
@@ -340,6 +357,57 @@ describe("CommandPalette", () => {
     expect(shown()).toEqual(["searchMailFor"]);
     fireEvent.click(command("Search mail for “is:unread from:alex”"));
     expect(useUiStore.getState()).toMatchObject({ commandPaletteOpen: false, viewMode: "mail", searchQuery: "is:unread from:alex", searchActive: true });
+  });
+
+  it("opens mail folders (nested ones by their path) and the accounts' inboxes by name", () => {
+    const folder = (name: string, attributes: string[] = []): TestFolder => ({ name, delimiter: "/", attributes });
+    env.folders = [
+      folder("INBOX"),
+      folder("Sent", ["\\Sent"]),
+      folder("Archive", ["\\Archive"]),
+      folder("Projects", ["\\Noselect"]),
+      folder("Projects/Alpha"),
+      { name: "shared/team", delimiter: "/", attributes: [], shared: { mailbox_id: 1, mailbox_name: "Support", kind: "inbox", rights: "send" } },
+    ];
+    env.accounts = [{ id: 7, name: "Work", username: "alex@example.com" }];
+    useUiStore.setState({ viewMode: "calendar", searchActive: true, searchQuery: "old" });
+    render(<CommandPalette />);
+    // Not listed until something is typed.
+    expect(shown().some((id) => id.startsWith("folder:") || id.startsWith("account:"))).toBe(false);
+
+    type("alpha");
+    expect(shown()[0]).toBe("folder:Projects/Alpha");
+    expect(command("Projects / Alpha")).toBeTruthy();
+    fireEvent.click(command("Projects / Alpha"));
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "mail", activeFolder: "Projects/Alpha", searchActive: false });
+
+    reopen();
+    type("work");
+    expect(shown()[0]).toBe("account:7");
+    fireEvent.click(command("Inbox · Work"));
+    expect(useUiStore.getState()).toMatchObject({ activeFolder: "INBOX", activeSource: "7" });
+
+    reopen();
+    type("support");
+    expect(command("Support / Inbox")).toBeTruthy();
+    // Containers without mail, and the folders Go to opens, are not listed.
+    type("proj");
+    expect(shown()).not.toContain("folder:Projects");
+    type("sent");
+    expect(shown()).toContain("goToSent");
+    expect(shown()).not.toContain("folder:Sent");
+    // The account's address finds it too.
+    type("alex@example");
+    expect(shown()[0]).toBe("account:7");
+  });
+
+  it("lists no account inboxes while the inbox is not shown by account", () => {
+    env.folders = [{ name: "INBOX", delimiter: "/", attributes: [] }];
+    env.accounts = [{ id: 7, name: "Work", username: "alex@example.com" }];
+    env.inboxByAccount = false;
+    render(<CommandPalette />);
+    type("work");
+    expect(shown()).not.toContain("account:7");
   });
 
   it("shows each command's key in the shortcut set in use", () => {

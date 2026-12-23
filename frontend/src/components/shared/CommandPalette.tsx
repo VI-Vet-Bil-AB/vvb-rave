@@ -24,7 +24,9 @@ function useResolvedTheme() {
 
 const THEME_STORAGE_KEY = "rav-theme";
 
-const GROUPS: PaletteGroup[] = ["create", "actions", "navigate", "settings"];
+const GROUPS: PaletteGroup[] = ["create", "actions", "navigate", "folders", "settings"];
+/** Shown only once something is typed: the list stays short. */
+const ON_SEARCH: ReadonlySet<PaletteGroup> = new Set(["folders", "settings"]);
 
 /** A search needs this much text (as the mail search and the global search do). */
 const SEARCH_MIN_CHARS = 2;
@@ -58,7 +60,8 @@ const GROUP_CLASS =
 /**
  * The command palette (Ctrl/⌘+P, Ctrl/⌘+Shift+P): every command works from
  * any view (see paletteCommands), with its key in the shortcut set in use.
- * Settings sections show up once something is typed. Typed text always
+ * Mail folders, the accounts' inboxes and the Settings sections show up
+ * once something is typed. Typed text always
  * offers *Search mail for …* and *Search everything for …*: after the
  * commands that match it well, or first when none does (paletteMatch). A
  * leading `/` makes it a mail search (operators included) that Enter runs.
@@ -124,8 +127,7 @@ export function CommandPalette() {
     const searchMail = commands.filter((c) => c.id === "searchMail");
     sections = [{ key: "search", heading: t("groups.search"), items: mailQuery.length >= SEARCH_MIN_CHARS ? [searchMailFor(mailQuery)] : searchMail }];
   } else if (!typed) {
-    // The settings sections only for a search: the list stays short.
-    sections = GROUPS.filter((g) => g !== "settings").flatMap((group) => {
+    sections = GROUPS.filter((g) => !ON_SEARCH.has(g)).flatMap((group) => {
       const items = commands.filter((c) => c.group === group);
       return items.length > 0 ? [{ key: group, heading: heading(group), items }] : [];
     });
