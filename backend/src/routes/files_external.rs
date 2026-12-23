@@ -381,7 +381,7 @@ async fn people_of(services: &AppServices, session: &SessionState) -> Result<Vec
             let share_ids: HashSet<&str> = mine.iter().map(|s| s.id.as_str()).collect();
             let activity = log
                 .iter()
-                .filter(|(sid, detail, _)| sid.as_deref().is_some_and(|s| share_ids.contains(s)) || detail.as_deref().is_some_and(|d| d.starts_with(&u.email)))
+                .filter(|(sid, detail, _)| sid.as_deref().is_some_and(|s| share_ids.contains(s)) || detail.as_deref().is_some_and(|d| about(d, &u.email)))
                 .take(20)
                 .map(|(_, detail, a)| Activity { at: a.at, event: a.event.clone(), detail: detail.clone() })
                 .collect();
@@ -408,6 +408,13 @@ async fn people_of(services: &AppServices, session: &SessionState) -> Result<Vec
             }
         })
         .collect())
+}
+
+/// Whether a log line's detail is about the person with this address: it is
+/// the address, or starts with it and a space (not merely with the same
+/// letters: `a@example.co` is not `a@example.com`).
+fn about(detail: &str, email: &str) -> bool {
+    detail.strip_prefix(email).is_some_and(|rest| rest.is_empty() || rest.starts_with(' '))
 }
 
 /// The inviter's log lines about people outside Rave (newest first):

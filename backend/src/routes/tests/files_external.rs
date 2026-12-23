@@ -369,6 +369,20 @@ async fn invitation_links_never_point_where_the_request_says() {
 }
 
 #[tokio::test]
+async fn activity_of_one_person_leaves_out_an_address_that_only_starts_alike() {
+    let e = env(|_| {}).await;
+    let (a, b) = (e.upload(None, "a.txt", b"a").await, e.upload(None, "b.txt", b"b").await);
+    e.invite(a).await;
+    let longer = format!("{GUEST}.org");
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/{b}/external-shares"), Some(json!({ "name": "Other", "email": longer }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/external-people", None).await;
+    let person = v["people"].as_array().unwrap().iter().find(|p| p["email"] == GUEST).unwrap().clone();
+    let details: Vec<&str> = person["activity"].as_array().unwrap().iter().filter_map(|a| a["detail"].as_str()).collect();
+    assert!(!details.is_empty() && details.iter().all(|d| !d.contains(&longer)), "{details:?}");
+}
+
+#[tokio::test]
 async fn changing_the_password_ends_the_other_sessions() {
     let e = env(|_| {}).await;
     let file = e.upload(None, "a.txt", b"x").await;
