@@ -66,6 +66,17 @@
     <string name="reminder_now">Ora</string>
     <string name="reminder_in_minutes">Tra %1$d min</string>
     <string name="reminder_in_hours">Tra %1$s h</string>
+    <string name="action_mark_read">Segna come letto</string>
+    <string name="action_archive">Archivia</string>
+    <string name="action_delete">Elimina</string>
+    <string name="action_reply">Rispondi</string>
+    <string name="action_reply_hint">Rispondi</string>
+    <string name="action_reply_sent">Risposta inviata</string>
+    <string name="action_snooze">Posticipa di %1$d min</string>
+    <string name="action_done">Fatto</string>
+    <string name="action_failed">Rave non è riuscito a farlo. Riprova nell’app.</string>
+    <string name="action_signed_out_title">Accedi di nuovo a Rave</string>
+    <string name="action_signed_out_text">La sessione è scaduta. Tocca per aprire Rave.</string>
 
     <string name="download_running">Download di %1$s</string>
     <string name="download_done">%1$s scaricato</string>

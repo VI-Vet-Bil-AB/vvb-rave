@@ -65,6 +65,17 @@
     <string name="reminder_now">Nu</string>
     <string name="reminder_in_minutes">Over %1$d min</string>
     <string name="reminder_in_hours">Over %1$s u</string>
+    <string name="action_mark_read">Markeren als gelezen</string>
+    <string name="action_archive">Archiveren</string>
+    <string name="action_delete">Verwijderen</string>
+    <string name="action_reply">Beantwoorden</string>
+    <string name="action_reply_hint">Beantwoorden</string>
+    <string name="action_reply_sent">Antwoord verzonden</string>
+    <string name="action_snooze">%1$d min snoozen</string>
+    <string name="action_done">Klaar</string>
+    <string name="action_failed">Rave kon dat niet doen. Probeer het opnieuw in de app.</string>
+    <string name="action_signed_out_title">Log opnieuw in bij Rave</string>
+    <string name="action_signed_out_text">Je sessie is verlopen. Tik om Rave te openen.</string>
 
     <string name="download_running">%1$s downloaden</string>
     <string name="download_done">%1$s gedownload</string>

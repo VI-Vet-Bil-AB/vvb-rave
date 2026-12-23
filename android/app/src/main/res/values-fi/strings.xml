@@ -65,6 +65,17 @@
     <string name="reminder_now">Nyt</string>
     <string name="reminder_in_minutes">%1$d min kuluttua</string>
     <string name="reminder_in_hours">%1$s t kuluttua</string>
+    <string name="action_mark_read">Merkitse luetuksi</string>
+    <string name="action_archive">Arkistoi</string>
+    <string name="action_delete">Poista</string>
+    <string name="action_reply">Vastaa</string>
+    <string name="action_reply_hint">Vastaa</string>
+    <string name="action_reply_sent">Vastaus lähetetty</string>
+    <string name="action_snooze">Torkku %1$d min</string>
+    <string name="action_done">Valmis</string>
+    <string name="action_failed">Rave ei voinut tehdä sitä. Yritä uudelleen sovelluksessa.</string>
+    <string name="action_signed_out_title">Kirjaudu Raveen uudelleen</string>
+    <string name="action_signed_out_text">Istuntosi on päättynyt. Avaa Rave napauttamalla.</string>
 
     <string name="download_running">Ladataan %1$s</string>
     <string name="download_done">Ladattu %1$s</string>

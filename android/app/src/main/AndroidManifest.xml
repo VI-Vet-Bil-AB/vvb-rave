@@ -122,6 +122,11 @@
             android:name=".push.NotificationDismissed"
             android:exported="false" />
 
+        <!-- A notification's button (Mark as read, Reply, Snooze, ...), and a snoozed reminder due again. -->
+        <receiver
+            android:name=".push.NotificationActionReceiver"
+            android:exported="false" />
+
         <service
             android:name=".push.RaveMessagingService"
             android:exported="false">
