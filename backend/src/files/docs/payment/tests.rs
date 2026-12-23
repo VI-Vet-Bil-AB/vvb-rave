@@ -388,3 +388,27 @@ fn invoices_get_their_payment_details_once_their_text_is_read() {
     crate::files::docs::auto::process_one(&c, g, "Kvitto\nAtt betala 100,00 kr", today, 6).unwrap();
     assert!(ds::values(&c, g).unwrap().is_empty());
 }
+
+// --- Found: sources, strength, kept for the details ------------------------
+
+#[test]
+fn each_value_says_where_it_came_from_and_strength_needs_an_anchor_and_a_sum_or_date() {
+    let text = "Förfallodatum 2026-12-30\nOCR 1234567890128\n# 9876543210 #   1250 00   0 >   50505056 #41#\n";
+    let f = read_found(text, &[], today());
+    assert_eq!(f.sources.account, Some(Source::Slip));
+    assert_eq!(f.sources.amount, Some(Source::Slip));
+    assert_eq!(f.sources.reference, Some(Source::Text));
+    assert_eq!(f.sources.due_date, Some(Source::Text));
+    assert!(f.strong());
+    let qr = r#"{"uqr":1,"ddt":"20261231","due":1300,"pt":"BG","acc":"123-4566"}"#.to_string();
+    let f = read_found("", &[qr], today());
+    assert_eq!((f.sources.account, f.sources.due_date), (Some(Source::Qr), Some(Source::Qr)));
+    assert!(f.strong());
+    // A checked account in the text with an amount: strong.
+    assert!(read_found("Bankgiro 5050-5056\nAtt betala 99,00 kr", &[], today()).strong());
+    // An amount alone, or a reference from the text with it: weak.
+    assert!(!read_found("Att betala 99,00 kr", &[], today()).strong());
+    assert!(!read_found("OCR 1234567890128\nAtt betala 99,00 kr", &[], today()).strong());
+    // An account without an amount or a due date: weak.
+    assert!(!read_found("Bankgiro 5050-5056", &[], today()).strong());
+}

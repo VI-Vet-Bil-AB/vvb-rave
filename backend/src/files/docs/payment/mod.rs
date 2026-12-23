@@ -106,19 +106,6 @@ impl Details {
     pub fn is_empty(&self) -> bool {
         self.due_date.is_none() && self.amount.is_none() && self.account.is_none() && self.reference.is_none() && self.payee.is_none()
     }
-
-    /// Per field, the first that has it.
-    pub fn merge(parts: impl IntoIterator<Item = Details>) -> Details {
-        let mut out = Details::default();
-        for p in parts {
-            out.due_date = out.due_date.or(p.due_date);
-            out.amount = out.amount.or(p.amount);
-            out.account = out.account.or(p.account);
-            out.reference = out.reference.or(p.reference);
-            out.payee = out.payee.or(p.payee);
-        }
-        out
-    }
 }
 
 /// A due date not years from `today`.
@@ -130,20 +117,97 @@ fn date_at_start(s: &str, today: NaiveDate) -> Option<NaiveDate> {
     super::date::at_start(s, today)
 }
 
+/// Where a value was found.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Source {
+    /// A QR code (EPC/GiroCode, the Swedish invoice QR).
+    Qr,
+    /// The payment slip's machine line.
+    Slip,
+    /// The text (after a label, or an IBAN/RF found anywhere).
+    Text,
+}
+
+impl Source {
+    pub fn key(self) -> &'static str {
+        match self {
+            Source::Qr => "qr",
+            Source::Slip => "slip",
+            Source::Text => "text",
+        }
+    }
+}
+
+/// Per field, where its value was found.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Sources {
+    pub due_date: Option<Source>,
+    pub amount: Option<Source>,
+    pub account: Option<Source>,
+    pub reference: Option<Source>,
+    pub payee: Option<Source>,
+}
+
+/// The details found and where each came from.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Found {
+    pub details: Details,
+    pub sources: Sources,
+}
+
+impl Found {
+    /// Per field, the first part that has it.
+    fn merge(parts: Vec<(Source, Details)>) -> Found {
+        let mut out = Found::default();
+        for (src, p) in parts {
+            macro_rules! take {
+                ($f:ident) => {
+                    if out.details.$f.is_none() && p.$f.is_some() {
+                        out.details.$f = p.$f;
+                        out.sources.$f = Some(src);
+                    }
+                };
+            }
+            take!(due_date);
+            take!(amount);
+            take!(account);
+            take!(reference);
+            take!(payee);
+        }
+        out
+    }
+
+    /// Strong enough to be written to the fields without asking, whatever
+    /// the document's type: an account (every detector checks its check
+    /// digits) or a value from a QR code or the payment slip's line, and
+    /// an amount or a due date with it.
+    pub fn strong(&self) -> bool {
+        let s = &self.sources;
+        let machine = [s.due_date, s.amount, s.account, s.reference, s.payee].iter().any(|x| matches!(x, Some(Source::Qr | Source::Slip)));
+        (self.details.account.is_some() || machine) && (self.details.amount.is_some() || self.details.due_date.is_some())
+    }
+}
+
 /// The payment details of an invoice whose text is `text` and whose QR
 /// codes say `qr_codes` (their decoded texts), each field from the first
 /// detector that has it.
+#[cfg(test)]
 pub fn read(text: &str, qr_codes: &[String], today: NaiveDate) -> Details {
+    read_found(text, qr_codes, today).details
+}
+
+/// [`read`], with where each value came from.
+pub fn read_found(text: &str, qr_codes: &[String], today: NaiveDate) -> Found {
     let text = match text.char_indices().nth(MAX_TEXT) {
         Some((i, _)) => &text[..i],
         None => text,
     };
-    let mut parts: Vec<Details> = qr_codes.iter().filter_map(|p| qr::read(p, today)).collect();
+    let mut parts: Vec<(Source, Details)> = qr_codes.iter().filter_map(|p| qr::read(p, today)).map(|d| (Source::Qr, d)).collect();
     if !text.trim().is_empty() {
-        parts.push(slip::read(text));
-        parts.push(text::giro(text));
-        parts.push(text::iban_rf(text));
-        parts.push(text::labelled(text, today));
+        parts.push((Source::Slip, slip::read(text)));
+        parts.push((Source::Text, text::giro(text)));
+        parts.push((Source::Text, text::iban_rf(text)));
+        parts.push((Source::Text, text::labelled(text, today)));
     }
-    Details::merge(parts)
+    Found::merge(parts)
 }
