@@ -5071,7 +5071,8 @@
       "externalInviteInvalid": "Este link não funciona mais. Peça um novo.",
       "externalBadPassword": "A senha deve ter de 10 a 256 caracteres.",
       "externalMixedBrowser": "Este navegador está conectado com outro tipo de conta. Saia dela primeiro, ou use outro navegador.",
-      "externalMailFailed": "Não foi possível enviar o e-mail.",
+      "externalMailFailed": "Não foi possível enviar o e-mail: {detail}",
+      "externalNoSender": "Não foi possível enviar o convite: não há nenhum servidor para enviá-lo. Defina um servidor para o seu endereço padrão em Enviar por, em Configurações → Identidades de remetente.",
       "externalBusy": "O servidor está ocupado. Tente novamente daqui a pouco.",
       "externalResendLimit": "O convite acabou de ser enviado várias vezes. Aguarde alguns minutos antes de enviá-lo novamente."
     }
@@ -7836,7 +7837,11 @@
       "email": "Endereço de e-mail",
       "invite": "Compartilhar",
       "invited": "Compartilhado com {email}. Um e-mail está a caminho.",
-      "notSent": "Compartilhado com {email}, mas não foi possível enviar o e-mail. Tente Enviar o link novamente em Configurações → Compartilhamento.",
+      "notSent": "Compartilhado com {email}, mas não foi possível enviar o convite: {reason}. Use Enviar o link novamente em Configurações → Compartilhamento quando o e-mail estiver funcionando.",
+      "mailReason": {
+        "noSender": "não há nenhum servidor para enviá-lo (defina um servidor para o seu endereço padrão em Enviar por, em Configurações → Identidades de remetente)",
+        "failed": "o servidor de e-mail não o aceitou"
+      },
       "stopSharing": "Parar de compartilhar",
       "tagsMaySet": "Etiquetas que pode marcar:",
       "status": {

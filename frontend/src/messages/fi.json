@@ -5071,7 +5071,8 @@
       "externalInviteInvalid": "Linkki ei enää toimi. Pyydä uusi.",
       "externalBadPassword": "Salasanan on oltava 10–256 merkkiä.",
       "externalMixedBrowser": "Selain on kirjautunut toisenlaisella tilillä. Kirjaudu siitä ensin ulos tai käytä toista selainta.",
-      "externalMailFailed": "Sähköpostia ei voitu lähettää.",
+      "externalMailFailed": "Sähköpostia ei voitu lähettää: {detail}",
+      "externalNoSender": "Kutsua ei voitu lähettää: lähettämiseen ei ole palvelinta. Anna oletusosoitteellesi palvelin kohdassa Lähetystapa, Asetukset → Lähettäjäidentiteetit.",
       "externalBusy": "Palvelin on varattu. Yritä hetken kuluttua uudelleen.",
       "externalResendLimit": "Kutsu on juuri lähetetty useita kertoja. Odota muutama minuutti ennen kuin lähetät sen uudelleen."
     }
@@ -7836,7 +7837,11 @@
       "email": "Sähköpostiosoite",
       "invite": "Jaa",
       "invited": "Jaettu osoitteeseen {email}. Sähköposti on matkalla.",
-      "notSent": "Jaettu osoitteeseen {email}, mutta sähköpostia ei voitu lähettää. Kokeile Lähetä linkki uudelleen kohdassa Asetukset → Jakaminen.",
+      "notSent": "Jaettu osoitteeseen {email}, mutta kutsua ei voitu lähettää: {reason}. Käytä Lähetä linkki uudelleen -toimintoa kohdassa Asetukset → Jakaminen, kun sähköposti toimii.",
+      "mailReason": {
+        "noSender": "lähettämiseen ei ole palvelinta (anna oletusosoitteellesi palvelin kohdassa Lähetystapa, Asetukset → Lähettäjäidentiteetit)",
+        "failed": "sähköpostipalvelin ei ottanut sitä vastaan"
+      },
       "stopSharing": "Lopeta jakaminen",
       "tagsMaySet": "Tunnisteet, joita hän voi asettaa:",
       "status": {

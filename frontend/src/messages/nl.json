@@ -5071,7 +5071,8 @@
       "externalInviteInvalid": "Deze link werkt niet meer. Vraag om een nieuwe.",
       "externalBadPassword": "Het wachtwoord moet 10 tot 256 tekens lang zijn.",
       "externalMixedBrowser": "Deze browser is aangemeld met een ander soort account. Meld je daar eerst af, of gebruik een andere browser.",
-      "externalMailFailed": "De e-mail kon niet worden verstuurd.",
+      "externalMailFailed": "De e-mail kon niet worden verstuurd: {detail}",
+      "externalNoSender": "De uitnodiging kon niet worden verstuurd: er is geen server om hem via te versturen. Geef je standaardadres een server bij Verzenden via in Instellingen → Afzenderidentiteiten.",
       "externalBusy": "De server is bezet. Probeer het zo meteen opnieuw.",
       "externalResendLimit": "De uitnodiging is net meerdere keren verstuurd. Wacht een paar minuten voordat je hem opnieuw verstuurt."
     }
@@ -7836,7 +7837,11 @@
       "email": "E-mailadres",
       "invite": "Delen",
       "invited": "Gedeeld met {email}. Er is een e-mail onderweg.",
-      "notSent": "Gedeeld met {email}, maar de e-mail kon niet worden verstuurd. Probeer Link opnieuw sturen in Instellingen → Delen.",
+      "notSent": "Gedeeld met {email}, maar de uitnodiging kon niet worden verstuurd: {reason}. Gebruik Link opnieuw sturen in Instellingen → Delen zodra mail werkt.",
+      "mailReason": {
+        "noSender": "er is geen server om hem via te versturen (geef je standaardadres een server bij Verzenden via in Instellingen → Afzenderidentiteiten)",
+        "failed": "de mailserver heeft hem niet aangenomen"
+      },
       "stopSharing": "Stoppen met delen",
       "tagsMaySet": "Labels die ze mogen zetten:",
       "status": {

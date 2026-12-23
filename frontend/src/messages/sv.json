@@ -5071,7 +5071,8 @@
       "externalInviteInvalid": "Länken fungerar inte längre. Be om en ny.",
       "externalBadPassword": "Lösenordet måste vara 10 till 256 tecken.",
       "externalMixedBrowser": "Webbläsaren är inloggad med en annan sorts konto. Logga ut från det först, eller använd en annan webbläsare.",
-      "externalMailFailed": "Mejlet kunde inte skickas.",
+      "externalMailFailed": "Mejlet kunde inte skickas: {detail}",
+      "externalNoSender": "Inbjudan kunde inte mejlas: det finns ingen server att skicka genom. Ge din standardadress en server under Skicka via i Inställningar → Avsändaridentiteter.",
       "externalBusy": "Servern är upptagen. Försök igen om en stund.",
       "externalResendLimit": "Inbjudan har skickats flera gånger nyss. Vänta några minuter innan du skickar den igen."
     }
@@ -7836,7 +7837,11 @@
       "email": "E-postadress",
       "invite": "Dela",
       "invited": "Delat med {email}. Ett mejl är på väg.",
-      "notSent": "Delat med {email}, men mejlet kunde inte skickas. Prova Skicka länken igen under Inställningar → Delning.",
+      "notSent": "Delat med {email}, men inbjudan kunde inte mejlas: {reason}. Använd Skicka länken igen under Inställningar → Delning när mejlen fungerar.",
+      "mailReason": {
+        "noSender": "det finns ingen server att skicka genom (ge din standardadress en server under Skicka via i Inställningar → Avsändaridentiteter)",
+        "failed": "e-postservern tog inte emot det"
+      },
       "stopSharing": "Sluta dela",
       "tagsMaySet": "Taggar de får sätta:",
       "status": {

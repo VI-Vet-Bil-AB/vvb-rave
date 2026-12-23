@@ -583,6 +583,14 @@ link to choose a password. The link works once, for 7 days; *Send link again* ma
 and the old one stops working, which is also what to do when they forget their password. The
 link is only ever in the mail, never shown to you, so mail must work for this.
 
+The invitation, and the note when you share more with someone who has one, goes out as your own
+mail does: from your login address through Rave's SMTP server (`SMTP_HOST`) or that address's
+own *Send through* server (Settings → Sender identities); on a server without `SMTP_HOST`, when
+the login address has no *Send through* of its own, from your default sender identity through
+its *Send through* server, with its name and Reply-To. When it cannot be sent the share is made
+anyway, and the Share dialog says why (no server to send through, or the mail server's reply);
+use *Send link again* in Settings → Sharing once mail works.
+
 - **What they see**: on `https://<your Rave>/guest` they sign in with their email address and
   password and see only *Shared with you*: the items shared with them, the folders inside, a
   download of each file, and their settings (language, theme, password, sign out). No mail,

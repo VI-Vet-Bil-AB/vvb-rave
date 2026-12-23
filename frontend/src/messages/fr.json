@@ -5071,7 +5071,8 @@
       "externalInviteInvalid": "Ce lien ne fonctionne plus. Demandez-en un nouveau.",
       "externalBadPassword": "Le mot de passe doit comporter de 10 à 256 caractères.",
       "externalMixedBrowser": "Ce navigateur est connecté avec un autre type de compte. Déconnectez-vous d'abord, ou utilisez un autre navigateur.",
-      "externalMailFailed": "L'e-mail n'a pas pu être envoyé.",
+      "externalMailFailed": "L’e-mail n’a pas pu être envoyé : {detail}",
+      "externalNoSender": "L’invitation n’a pas pu être envoyée : aucun serveur ne permet de l’envoyer. Donnez un serveur à votre adresse par défaut sous Envoyer via, dans Paramètres → Identités d’expéditeur.",
       "externalBusy": "Le serveur est occupé. Réessayez dans un instant.",
       "externalResendLimit": "L’invitation vient d’être envoyée plusieurs fois. Attendez quelques minutes avant de la renvoyer."
     }
@@ -7836,7 +7837,11 @@
       "email": "Adresse e-mail",
       "invite": "Partager",
       "invited": "Partagé avec {email}. Un e-mail est en route.",
-      "notSent": "Partagé avec {email}, mais l'e-mail n'a pas pu être envoyé. Essayez Renvoyer le lien dans Paramètres → Partage.",
+      "notSent": "Partagé avec {email}, mais l’invitation n’a pas pu être envoyée : {reason}. Utilisez Renvoyer le lien dans Paramètres → Partage une fois l’envoi d’e-mails rétabli.",
+      "mailReason": {
+        "noSender": "aucun serveur ne permet de l’envoyer (donnez un serveur à votre adresse par défaut sous Envoyer via, dans Paramètres → Identités d’expéditeur)",
+        "failed": "le serveur de messagerie ne l’a pas acceptée"
+      },
       "stopSharing": "Arrêter le partage",
       "tagsMaySet": "Étiquettes qu'elle peut poser :",
       "status": {

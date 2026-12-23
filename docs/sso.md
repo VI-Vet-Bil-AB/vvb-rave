@@ -220,7 +220,10 @@ has still never signed in and has no data; otherwise only the invitation is
 revoked and the administrator is told the account was kept. Creating a new invitation for the same
 login revokes the previous pending one, and disabling or deleting a user
 revokes their pending invitations (from the web administration and the
-command-line tools). When the invitation email cannot be sent (no SMTP
+command-line tools). The invitation email goes out as the administrator's own
+mail does: from their login address through `SMTP_HOST` or that address's
+*Send through* server, else (no `SMTP_HOST`) from their default sender identity
+through its *Send through* server. When it cannot be sent (no SMTP
 transport is available or sending fails), the invitation is still created and
 the administrator is shown the link in the confirmation dialog to copy and
 share securely; the same dialog always shows the link once.

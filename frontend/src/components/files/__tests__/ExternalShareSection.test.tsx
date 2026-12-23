@@ -8,6 +8,8 @@ import type { Person } from "@/types/externalPeople";
 import { ExternalShareSection } from "../ExternalShareSection";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn() }));
+const toast = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.fn() }));
+vi.mock("sonner", () => ({ toast }));
 vi.mock("@/lib/api", () => ({ apiGet: api.get, apiPost: api.post, apiPut: api.put, apiPatch: vi.fn(), apiDelete: api.del, apiLinkUrl: (p: string) => p }));
 
 function wrap(ui: ReactNode) {
@@ -47,6 +49,31 @@ describe("Share dialog → Share with someone outside Rave", () => {
     fireEvent.click(screen.getByRole("button", { name: /^Share$/ }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/files/9/external-shares", { name: "New Person", email: "new@example.net" }));
     expect(document.body.textContent).not.toMatch(/invite=/);
+  });
+
+  it("says why the invitation was not mailed when nothing can send it", async () => {
+    api.post.mockResolvedValue({ person, sent: false, mailError: { code: "FILES_EXTERNAL_NO_SENDER" } });
+    wrap(<ExternalShareSection item={{ id: 9, name: "Receipts" }} shares={[]} />);
+    fireEvent.change(screen.getByTestId("share-external-name"), { target: { value: "Bea Books" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Email address" }), { target: { value: "books@example.net" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Share$/ }));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+    const text = toast.warning.mock.calls[0][0] as string;
+    expect(text).toContain("Shared with books@example.net, but the invitation could not be mailed: there is no server to send it through");
+    expect(text).toContain("Send link again");
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it("gives the mail server's reason when sending failed", async () => {
+    api.post.mockResolvedValue({ person, sent: false, mailError: { code: "FILES_EXTERNAL_MAIL_FAILED", detail: "Rejected by server: 550 relay denied." } });
+    wrap(<ExternalShareSection item={{ id: 9, name: "Receipts" }} shares={[]} />);
+    fireEvent.change(screen.getByTestId("share-external-name"), { target: { value: "Bea Books" } });
+    fireEvent.change(screen.getByRole("textbox", { name: "Email address" }), { target: { value: "books@example.net" } });
+    fireEvent.click(screen.getByRole("button", { name: /^Share$/ }));
+    await waitFor(() => expect(toast.warning).toHaveBeenCalled());
+    expect(toast.warning.mock.calls[0][0]).toBe(
+      "Shared with books@example.net, but the invitation could not be mailed: Rejected by server: 550 relay denied. Use Send link again in Settings → Sharing once mail works.",
+    );
   });
 
   it("lists the person's share with its status and lets the owner pick allowed tags", async () => {

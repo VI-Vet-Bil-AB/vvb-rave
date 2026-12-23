@@ -11,7 +11,7 @@ import { useTags } from "@/hooks/useTags";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import type { ShareEntry } from "@/types/files";
-import type { Person } from "@/types/externalPeople";
+import type { InviteMailError, Person } from "@/types/externalPeople";
 
 /**
  * *Share with someone outside Rave* in a file's or folder's Share dialog:
@@ -36,11 +36,18 @@ export function ExternalShareSection({ item, shares }: { item: { id: number; nam
           setName("");
           setEmail("");
           if (r.sent) toast.success(t("invited", { email: r.person.email }));
-          else toast.warning(t("notSent", { email: r.person.email }));
+          // Shared, not mailed: say why, and keep it up long enough to read.
+          else toast.warning(t("notSent", { email: r.person.email, reason: mailReason(r.mailError) }), { duration: 20_000 });
         },
         onError: (err) => toast.error(errorMessage(err)),
       },
     );
+  };
+
+  const mailReason = (e: InviteMailError | undefined): string => {
+    if (e?.code === "FILES_EXTERNAL_NO_SENDER") return t("mailReason.noSender");
+    const detail = e?.detail?.trim().replace(/[.\s]+$/, "");
+    return detail || t("mailReason.failed");
   };
 
   const personOf = (login: string): Person | undefined => people.data?.people.find((p) => p.email === login);

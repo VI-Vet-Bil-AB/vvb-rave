@@ -204,6 +204,10 @@ pub mod codes {
     pub const EXTERNAL_MIXED_BROWSER: &str = "FILES_EXTERNAL_MIXED_BROWSER";
     /// The invitation email could not be sent (account and share are there).
     pub const EXTERNAL_MAIL_FAILED: &str = "FILES_EXTERNAL_MAIL_FAILED";
+    /// No way to mail them from the inviter: no server-wide SMTP server, and
+    /// neither the login address nor the default identity has a Send
+    /// through of its own (account and share are there).
+    pub const EXTERNAL_NO_SENDER: &str = "FILES_EXTERNAL_NO_SENDER";
     /// Too many password checks at once on the server: try again shortly
     /// (503 with Retry-After, `files::password_checks`).
     pub const EXTERNAL_BUSY: &str = "FILES_EXTERNAL_BUSY";
