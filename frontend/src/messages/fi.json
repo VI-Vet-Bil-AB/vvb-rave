@@ -3276,7 +3276,9 @@
       "archiveDescription": "Muuta kansio ja sen alikansiot tunnisteiksi: niiden viestit saavat tunnisteet ja siirtyvät arkistokansioon, ja tyhjentyneet kansiot poistetaan.",
       "archiveNoFolders": "Ei kansioita, jotka voisi arkistoida tunnisteina.",
       "archiveFolder": "Kansio",
-      "archiveButton": "Arkistoi tunnisteina…"
+      "archiveButton": "Arkistoi tunnisteina…",
+      "fileCount": "{count, plural, one {# tiedosto} other {# tiedostoa}}",
+      "noteCount": "{count, plural, one {# muistiinpano} other {# muistiinpanoa}}"
     },
     "about": {
       "title": "Tietoja Ravesta",
@@ -4097,7 +4099,10 @@
     "localOnly": "Tämä postipalvelin ei salli tunnisteita (IMAP-avainsanoja) tässä kansiossa. Tunniste säilytetään vain Ravessa; muut sähköpostiohjelmat eivät näe sitä.",
     "noMatches": "Ei sopivia tunnisteita",
     "noTagsYet": "Ei vielä tunnisteita",
-    "tags": "Tunnisteet"
+    "tags": "Tunnisteet",
+    "findLabel": "Etsi tunniste",
+    "findPlaceholder": "Etsi tunniste…",
+    "moreElsewhere": "{count, plural, one {# tunniste lisää on käytössä muualla: kirjoita löytääksesi sen} other {# tunnistetta lisää on käytössä muualla: kirjoita löytääksesi ne}}"
   },
   "moveTo": {
     "moveTo": "Siirrä kohteeseen...",

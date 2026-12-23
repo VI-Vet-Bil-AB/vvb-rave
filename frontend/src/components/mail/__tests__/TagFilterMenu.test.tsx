@@ -212,3 +212,42 @@ describe("BulkActionBar (a selection, or the row under the cursor)", () => {
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 });
+
+describe("tags used elsewhere", () => {
+  // Work: on messages; Receipts: only on files; Ideas: only on notes; Fresh: nowhere yet.
+  const SCOPED = [
+    { id: "t1", name: "Receipts", color: "#0a0", message_count: 0, file_count: 4, note_count: 0 },
+    { id: "t2", name: "Work", color: "#00a", message_count: 3, file_count: 0, note_count: 0 },
+    { id: "t3", name: "Ideas", color: "#a00", message_count: 0, file_count: 0, note_count: 2 },
+    { id: "t4", name: "Fresh", color: "#aaa", message_count: 0, file_count: 0, note_count: 0 },
+  ] as Tag[];
+
+  beforeEach(() => {
+    m.tags = SCOPED;
+    m.applied = [];
+  });
+
+  it("lists Mail's tags and new ones until something is typed, then every tag", () => {
+    openPicker();
+    expect(options()).toEqual(["Work", "Fresh"]);
+    expect(screen.getByTestId("tags-elsewhere").textContent).toBe("2 more tags are used elsewhere: type to find them");
+    fireEvent.change(field(), { target: { value: "e" } });
+    expect(options()).toEqual(["Receipts", "Ideas", "Fresh", "Create tag “e”"]);
+    expect(screen.queryByTestId("tags-elsewhere")).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: "Receipts" }));
+    expect(m.addTag).toHaveBeenCalledWith({ tagId: "t1", messageUid: 7, messageFolder: "INBOX" });
+  });
+
+  it("keeps a tag the message has, wherever else it is used", () => {
+    m.applied = [{ id: "t3" }];
+    openPicker();
+    expect(options()).toEqual(["Work", "Ideas", "Fresh"]);
+    expect(screen.getByTestId("tags-elsewhere").textContent).toBe("1 more tag is used elsewhere: type to find it");
+  });
+
+  it("does not offer Create for a tag used only elsewhere", () => {
+    openPicker();
+    fireEvent.change(field(), { target: { value: "receipts" } });
+    expect(options()).toEqual(["Receipts"]);
+  });
+});

@@ -3276,7 +3276,9 @@
       "archiveDescription": "Einen Ordner und seine Unterordner in Tags umwandeln: Ihre Nachrichten erhalten die Tags und werden in den Archivordner verschoben, und die geleerten Ordner werden gelöscht.",
       "archiveNoFolders": "Keine Ordner, die als Tags archiviert werden können.",
       "archiveFolder": "Ordner",
-      "archiveButton": "Als Tags archivieren…"
+      "archiveButton": "Als Tags archivieren…",
+      "fileCount": "{count, plural, one {# Datei} other {# Dateien}}",
+      "noteCount": "{count, plural, one {# Notiz} other {# Notizen}}"
     },
     "about": {
       "title": "Über Rave",
@@ -4097,7 +4099,10 @@
     "localOnly": "Dieser Mailserver erlaubt in diesem Ordner keine Tags (IMAP-Schlüsselwörter). Der Tag wird nur in Rave gespeichert; andere Mailprogramme sehen ihn nicht.",
     "noMatches": "Keine passenden Tags",
     "noTagsYet": "Noch keine Tags",
-    "tags": "Tags"
+    "tags": "Tags",
+    "findLabel": "Tag suchen",
+    "findPlaceholder": "Tag suchen…",
+    "moreElsewhere": "{count, plural, one {# weiteres Tag wird anderswo verwendet: tippen, um es zu finden} other {# weitere Tags werden anderswo verwendet: tippen, um sie zu finden}}"
   },
   "moveTo": {
     "moveTo": "Verschieben nach...",

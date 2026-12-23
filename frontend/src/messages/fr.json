@@ -3276,7 +3276,9 @@
       "archiveDescription": "Transformer un dossier et ses sous-dossiers en étiquettes : leurs messages reçoivent les étiquettes et sont déplacés dans le dossier d’archives, puis les dossiers vidés sont supprimés.",
       "archiveNoFolders": "Aucun dossier ne peut être archivé sous forme d’étiquettes.",
       "archiveFolder": "Dossier",
-      "archiveButton": "Archiver sous forme d’étiquettes…"
+      "archiveButton": "Archiver sous forme d’étiquettes…",
+      "fileCount": "{count, plural, one {# fichier} other {# fichiers}}",
+      "noteCount": "{count, plural, one {# note} other {# notes}}"
     },
     "about": {
       "title": "À propos de Rave",
@@ -4097,7 +4099,10 @@
     "localOnly": "Ce serveur de messagerie n’autorise pas les étiquettes (mots-clés IMAP) dans ce dossier. L’étiquette est conservée uniquement dans Rave ; les autres logiciels de messagerie ne la verront pas.",
     "noMatches": "Aucune étiquette ne correspond",
     "noTagsYet": "Aucune étiquette pour l’instant",
-    "tags": "Étiquettes"
+    "tags": "Étiquettes",
+    "findLabel": "Chercher une étiquette",
+    "findPlaceholder": "Chercher une étiquette…",
+    "moreElsewhere": "{count, plural, one {# autre étiquette est utilisée ailleurs : tapez pour la trouver} other {# autres étiquettes sont utilisées ailleurs : tapez pour les trouver}}"
   },
   "moveTo": {
     "moveTo": "Déplacer vers…",

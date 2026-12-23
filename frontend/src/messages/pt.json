@@ -3276,7 +3276,9 @@
       "archiveDescription": "Transformar uma pasta e as subpastas dela em marcadores: as mensagens recebem os marcadores e vão para a pasta de arquivo, e as pastas esvaziadas são excluídas.",
       "archiveNoFolders": "Nenhuma pasta que possa ser arquivada como marcadores.",
       "archiveFolder": "Pasta",
-      "archiveButton": "Arquivar como marcadores…"
+      "archiveButton": "Arquivar como marcadores…",
+      "fileCount": "{count, plural, one {# arquivo} other {# arquivos}}",
+      "noteCount": "{count, plural, one {# nota} other {# notas}}"
     },
     "about": {
       "title": "Sobre o Rave",
@@ -4097,7 +4099,10 @@
     "localOnly": "Este servidor de e-mail não permite marcadores (palavras-chave IMAP) nesta pasta. O marcador fica salvo só no Rave; outros programas de e-mail não vão vê-lo.",
     "noMatches": "Nenhum marcador corresponde",
     "noTagsYet": "Nenhum marcador ainda",
-    "tags": "Marcadores"
+    "tags": "Marcadores",
+    "findLabel": "Buscar um marcador",
+    "findPlaceholder": "Buscar um marcador…",
+    "moreElsewhere": "{count, plural, one {Mais # marcador é usado em outro lugar: digite para encontrá-lo} other {Mais # marcadores são usados em outros lugares: digite para encontrá-los}}"
   },
   "moveTo": {
     "moveTo": "Mover para...",

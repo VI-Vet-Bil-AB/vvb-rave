@@ -64,6 +64,13 @@ function patchTagged(
 ): void {
   const tag = queryClient.getQueryData<ListTagsResponse>(["tags"])?.tags.find((t) => t.id === tagId);
   if (!tag) return;
+  if (add && tag.message_count === 0) {
+    // A tag used only in Files or Notes so far shows in Mail's lists at once
+    // (the server's count follows).
+    queryClient.setQueryData<ListTagsResponse>(["tags"], (old) =>
+      old && { tags: old.tags.map((t) => (t.id === tagId ? { ...t, message_count: messages.length } : t)) },
+    );
+  }
   const messageTag = toMessageTag(tag);
   const byFolder = new Map<string, Set<number>>();
   for (const { uid, folder } of messages) {
