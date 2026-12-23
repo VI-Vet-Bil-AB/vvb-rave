@@ -5088,7 +5088,8 @@
       "externalMailFailed": "No se pudo enviar el correo: {detail}",
       "externalNoSender": "No se pudo enviar la invitación: no hay ningún servidor por el que enviarla. Asigna un servidor a tu dirección predeterminada en Enviar a través de, en Ajustes → Identidades de remitente.",
       "externalBusy": "El servidor está ocupado. Inténtalo de nuevo en un momento.",
-      "externalResendLimit": "La invitación se acaba de enviar varias veces. Espera unos minutos antes de volver a enviarla."
+      "externalResendLimit": "La invitación se acaba de enviar varias veces. Espera unos minutos antes de volver a enviarla.",
+      "zipTooLarge": "Demasiado para un solo archivo zip: elige menos archivos o descarga una carpeta más pequeña."
     }
   },
   "compose": {
@@ -7909,7 +7910,9 @@
         "adminEnabled": "Desbloqueada por un administrador",
         "digest": "Correo diario: {count, plural, one {# archivo nuevo} other {# archivos nuevos}}",
         "digestOff": "Desactivó el correo diario",
-        "digestOn": "Activó el correo diario"
+        "digestOn": "Activó el correo diario",
+        "preview": "Vio",
+        "zip": "Descargó un zip"
       },
       "turnOn": "Activar",
       "turnOff": "Desactivar",
@@ -7935,7 +7938,9 @@
           "enable": "Desbloqueada",
           "delete": "Eliminada"
         }
-      }
+      },
+      "showFields": "Mostrar campos del documento",
+      "showFieldsHint": "Fecha del documento, corresponsal, tipo, ASN y campos personalizados. Las notas nunca se muestran."
     },
     "previewPane": {
       "toggle": "Panel de vista previa",
@@ -8696,6 +8701,34 @@
     "openMail": "Abrir el correo",
     "digestTitle": "Correo diario sobre archivos nuevos",
     "digestHint": "Como mucho un correo por noche cuando se ha compartido algo nuevo contigo, de cada persona que comparte contigo.",
-    "digestFailed": "No se pudo cambiar el ajuste. Inténtalo de nuevo."
+    "digestFailed": "No se pudo cambiar el ajuste. Inténtalo de nuevo.",
+    "view": {
+      "open": "Abrir",
+      "downloadZip": "Descargar como zip",
+      "downloadFolder": "Descargar carpeta",
+      "searchIn": "Buscar en {name}",
+      "search": "Buscar",
+      "filters": "Filtros",
+      "results": "{count, plural, one {# resultado} other {# resultados}}",
+      "resultsCut": "Mostrando {shown} de {total} resultados; acota la búsqueda para ver el resto.",
+      "dateFrom": "Fecha del documento desde",
+      "dateTo": "Fecha del documento hasta",
+      "modifiedFrom": "Modificado desde",
+      "modifiedTo": "Modificado hasta",
+      "any": "Cualquiera",
+      "tag": "Etiqueta",
+      "clearFilters": "Borrar filtros",
+      "yes": "Sí",
+      "no": "No",
+      "versionCount": "{count, plural, one {# versión} other {# versiones}}",
+      "currentVersion": "Versión actual del {date}",
+      "bestMatch": "Mejor coincidencia"
+    },
+    "devices": {
+      "title": "Dispositivos con sesión iniciada",
+      "hint": "Navegadores con sesión iniciada en tu cuenta. Cierra la sesión de los que no reconozcas.",
+      "othersSignedOut": "Sesión cerrada en todos los demás sitios",
+      "signOutDevice": "Cerrar la sesión de {device}"
+    }
   }
 }

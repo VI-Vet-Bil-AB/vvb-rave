@@ -14,9 +14,23 @@ const ITEM = "flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm
  * alike (the list's headers set the same): what to sort by, then
  * ascending or descending.
  */
-export function SortMenu({ sort, order, onSort }: { sort: FileSort; order: "asc" | "desc"; onSort: (sort: FileSort, order: "asc" | "desc") => void }) {
+export function SortMenu({
+  sort,
+  order,
+  onSort,
+  sorts = SORTS,
+  unsorted,
+}: {
+  /** `null`: no order chosen (search results, best match first), with `unsorted` its name. */
+  sort: FileSort | null;
+  order: "asc" | "desc";
+  onSort: (sort: FileSort, order: "asc" | "desc") => void;
+  /** Which orders are offered (all by default). */
+  sorts?: FileSort[];
+  unsorted?: string;
+}) {
   const t = useTranslations("files");
-  const label = (s: FileSort) => (s === "date" ? t("sort.date") : t(`columns.${s}`));
+  const label = (s: FileSort | null) => (s === null ? (unsorted ?? "") : s === "date" ? t("sort.date") : t(`columns.${s}`));
   const mark = (on: boolean) => <Check className={on ? "size-4" : "size-4 opacity-0"} aria-hidden />;
   return (
     <DropdownMenu.Root>
@@ -27,8 +41,14 @@ export function SortMenu({ sort, order, onSort }: { sort: FileSort; order: "asc"
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content align="end" sideOffset={4} className="z-50 min-w-44 rounded-md border border-border bg-popover p-1 shadow-md">
-          <DropdownMenu.RadioGroup value={sort} onValueChange={(v) => onSort(v as FileSort, order)}>
-            {SORTS.map((s) => (
+          <DropdownMenu.RadioGroup value={sort ?? ""} onValueChange={(v) => onSort(v as FileSort, order)}>
+            {sort === null && unsorted && (
+              <DropdownMenu.RadioItem value="" disabled className={ITEM}>
+                {mark(true)}
+                {unsorted}
+              </DropdownMenu.RadioItem>
+            )}
+            {sorts.map((s) => (
               <DropdownMenu.RadioItem key={s} value={s} className={ITEM}>
                 {mark(sort === s)}
                 {label(s)}
@@ -36,12 +56,12 @@ export function SortMenu({ sort, order, onSort }: { sort: FileSort; order: "asc"
             ))}
           </DropdownMenu.RadioGroup>
           <DropdownMenu.Separator className="my-1 h-px bg-border" />
-          <DropdownMenu.RadioGroup value={order} onValueChange={(v) => onSort(sort, v as "asc" | "desc")}>
-            <DropdownMenu.RadioItem value="asc" className={ITEM}>
+          <DropdownMenu.RadioGroup value={order} onValueChange={(v) => sort && onSort(sort, v as "asc" | "desc")}>
+            <DropdownMenu.RadioItem value="asc" disabled={sort === null} className={ITEM}>
               {mark(order === "asc")}
               {t("sort.asc")}
             </DropdownMenu.RadioItem>
-            <DropdownMenu.RadioItem value="desc" className={ITEM}>
+            <DropdownMenu.RadioItem value="desc" disabled={sort === null} className={ITEM}>
               {mark(order === "desc")}
               {t("sort.desc")}
             </DropdownMenu.RadioItem>

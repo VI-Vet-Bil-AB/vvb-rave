@@ -506,21 +506,90 @@ pub fn seen_of(conn: &Connection, id: &str, owner_hash: &str) -> Result<std::col
 // The tags a share's recipient may set
 // ---------------------------------------------------------------------------
 
+/// A row of `file_share_tags` that is no tag: the share's recipient is not
+/// shown its document fields (*Show document fields* off in the Share
+/// dialog; on without it). Kept with the share's tags so it goes wherever
+/// they go (the share removed, the person removed), without a migration;
+/// no tag id has this shape (they are UUIDs).
+pub const FIELDS_HIDDEN: &str = "~fields-hidden";
+
 /// The owner's tags the share's recipient may put on and take off.
 pub fn share_tags(conn: &Connection, share_id: &str) -> Result<Vec<String>, String> {
-    let mut stmt = conn.prepare("SELECT tag_id FROM file_share_tags WHERE share_id = ?1 ORDER BY tag_id").map_err(sql)?;
-    let rows = stmt.query_map([share_id], |r| r.get(0)).map_err(sql)?;
+    let mut stmt = conn.prepare("SELECT tag_id FROM file_share_tags WHERE share_id = ?1 AND tag_id <> ?2 ORDER BY tag_id").map_err(sql)?;
+    let rows = stmt.query_map(params![share_id, FIELDS_HIDDEN], |r| r.get(0)).map_err(sql)?;
     rows.collect::<Result<_, _>>().map_err(sql)
 }
 
-/// Replace the tags a share's recipient may set.
+/// Whether the share's recipient sees the document fields of its files.
+pub fn fields_shown(conn: &Connection, share_id: &str) -> Result<bool, String> {
+    conn.query_row("SELECT NOT EXISTS(SELECT 1 FROM file_share_tags WHERE share_id = ?1 AND tag_id = ?2)", params![share_id, FIELDS_HIDDEN], |r| r.get(0))
+        .map_err(sql)
+}
+
+/// Show the share's recipient its files' document fields, or not.
+pub fn set_fields_shown(conn: &Connection, share_id: &str, shown: bool) -> Result<(), String> {
+    if shown {
+        conn.execute("DELETE FROM file_share_tags WHERE share_id = ?1 AND tag_id = ?2", params![share_id, FIELDS_HIDDEN]).map_err(sql)?;
+    } else {
+        conn.execute("INSERT OR IGNORE INTO file_share_tags (share_id, tag_id) VALUES (?1, ?2)", params![share_id, FIELDS_HIDDEN]).map_err(sql)?;
+    }
+    Ok(())
+}
+
+/// Replace the tags a share's recipient may set (*Show document fields*
+/// stays as it is).
 pub fn set_share_tags(conn: &Connection, share_id: &str, tag_ids: &[String]) -> Result<(), String> {
     let tx = crate::db::write_tx(conn).map_err(sql)?;
-    tx.execute("DELETE FROM file_share_tags WHERE share_id = ?1", [share_id]).map_err(sql)?;
+    tx.execute("DELETE FROM file_share_tags WHERE share_id = ?1 AND tag_id <> ?2", params![share_id, FIELDS_HIDDEN]).map_err(sql)?;
     for t in tag_ids {
         tx.execute("INSERT OR IGNORE INTO file_share_tags (share_id, tag_id) VALUES (?1, ?2)", params![share_id, t]).map_err(sql)?;
     }
     tx.commit().map_err(sql)
+}
+
+// ---------------------------------------------------------------------------
+// Their signed-in devices
+// ---------------------------------------------------------------------------
+
+/// End every session of the account from before now (as a new password
+/// does: a session is only good while `password_set_at` is not after it
+/// began, `auth::middleware`), also those persisted and not restored yet.
+/// The caller signs this browser in again.
+pub fn end_sessions(conn: &Connection, id: &str, now: i64) -> Result<(), String> {
+    conn.execute("UPDATE external_users SET password_set_at = ?2 WHERE id = ?1 AND password_hash IS NOT NULL", params![id, now]).map_err(sql)?;
+    Ok(())
+}
+
+/// What a session of a person outside Rave was seen with (memory only:
+/// they have no database of their own to keep it in): its browser's
+/// User-Agent and when it was first seen, by the session's public id
+/// (`SessionStore::public_id`). Filled by the session check
+/// (`auth::middleware`), read by their *Signed-in devices*.
+static DEVICES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, (String, i64)>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// The most kept; past it the oldest half goes (sessions last 12 hours at most).
+const MAX_DEVICES: usize = 10_000;
+
+/// Note the browser of a session (the first one it showed is kept).
+pub fn note_device(session_id: &str, user_agent: &str, now: i64) {
+    let Ok(mut m) = DEVICES.lock() else { return };
+    if m.contains_key(session_id) {
+        return;
+    }
+    if m.len() >= MAX_DEVICES {
+        let mut times: Vec<i64> = m.values().map(|(_, t)| *t).collect();
+        times.sort_unstable();
+        let cut = times[times.len() / 2];
+        m.retain(|_, (_, t)| *t > cut);
+    }
+    let ua: String = user_agent.chars().take(300).collect();
+    m.insert(session_id.to_string(), (ua, now));
+}
+
+/// The browser and first sighting of a session, when known.
+pub fn device_of(session_id: &str) -> Option<(String, i64)> {
+    DEVICES.lock().ok()?.get(session_id).cloned()
 }
 
 // ---------------------------------------------------------------------------
@@ -748,6 +817,23 @@ mod tests {
         assert!(by_id(&c, &user.id).unwrap().is_none(), "no inviter left");
         let n: i64 = c.query_row("SELECT COUNT(*) FROM file_shares", [], |r| r.get(0)).unwrap();
         assert_eq!(n, 0);
+    }
+
+    #[test]
+    fn show_document_fields_is_on_by_default_and_kept_apart_from_the_tags() {
+        let c = db();
+        assert!(fields_shown(&c, "s1").unwrap());
+        set_share_tags(&c, "s1", &["t1".into()]).unwrap();
+        set_fields_shown(&c, "s1", false).unwrap();
+        set_fields_shown(&c, "s1", false).unwrap();
+        assert!(!fields_shown(&c, "s1").unwrap());
+        assert!(fields_shown(&c, "s2").unwrap(), "per share");
+        assert_eq!(share_tags(&c, "s1").unwrap(), vec!["t1".to_string()], "not a tag");
+        set_share_tags(&c, "s1", &["t2".into()]).unwrap();
+        assert!(!fields_shown(&c, "s1").unwrap(), "changing the tags keeps it");
+        set_fields_shown(&c, "s1", true).unwrap();
+        assert!(fields_shown(&c, "s1").unwrap());
+        assert_eq!(share_tags(&c, "s1").unwrap(), vec!["t2".to_string()]);
     }
 
     #[test]

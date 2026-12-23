@@ -1,0 +1,898 @@
+//! What the recipient of a share sees inside it beyond the plain list
+//! (`routes::files_share`): people outside Rave's page (`/guest`), for any
+//! recipient. All read-only, see docs/files.md "People outside Rave".
+//!
+//! - `GET .../items[?folder=&sort=&desc=]`: a folder of the share, sorted,
+//!   with each file's document fields (when the share shows them).
+//! - `GET .../details?file=`: one item's details: document fields with the
+//!   custom fields (never notes), versions and when the current one was made.
+//! - `GET .../search?q=&from=&to=&correspondent=&type=&tag=&sort=&desc=`:
+//!   names and the Files index text (OCR included), with snippets; `filters`
+//!   lists the correspondents and document types to filter on.
+//! - `GET .../zip?files=1,2|folder=`: what they picked (or a folder) as one
+//!   zip, made while it is sent; `&check=1` says what it would hold first.
+//! - `GET .../preview.pdf|preview.jpg|video.mp4|thumb?file=`: the previews
+//!   Files makes for its owner (office files as PDF, HEIC/PSD/JPEG 2000 as
+//!   JPEG, videos the browser cannot play, thumbnails), the same code and
+//!   headers. The file itself is `.../content?file=&view=1` (`files_share`).
+//! - Their own sessions (people outside Rave only): `GET /external/sessions`,
+//!   `DELETE /external/sessions/{id}`, `POST /external/sessions/sign-out-others`.
+//!
+//! The scope: every handler starts from the recipient's own live share
+//! (`files_external::recipient_share`: theirs, sharing on, its owner active,
+//! its item live), and reads the owner's Files only through it: an id from
+//! the request is taken only when the item is the share's or below it and
+//! nothing on the way is in the trash (`files::sharing::within`); search
+//! and zips start from the share's live items (`fdb::subtree_live`) and the
+//! request has no operators (no `in:`, `tag:` or saved views): its words
+//! are only words, its filters only the ones below, and only tags the share
+//! lets them set. Document fields go out (and are filtered and sorted on)
+//! only while the share shows them.
+
+use std::collections::{HashMap, HashSet};
+use std::io::Write;
+
+use axum::extract::{Path, Query};
+use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
+use axum::response::{IntoResponse, Response};
+use axum::{Extension, Json};
+use serde::{Deserialize, Serialize};
+
+use super::AppServices;
+use super::files_external::{recipient_share, signed_in};
+use super::files_share::{SharedCrumb, owner_store};
+use crate::auth::external_scope::ExternalSessionId;
+use crate::auth::session::SessionState;
+use crate::db::tags::MessageTag;
+use crate::error::{AppError, codes};
+use crate::files::db::{self as fdb, FileRow, FilesError, VersionRow};
+use crate::files::docs::{self, store as dstore};
+use crate::files::external as ext;
+use crate::files::ops::status;
+use crate::files::share_views::{SharedEntry, on_owner, server, shared_entry};
+use crate::files::sharing::{self as sh, Share};
+use crate::files::store::Store;
+use crate::files::{names, now, query};
+
+/// Most items in a listing, in search results and in a share's whole tree
+/// (what search and zips look at).
+const PAGE: u32 = 500;
+const MAX_RESULTS: usize = 200;
+const MAX_TREE: u32 = 20_000;
+
+/// Most files and bytes in one zip, and most items picked for one.
+pub const ZIP_MAX_FILES: usize = 5_000;
+pub const ZIP_MAX_BYTES: i64 = 4 * 1024 * 1024 * 1024;
+const ZIP_MAX_PICKED: usize = 500;
+
+fn share_not_found() -> AppError {
+    status(StatusCode::NOT_FOUND, crate::routes::files_share::codes::SHARE_NOT_FOUND, "No such share")
+}
+
+fn bad_input(why: &str) -> AppError {
+    status(StatusCode::BAD_REQUEST, codes::EXTERNAL_BAD_INPUT, why.to_string())
+}
+
+fn doc_err(e: dstore::DocError) -> FilesError {
+    crate::files::ops::doc_db_error(e)
+}
+
+/// The share (theirs, live) with its item and whether it shows document fields.
+async fn the_share(services: &AppServices, session: &SessionState, id: String) -> Result<(Share, FileRow, bool), AppError> {
+    let (share, root) = recipient_share(services, session, id).await?;
+    let sid = share.id.clone();
+    let shown = server(services, move |c| ext::fields_shown(c, &sid)).await?;
+    Ok((share, root, shown))
+}
+
+/// A file of the share (not a folder) with its current version.
+async fn item_in(services: &AppServices, share: &Share, root: &FileRow, file: i64) -> Result<(FileRow, VersionRow), AppError> {
+    let root = root.id;
+    on_owner(services, &share.owner_hash, move |c| {
+        let f = sh::within(c, root, file)?;
+        if f.is_folder() {
+            return Err(FilesError::NotFound);
+        }
+        let vid = f.current_version_id.ok_or(FilesError::NotFound)?;
+        let v = fdb::version(c, f.id, vid)?;
+        Ok((f, v))
+    })
+    .await
+    .map_err(|_| share_not_found())
+}
+
+async fn store_of(services: &AppServices, share: &Share) -> Result<Store, AppError> {
+    owner_store(services, &share.owner_hash).await.ok_or_else(crate::files::ops::storage_unavailable)
+}
+
+/// A file's document fields as the recipient sees them (no ids, no notes).
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct GuestDocument {
+    /// `YYYY-MM-DD`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub date: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub correspondent: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub doc_type: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub asn: Option<i64>,
+}
+
+fn guest_document(s: dstore::DocSummary) -> Option<GuestDocument> {
+    let d = GuestDocument { date: s.date, correspondent: s.correspondent, doc_type: s.doc_type, asn: s.asn };
+    (d != GuestDocument::default()).then_some(d)
+}
+
+/// An item in their lists.
+#[derive(Debug, Clone, Serialize)]
+pub struct GuestItem {
+    #[serde(flatten)]
+    pub entry: SharedEntry,
+    /// Changes with each new version (the thumbnail's address).
+    pub etag: String,
+    pub created_at: i64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub document: Option<GuestDocument>,
+    /// Search: the folders it is in, from the share's item down (`/`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub path: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snippet: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snippet_highlights: Option<Vec<[u32; 2]>>,
+}
+
+fn guest_item(f: &FileRow, document: Option<GuestDocument>) -> GuestItem {
+    GuestItem { entry: shared_entry(f), etag: f.etag.clone(), created_at: f.created_at, document, path: None, snippet: None, snippet_highlights: None }
+}
+
+/// The document fields of `ids` (none when the share does not show them).
+fn documents(c: &rusqlite::Connection, ids: &[i64], shown: bool) -> fdb::R<HashMap<i64, GuestDocument>> {
+    if !shown || ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let all = dstore::summaries(c, ids).map_err(doc_err)?;
+    Ok(all.into_iter().filter_map(|(id, s)| guest_document(s).map(|d| (id, d))).collect())
+}
+
+/// `sort` of their lists: name, modified, date (the document date, else the
+/// last change; the last change when the share hides document fields), size,
+/// type (as the Files list's header offers it).
+fn sort_of(sort: Option<&str>, shown: bool) -> Result<fdb::Sort, AppError> {
+    match sort.unwrap_or("name") {
+        "name" => Ok(fdb::Sort::Name),
+        "modified" => Ok(fdb::Sort::Modified),
+        "date" if shown => Ok(fdb::Sort::Date),
+        "date" => Ok(fdb::Sort::Modified),
+        "size" => Ok(fdb::Sort::Size),
+        "type" => Ok(fdb::Sort::Type),
+        _ => Err(bad_input("sort is name, modified, date, size or type")),
+    }
+}
+
+// ---------------------------------------------------------------------------
+// The list and the details
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ItemsQuery {
+    pub folder: Option<i64>,
+    pub sort: Option<String>,
+    #[serde(default)]
+    pub desc: Option<u8>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct ItemsResponse {
+    /// From the shared item down to the folder listed.
+    pub path: Vec<SharedCrumb>,
+    pub items: Vec<GuestItem>,
+    pub total: i64,
+    /// The share shows document fields.
+    pub fields: bool,
+}
+
+/// `GET /api/files/shared-with-me/{share}/items[?folder=&sort=&desc=1]`: a
+/// folder of the share (its own one by default; a shared file: itself).
+pub async fn items(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<ItemsQuery>,
+) -> Result<Response, AppError> {
+    let (share, root, shown) = the_share(&services, &session, id).await?;
+    let sort = sort_of(q.sort.as_deref(), shown)?;
+    let desc = q.desc == Some(1);
+    let folder = q.folder.unwrap_or(root.id);
+    let (path, items, total) = on_owner(&services, &share.owner_hash, move |c| {
+        let f = sh::within(c, root.id, folder)?;
+        let path = sh::crumbs_within(c, root.id, folder)?.into_iter().map(|(id, name)| SharedCrumb { id, name }).collect();
+        let (rows, total) = if f.is_folder() { fdb::list_children(c, Some(f.id), sort, desc, 0, PAGE)? } else { (vec![f], 1) };
+        let mut docs = documents(c, &rows.iter().map(|r| r.id).collect::<Vec<_>>(), shown)?;
+        Ok((path, rows.iter().map(|r| guest_item(r, docs.remove(&r.id))).collect::<Vec<_>>(), total))
+    })
+    .await
+    .map_err(|_| share_not_found())?;
+    let sid = share.id.clone();
+    let _ = server(&services, move |c| sh::touch_share(c, &sid, now())).await;
+    Ok(Json(ItemsResponse { path, items, total, fields: shown }).into_response())
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FileQuery {
+    pub file: i64,
+    /// `thumb`: the etag the list gave (the answer may then be cached for good).
+    #[serde(default)]
+    pub v: Option<String>,
+}
+
+/// A custom field's value as the recipient sees it.
+#[derive(Debug, Clone, Serialize)]
+pub struct GuestField {
+    pub name: String,
+    /// As `DocFieldValue.kind`.
+    pub kind: String,
+    pub value: String,
+    pub currency: String,
+}
+
+#[derive(Debug, Serialize)]
+pub struct DetailsResponse {
+    pub item: GuestItem,
+    /// The share shows document fields; `fields` and `item.document` are
+    /// empty when it does not.
+    pub fields_shown: bool,
+    pub fields: Vec<GuestField>,
+    /// How many versions the file has, and when the current one was made.
+    pub versions: usize,
+    pub version_at: Option<i64>,
+}
+
+/// `GET /api/files/shared-with-me/{share}/details?file=`: one item's details.
+pub async fn details(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<FileQuery>,
+) -> Result<Response, AppError> {
+    let (share, root, shown) = the_share(&services, &session, id).await?;
+    let file = q.file;
+    let resp = on_owner(&services, &share.owner_hash, move |c| {
+        let f = sh::within(c, root.id, file)?;
+        let versions = if f.is_folder() { vec![] } else { fdb::versions(c, f.id)? };
+        let version_at = versions.iter().find(|v| Some(v.id) == f.current_version_id).map(|v| v.created_at);
+        let mut docs = documents(c, &[f.id], shown)?;
+        let fields = if shown && !f.is_folder() {
+            dstore::values(c, f.id).map_err(doc_err)?.into_iter().map(|v| GuestField { name: v.name, kind: v.kind, value: v.value, currency: v.currency }).collect()
+        } else {
+            vec![]
+        };
+        Ok(DetailsResponse { item: guest_item(&f, docs.remove(&f.id)), fields_shown: shown, fields, versions: versions.len(), version_at })
+    })
+    .await
+    .map_err(|_| share_not_found())?;
+    Ok(Json(resp).into_response())
+}
+
+// ---------------------------------------------------------------------------
+// Search
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct SearchQuery {
+    /// Words, nothing else: each must be in the name or the text.
+    #[serde(default)]
+    pub q: String,
+    /// The document date (else the last change) from, to: `YYYY-MM-DD`.
+    pub from: Option<String>,
+    pub to: Option<String>,
+    pub correspondent: Option<String>,
+    #[serde(rename = "type")]
+    pub doc_type: Option<String>,
+    /// One of the tags the share lets them set (its id).
+    pub tag: Option<String>,
+    pub sort: Option<String>,
+    #[serde(default)]
+    pub desc: Option<u8>,
+}
+
+#[derive(Debug, Serialize)]
+pub struct SearchResponse {
+    pub items: Vec<GuestItem>,
+    pub total: usize,
+    pub fields: bool,
+}
+
+/// A day `YYYY-MM-DD` as seconds at 00:00 UTC.
+fn day(s: &str) -> Result<i64, AppError> {
+    chrono::NaiveDate::parse_from_str(s.trim(), "%Y-%m-%d")
+        .ok()
+        .and_then(|d| d.and_hms_opt(0, 0, 0))
+        .map(|d| d.and_utc().timestamp())
+        .ok_or_else(|| bad_input("Dates are YYYY-MM-DD"))
+}
+
+/// The search as `crate::files::query` runs it: built here from the fields
+/// above, never parsed from what they typed (their words stay words).
+fn build_query(q: &SearchQuery, shown: bool, allowed_tags: &[String]) -> Result<query::FileQuery, AppError> {
+    let words = q.q.to_lowercase().split_whitespace().take(20).map(|w| w.chars().take(100).collect()).collect();
+    let mut fq = query::FileQuery { words, ..Default::default() };
+    if let Some(f) = q.from.as_deref().filter(|s| !s.is_empty()) {
+        fq.after = Some(day(f)?);
+    }
+    if let Some(t) = q.to.as_deref().filter(|s| !s.is_empty()) {
+        fq.before = Some(day(t)? + 86_400);
+    }
+    let correspondent = q.correspondent.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    let doc_type = q.doc_type.as_deref().map(str::trim).filter(|s| !s.is_empty());
+    if !shown && (correspondent.is_some() || doc_type.is_some()) {
+        return Err(bad_input("This share does not show document fields"));
+    }
+    if let Some(c) = correspondent {
+        fq.correspondents.push(c.to_lowercase());
+    }
+    if let Some(t) = doc_type {
+        fq.doc_types.push(t.to_lowercase());
+    }
+    if let Some(t) = q.tag.as_deref().filter(|s| !s.is_empty()) {
+        if !allowed_tags.iter().any(|a| a == t) {
+            return Err(bad_input("That tag is not one of this share's"));
+        }
+        fq.tags.push(t.to_lowercase());
+    }
+    Ok(fq)
+}
+
+/// The live items of `top` and below with the folder path of each below
+/// `top` (`a/b`, empty right inside it).
+fn tree(c: &rusqlite::Connection, top: &FileRow) -> fdb::R<(Vec<FileRow>, HashMap<i64, String>)> {
+    let rows = fdb::subtree_live(c, top.id, MAX_TREE)?;
+    let by_id: HashMap<i64, &FileRow> = rows.iter().map(|r| (r.id, r)).collect();
+    let mut paths: HashMap<i64, String> = HashMap::new();
+    for r in &rows {
+        let mut parts = Vec::new();
+        let mut at = r.parent_id;
+        // Up to `top` (not included), through items of the tree only.
+        while let Some(p) = at {
+            if p == top.id || parts.len() > 256 {
+                break;
+            }
+            let Some(f) = by_id.get(&p) else { break };
+            parts.push(f.name.clone());
+            at = f.parent_id;
+        }
+        parts.reverse();
+        paths.insert(r.id, parts.join("/"));
+    }
+    Ok((rows, paths))
+}
+
+/// `GET /api/files/shared-with-me/{share}/search`: items of the share
+/// (anywhere in it) whose name or text has every word, filtered; name
+/// matches first, then text matches, best first, unless sorted.
+pub async fn search(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<SearchQuery>,
+) -> Result<Response, AppError> {
+    let (share, root, shown) = the_share(&services, &session, id).await?;
+    let sid = share.id.clone();
+    let allowed = server(&services, move |c| ext::share_tags(c, &sid)).await?;
+    let fq = build_query(&q, shown, &allowed)?;
+    let sort = q.sort.as_deref().map(|s| sort_of(Some(s), shown)).transpose()?;
+    let desc = q.desc == Some(1);
+    let top = root.clone();
+    let (rows, paths) = on_owner(&services, &share.owner_hash, move |c| tree(c, &top)).await.map_err(|_| share_not_found())?;
+    let within: HashSet<i64> = rows.iter().map(|r| r.id).collect();
+    let hits = if fq.words.is_empty() { HashMap::new() } else { crate::files::ops::text_hits_within(&services, &share.owner_hash, &fq.words, &within).await };
+    let allowed_set: HashSet<String> = allowed.into_iter().collect();
+    let shared_root = root.id;
+    let words = fq.words.clone();
+    let (mut items, total, text_ids) = on_owner(&services, &share.owner_hash, move |c| {
+        let ids: Vec<i64> = rows.iter().map(|r| r.id).collect();
+        // Only the tags they may set count, matched by id.
+        let mut tags: HashMap<i64, Vec<MessageTag>> = if allowed_set.is_empty() { HashMap::new() } else { fdb::tags_of(c, &ids)? };
+        for ts in tags.values_mut() {
+            ts.retain(|t| allowed_set.contains(&t.id));
+            for t in ts.iter_mut() {
+                t.name = t.id.clone();
+            }
+        }
+        let all_docs = if shown { docs::all_docs(c).map_err(doc_err)? } else { HashMap::new() };
+        let mut found: Vec<(Option<f32>, FileRow)> = rows
+            .into_iter()
+            // The shared folder itself is not a result (a shared file is).
+            .filter(|f| !(f.id == shared_root && f.is_folder()))
+            .filter(|f| {
+                let doc = all_docs.get(&f.id);
+                let path = paths.get(&f.id).map(|p| p.to_lowercase()).unwrap_or_default();
+                fq.matches_filters(&query::Candidate {
+                    name: &f.name,
+                    mime: &f.mime,
+                    size: f.size.max(0) as u64,
+                    time: doc.and_then(|d| d.date).unwrap_or(f.modified_at),
+                    folder: f.is_folder(),
+                    path: &path,
+                    tags: tags.get(&f.id).map(Vec::as_slice).unwrap_or_default(),
+                    from: None,
+                    doc,
+                })
+            })
+            .filter_map(|f| if fq.name_has_words(&f.name) { Some((None, f)) } else { hits.get(&f.id).map(|s| (Some(*s), f)) })
+            .collect();
+        let date = |f: &FileRow| all_docs.get(&f.id).and_then(|d| d.date).unwrap_or(f.modified_at);
+        let name = |a: &FileRow, b: &FileRow| names::name_key(&a.name).cmp(&names::name_key(&b.name)).then(a.id.cmp(&b.id));
+        match sort {
+            Some(s) => found.sort_by(|(_, a), (_, b)| {
+                let o = match s {
+                    fdb::Sort::Modified => a.modified_at.cmp(&b.modified_at).then_with(|| name(a, b)),
+                    fdb::Sort::Date => date(a).cmp(&date(b)).then_with(|| name(a, b)),
+                    fdb::Sort::Size => a.size.cmp(&b.size).then_with(|| name(a, b)),
+                    fdb::Sort::Type => a.is_folder().cmp(&b.is_folder()).reverse().then(a.mime.cmp(&b.mime)).then_with(|| name(a, b)),
+                    fdb::Sort::Name => name(a, b),
+                };
+                if desc { o.reverse() } else { o }
+            }),
+            None => found.sort_by(|(ra, a), (rb, b)| match (ra, rb) {
+                (None, Some(_)) => std::cmp::Ordering::Less,
+                (Some(_), None) => std::cmp::Ordering::Greater,
+                (Some(x), Some(y)) if x != y => y.partial_cmp(x).unwrap_or(std::cmp::Ordering::Equal),
+                _ => b.modified_at.cmp(&a.modified_at).then(b.id.cmp(&a.id)),
+            }),
+        }
+        let total = found.len();
+        found.truncate(MAX_RESULTS);
+        let page_ids: Vec<i64> = found.iter().map(|(_, f)| f.id).collect();
+        let mut docs = documents(c, &page_ids, shown)?;
+        let text_ids: Vec<i64> = found.iter().filter(|(_, f)| hits.contains_key(&f.id)).map(|(_, f)| f.id).collect();
+        let items = found
+            .into_iter()
+            .map(|(_, f)| GuestItem { path: Some(paths.get(&f.id).cloned().unwrap_or_default()), ..guest_item(&f, docs.remove(&f.id)) })
+            .collect::<Vec<_>>();
+        Ok((items, total, text_ids))
+    })
+    .await
+    .map_err(|_| share_not_found())?;
+    let snippets = crate::files::ops::snippets_of(&services, &share.owner_hash, &words, text_ids).await;
+    for it in &mut items {
+        if let Some((s, h)) = snippets.get(&it.entry.id) {
+            it.snippet = Some(s.clone());
+            it.snippet_highlights = Some(h.clone());
+        }
+    }
+    Ok(Json(SearchResponse { items, total, fields: shown }).into_response())
+}
+
+#[derive(Debug, Serialize)]
+pub struct FiltersResponse {
+    pub fields: bool,
+    /// The correspondents and document types of the share's files (none
+    /// when it does not show document fields).
+    pub correspondents: Vec<String>,
+    pub types: Vec<String>,
+}
+
+/// `GET /api/files/shared-with-me/{share}/filters`: what search can filter on.
+pub async fn filters(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<String>) -> Result<Response, AppError> {
+    let (share, root, shown) = the_share(&services, &session, id).await?;
+    if !shown {
+        return Ok(Json(FiltersResponse { fields: false, correspondents: vec![], types: vec![] }).into_response());
+    }
+    let (correspondents, types) = on_owner(&services, &share.owner_hash, move |c| {
+        let ids: Vec<i64> = fdb::subtree_live(c, root.id, MAX_TREE)?.into_iter().filter(|f| !f.is_folder()).map(|f| f.id).collect();
+        let docs = documents(c, &ids, true)?;
+        let mut cs: Vec<String> = docs.values().filter_map(|d| d.correspondent.clone()).collect();
+        let mut ts: Vec<String> = docs.values().filter_map(|d| d.doc_type.clone()).collect();
+        for v in [&mut cs, &mut ts] {
+            v.sort_by_key(|s| s.to_lowercase());
+            v.dedup();
+        }
+        Ok((cs, ts))
+    })
+    .await
+    .map_err(|_| share_not_found())?;
+    Ok(Json(FiltersResponse { fields: true, correspondents, types }).into_response())
+}
+
+// ---------------------------------------------------------------------------
+// Zip
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+pub struct ZipQuery {
+    /// Picked items (files or folders), comma-separated ids.
+    pub files: Option<String>,
+    /// A folder (the share's own one when neither is given).
+    pub folder: Option<i64>,
+    /// `1`: say what the zip would hold, as JSON, instead.
+    #[serde(default)]
+    pub check: Option<u8>,
+}
+
+/// One file of a zip: its place in it, and its blob.
+struct ZipEntry {
+    path: String,
+    sha256: String,
+    size: i64,
+    mime: String,
+    modified_at: i64,
+}
+
+/// `name` in `dir`, made unique in `taken` (case-insensitive): `a.pdf`, `a (2).pdf`.
+fn unique(taken: &mut HashSet<String>, dir: &str, name: &str) -> String {
+    let full = |n: &str| if dir.is_empty() { n.to_string() } else { format!("{dir}/{n}") };
+    let mut path = full(name);
+    let (stem, ext) = match name.rfind('.') {
+        Some(i) if i > 0 => (&name[..i], &name[i..]),
+        _ => (name, ""),
+    };
+    let mut n = 2;
+    while !taken.insert(path.to_lowercase()) {
+        path = full(&format!("{stem} ({n}){ext}"));
+        n += 1;
+    }
+    path
+}
+
+/// The files to put in the zip: each picked file at the top, each picked
+/// folder with what is in it under its name.
+fn zip_entries(c: &rusqlite::Connection, root: &FileRow, picked: &[i64]) -> fdb::R<Vec<ZipEntry>> {
+    let mut out = Vec::new();
+    let mut taken = HashSet::new();
+    for id in picked {
+        let f = sh::within(c, root.id, *id)?;
+        if !f.is_folder() {
+            out.push(entry_of(c, &f, unique(&mut taken, "", &f.name))?);
+            continue;
+        }
+        let top = unique(&mut taken, "", &f.name);
+        let (rows, paths) = tree(c, &f)?;
+        for r in rows.iter().filter(|r| !r.is_folder()) {
+            let dir = match paths.get(&r.id).map(String::as_str) {
+                Some("") | None => top.clone(),
+                Some(p) => format!("{top}/{p}"),
+            };
+            out.push(entry_of(c, r, unique(&mut taken, &dir, &r.name))?);
+        }
+        if out.len() > ZIP_MAX_FILES {
+            break;
+        }
+    }
+    Ok(out)
+}
+
+fn entry_of(c: &rusqlite::Connection, f: &FileRow, path: String) -> fdb::R<ZipEntry> {
+    let vid = f.current_version_id.ok_or(FilesError::NotFound)?;
+    let v = fdb::version(c, f.id, vid)?;
+    Ok(ZipEntry { path, sha256: v.sha256, size: v.size, mime: f.mime.clone(), modified_at: f.modified_at })
+}
+
+/// Text-like types are deflated; the rest (pictures, video, audio,
+/// archives, PDF, office files: compressed already) stored as they are.
+fn deflated(mime: &str) -> bool {
+    let m = mime.to_ascii_lowercase();
+    m.starts_with("text/") || m.ends_with("json") || m.ends_with("xml") || m == "application/rtf"
+}
+
+fn zip_time(t: i64) -> zip::DateTime {
+    use chrono::{Datelike, Timelike};
+    chrono::DateTime::from_timestamp(t, 0)
+        .and_then(|d| {
+            let year = d.year().clamp(1980, 2107) as u16;
+            zip::DateTime::from_date_and_time(year, d.month() as u8, d.day() as u8, d.hour() as u8, d.minute() as u8, d.second() as u8).ok()
+        })
+        .unwrap_or_default()
+}
+
+fn too_large() -> AppError {
+    status(StatusCode::PAYLOAD_TOO_LARGE, codes::FILES_ZIP_TOO_LARGE, format!("A zip holds at most {ZIP_MAX_FILES} files and 4 GB: pick fewer"))
+}
+
+/// `GET /api/files/shared-with-me/{share}/zip?files=1,2|folder=[&check=1]`:
+/// the picked items (or a folder) as one zip, made while it is sent. For a
+/// person outside Rave it is in the owner's activity for them.
+pub async fn zip(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<ZipQuery>,
+) -> Result<Response, AppError> {
+    let (share, root, _) = the_share(&services, &session, id).await?;
+    let picked: Vec<i64> = match (&q.files, q.folder) {
+        (Some(_), Some(_)) => return Err(bad_input("files or folder, not both")),
+        (Some(list), None) => {
+            let ids: Result<Vec<i64>, _> = list.split(',').filter(|s| !s.trim().is_empty()).map(|s| s.trim().parse::<i64>()).collect();
+            let mut ids = ids.map_err(|_| bad_input("files is a list of ids"))?;
+            let mut seen = HashSet::new();
+            ids.retain(|i| seen.insert(*i));
+            if ids.is_empty() || ids.len() > ZIP_MAX_PICKED {
+                return Err(bad_input("Pick 1 to 500 items"));
+            }
+            ids
+        }
+        (None, folder) => vec![folder.unwrap_or(root.id)],
+    };
+    let (r, p) = (root.clone(), picked.clone());
+    let (entries, first) = on_owner(&services, &share.owner_hash, move |c| Ok((zip_entries(c, &r, &p)?, sh::within(c, r.id, p[0])?)))
+        .await
+        .map_err(|_| share_not_found())?;
+    // One folder: named after it; anything else after the shared item.
+    let stem = if picked.len() == 1 && first.is_folder() { first.name.clone() } else { root.name.clone() };
+    let zip_name = format!("{}.zip", stem.trim_end_matches(".zip"));
+    let bytes: i64 = entries.iter().map(|e| e.size.max(0)).sum();
+    if entries.len() > ZIP_MAX_FILES || bytes > ZIP_MAX_BYTES {
+        return Err(too_large());
+    }
+    if q.check == Some(1) {
+        return Ok(Json(serde_json::json!({ "files": entries.len(), "bytes": bytes, "name": zip_name })).into_response());
+    }
+    let store = store_of(&services, &share).await?;
+    let (owner, sid) = (share.owner_hash.clone(), share.id.clone());
+    let detail = session.is_external().then(|| format!("{} files={} \"{}\"", session.email, entries.len(), zip_name.replace('"', "'")));
+    let _ = server(&services, move |c| {
+        sh::touch_share(c, &sid, now())?;
+        if let Some(detail) = detail {
+            sh::log(c, &owner, None, Some(&sid), "external_zip", Some(&detail), now());
+        }
+        Ok(())
+    })
+    .await;
+    let body = crate::users::export::streamed(move |out| {
+        let mut w = zip::ZipWriter::new_stream(out);
+        for e in &entries {
+            let method = if deflated(&e.mime) { zip::CompressionMethod::Deflated } else { zip::CompressionMethod::Stored };
+            let opts = zip::write::SimpleFileOptions::default()
+                .compression_method(method)
+                .last_modified_time(zip_time(e.modified_at))
+                .large_file(e.size >= i64::from(u32::MAX));
+            w.start_file(e.path.as_str(), opts).map_err(std::io::Error::other)?;
+            let mut blob = std::fs::File::open(store.blob_path(&e.sha256))?;
+            std::io::copy(&mut blob, &mut w)?;
+        }
+        let mut out = w.finish().map_err(std::io::Error::other)?.into_inner();
+        out.flush()
+    });
+    let mut res = Response::new(body);
+    let h = res.headers_mut();
+    h.insert(header::CONTENT_TYPE, HeaderValue::from_static("application/zip"));
+    if let Ok(v) = HeaderValue::from_str(&super::messages::inline_image::disposition("attachment", &zip_name)) {
+        h.insert(header::CONTENT_DISPOSITION, v);
+    }
+    h.insert(header::CACHE_CONTROL, HeaderValue::from_static("private, no-store"));
+    super::untrusted::harden(h);
+    Ok(res)
+}
+
+// ---------------------------------------------------------------------------
+// Previews
+// ---------------------------------------------------------------------------
+
+/// `GET /api/files/shared-with-me/{share}/preview.pdf?file=`: an office
+/// file of the share as PDF (as the owner's preview; `office_preview`).
+pub async fn preview_pdf(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<FileQuery>,
+) -> Result<Response, AppError> {
+    let Some(converter) = services.office_preview.clone() else {
+        return Err(AppError::NotFound("Office previews are not enabled on this server".into()));
+    };
+    let (share, root, _) = the_share(&services, &session, id).await?;
+    let (f, v) = item_in(&services, &share, &root, q.file).await?;
+    let store = store_of(&services, &share).await?;
+    super::files::preview_pdf_of(&services, &converter, &share.owner_hash, &store, &f, &v).await
+}
+
+/// `GET /api/files/shared-with-me/{share}/preview.jpg?file=`: a HEIC, PSD
+/// or JPEG 2000 picture of the share as JPEG.
+pub async fn preview_jpg(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<FileQuery>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    let (share, root, _) = the_share(&services, &session, id).await?;
+    let (f, v) = item_in(&services, &share, &root, q.file).await?;
+    let store = store_of(&services, &share).await?;
+    super::files::preview_jpg_of(&share.owner_hash, &store, &f, &v, &headers).await
+}
+
+/// `GET /api/files/shared-with-me/{share}/video.mp4?file=`: a video of the
+/// share converted for the browser (`video_transcode`).
+pub async fn video(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<FileQuery>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    let (share, root, _) = the_share(&services, &session, id).await?;
+    let (f, v) = item_in(&services, &share, &root, q.file).await?;
+    let store = store_of(&services, &share).await?;
+    super::video_preview::file_of(&services.config, &share.owner_hash, &store, &f, &v, &headers).await
+}
+
+/// `GET /api/files/shared-with-me/{share}/thumb?file=[&v=etag]`: a file's
+/// thumbnail for the grid.
+pub async fn thumb(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<FileQuery>,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    let (share, root, _) = the_share(&services, &session, id).await?;
+    let (f, v) = item_in(&services, &share, &root, q.file).await?;
+    let store = store_of(&services, &share).await?;
+    let lasting = q.v.as_deref() == Some(f.etag.as_str());
+    super::files::thumb_of(&services, &share.owner_hash, &store, &f, &v, lasting, &headers).await
+}
+
+// ---------------------------------------------------------------------------
+// Their sessions
+// ---------------------------------------------------------------------------
+
+#[derive(Debug, Serialize)]
+pub struct GuestSession {
+    pub id: String,
+    pub user_agent: String,
+    /// When this server first saw it (unknown after a restart).
+    pub created_at: Option<i64>,
+    pub last_active: i64,
+    pub current: bool,
+}
+
+fn not_theirs() -> AppError {
+    status(StatusCode::FORBIDDEN, codes::EXTERNAL_NOT_ALLOWED, "Only for people outside Rave")
+}
+
+/// `GET /api/external/sessions`: the signed-in browsers of the person
+/// outside Rave making the request, this one marked and first.
+pub async fn sessions(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    current: Option<Extension<ExternalSessionId>>,
+) -> Result<Response, AppError> {
+    if !session.is_external() {
+        return Err(not_theirs());
+    }
+    let current = current.map(|Extension(c)| c.0);
+    let mut list: Vec<GuestSession> = services
+        .store
+        .user_sessions(&session.user_hash)
+        .into_iter()
+        .map(|s| {
+            let seen = ext::device_of(&s.id);
+            GuestSession {
+                current: current.as_deref() == Some(s.id.as_str()),
+                user_agent: seen.as_ref().map(|d| d.0.clone()).unwrap_or_default(),
+                created_at: seen.map(|d| d.1),
+                last_active: s.last_active,
+                id: s.id,
+            }
+        })
+        .collect();
+    list.sort_by_key(|s| (!s.current, std::cmp::Reverse(s.last_active)));
+    Ok(Json(serde_json::json!({ "sessions": list })).into_response())
+}
+
+/// `DELETE /api/external/sessions/{id}`: sign out another browser of theirs
+/// (this one signs out with the normal sign-out).
+pub async fn end_session(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    current: Option<Extension<ExternalSessionId>>,
+    Path(id): Path<String>,
+) -> Result<Response, AppError> {
+    if !session.is_external() {
+        return Err(not_theirs());
+    }
+    if current.is_some_and(|Extension(c)| c.0 == id) {
+        return Err(AppError::BadRequest("Use Sign out to end this session".to_string()));
+    }
+    let Some(s) = services.store.user_sessions(&session.user_hash).into_iter().find(|s| s.id == id) else {
+        return Err(AppError::NotFound("No such session".to_string()));
+    };
+    if !services.store.revoke(&session.user_hash, &s.id)
+        && let Some(file) = &s.file
+    {
+        services.store.delete_persisted(file);
+    }
+    Ok(Json(serde_json::json!({ "status": "signed_out" })).into_response())
+}
+
+/// `POST /api/external/sessions/sign-out-others`: every other session of
+/// theirs ends (also one kept over a restart and not used since); this
+/// browser gets a new one (the answer's account and cookies, as after a
+/// password change).
+pub async fn end_other_sessions(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    super::SecureCookies(secure): super::SecureCookies,
+    headers: HeaderMap,
+) -> Result<Response, AppError> {
+    let Some(u) = super::files_external::external_user(&services, &session).await? else { return Err(not_theirs()) };
+    let uid = u.id.clone();
+    server(&services, move |c| ext::end_sessions(c, &uid, now())).await?;
+    services.store.remove_user(&u.user_hash());
+    let browser = super::auth::extract_browser_id(&headers).filter(|b| crate::auth::session::SessionStore::valid_browser_id(b));
+    let on_listener = session.auth_method == crate::auth::session::AuthMethod::ExternalListener;
+    Ok(signed_in(&services, browser, &u, on_listener, secure, StatusCode::OK))
+}
+
+// ---------------------------------------------------------------------------
+// Routes
+// ---------------------------------------------------------------------------
+
+/// The share routes (session, CSRF, the Files guard) and their sessions.
+pub(crate) fn routes() -> crate::routes::Routes {
+    use axum::routing::{delete, get, post};
+    let files = crate::routes::Routes::new()
+        .route("/files/shared-with-me/{share}/items", get(items))
+        .route("/files/shared-with-me/{share}/details", get(details))
+        .route("/files/shared-with-me/{share}/search", get(search))
+        .route("/files/shared-with-me/{share}/filters", get(filters))
+        .route("/files/shared-with-me/{share}/zip", get(zip))
+        .route("/files/shared-with-me/{share}/preview.pdf", get(preview_pdf))
+        .route("/files/shared-with-me/{share}/preview.jpg", get(preview_jpg))
+        .route("/files/shared-with-me/{share}/video.mp4", get(video))
+        .route("/files/shared-with-me/{share}/thumb", get(thumb))
+        .layer(axum::middleware::from_fn(crate::routes::files::guard))
+        .authed();
+    let account = crate::routes::Routes::new()
+        .route("/external/sessions", get(sessions))
+        .route("/external/sessions/{id}", delete(end_session))
+        .route("/external/sessions/sign-out-others", post(end_other_sessions))
+        .authed();
+    files.merge(account)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn zip_names_are_unique_per_folder_whatever_the_case() {
+        let mut t = HashSet::new();
+        assert_eq!(unique(&mut t, "", "a.pdf"), "a.pdf");
+        assert_eq!(unique(&mut t, "", "A.pdf"), "A (2).pdf");
+        assert_eq!(unique(&mut t, "", "a.pdf"), "a (3).pdf");
+        assert_eq!(unique(&mut t, "d", "a.pdf"), "d/a.pdf");
+        assert_eq!(unique(&mut t, "", ".env"), ".env");
+        assert_eq!(unique(&mut t, "", ".env"), ".env (2)");
+    }
+
+    #[test]
+    fn the_search_is_built_from_fields_and_never_parsed() {
+        let q = SearchQuery { q: "in:trash tag:secret path:/ invoice".into(), ..Default::default() };
+        let fq = build_query(&q, true, &[]).unwrap();
+        assert!(!fq.trash && fq.tags.is_empty() && fq.folder.is_none(), "operators are words");
+        assert_eq!(fq.words, ["in:trash", "tag:secret", "path:/", "invoice"]);
+        let q = SearchQuery { tag: Some("t9".into()), ..Default::default() };
+        assert!(build_query(&q, true, &["t1".into()]).is_err(), "only the share's tags");
+        assert_eq!(build_query(&q, true, &["t9".into()]).unwrap().tags, ["t9"]);
+        let q = SearchQuery { correspondent: Some("Acme".into()), ..Default::default() };
+        assert!(build_query(&q, false, &[]).is_err(), "no document fields when hidden");
+        assert_eq!(build_query(&q, true, &[]).unwrap().correspondents, ["acme"]);
+        let q = SearchQuery { from: Some("2026-01-01".into()), to: Some("2026-01-31".into()), ..Default::default() };
+        let fq = build_query(&q, true, &[]).unwrap();
+        assert_eq!((fq.after, fq.before), (Some(1_767_225_600), Some(1_769_904_000)));
+        assert!(build_query(&SearchQuery { from: Some("soon".into()), ..Default::default() }, true, &[]).is_err());
+    }
+
+    #[test]
+    fn sorting_by_document_date_needs_the_fields() {
+        assert!(matches!(sort_of(Some("date"), true), Ok(fdb::Sort::Date)));
+        assert!(matches!(sort_of(Some("date"), false), Ok(fdb::Sort::Modified)));
+        assert!(matches!(sort_of(Some("type"), true), Ok(fdb::Sort::Type)));
+        assert!(sort_of(Some("notes"), true).is_err());
+    }
+}

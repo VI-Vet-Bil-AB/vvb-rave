@@ -5088,7 +5088,8 @@
       "externalMailFailed": "Non è stato possibile inviare l'email: {detail}",
       "externalNoSender": "Non è stato possibile inviare l'invito: non c'è alcun server con cui inviarlo. Assegna un server al tuo indirizzo predefinito in Invia tramite, in Impostazioni → Identità mittente.",
       "externalBusy": "Il server è occupato. Riprova tra un momento.",
-      "externalResendLimit": "L’invito è stato appena inviato più volte. Attendi qualche minuto prima di inviarlo di nuovo."
+      "externalResendLimit": "L’invito è stato appena inviato più volte. Attendi qualche minuto prima di inviarlo di nuovo.",
+      "zipTooLarge": "Troppo per un unico file zip: scegli meno file o scarica una cartella più piccola."
     }
   },
   "compose": {
@@ -7909,7 +7910,9 @@
         "adminEnabled": "Sbloccata da un amministratore",
         "digest": "Email giornaliera: {count, plural, one {# nuovo file} other {# nuovi file}}",
         "digestOff": "Ha disattivato l'email giornaliera",
-        "digestOn": "Ha attivato l'email giornaliera"
+        "digestOn": "Ha attivato l'email giornaliera",
+        "preview": "Ha visualizzato",
+        "zip": "Ha scaricato uno zip"
       },
       "turnOn": "Attiva",
       "turnOff": "Disattiva",
@@ -7935,7 +7938,9 @@
           "enable": "Sbloccato",
           "delete": "Eliminato"
         }
-      }
+      },
+      "showFields": "Mostra campi del documento",
+      "showFieldsHint": "Data del documento, corrispondente, tipo, ASN e campi personalizzati. Le note non vengono mai mostrate."
     },
     "previewPane": {
       "toggle": "Riquadro di anteprima",
@@ -8696,6 +8701,34 @@
     "openMail": "Apri la posta",
     "digestTitle": "Email giornaliera sui nuovi file",
     "digestHint": "Al massimo un'email per notte quando è stato condiviso qualcosa di nuovo con te, da ogni persona che condivide con te.",
-    "digestFailed": "Impossibile modificare l'impostazione. Riprova."
+    "digestFailed": "Impossibile modificare l'impostazione. Riprova.",
+    "view": {
+      "open": "Apri",
+      "downloadZip": "Scarica come zip",
+      "downloadFolder": "Scarica cartella",
+      "searchIn": "Cerca in {name}",
+      "search": "Cerca",
+      "filters": "Filtri",
+      "results": "{count, plural, one {# risultato} other {# risultati}}",
+      "resultsCut": "Mostrati {shown} di {total} risultati; restringi la ricerca per vedere il resto.",
+      "dateFrom": "Data documento dal",
+      "dateTo": "Data documento al",
+      "modifiedFrom": "Modificato dal",
+      "modifiedTo": "Modificato al",
+      "any": "Qualsiasi",
+      "tag": "Etichetta",
+      "clearFilters": "Cancella filtri",
+      "yes": "Sì",
+      "no": "No",
+      "versionCount": "{count, plural, one {# versione} other {# versioni}}",
+      "currentVersion": "Versione attuale del {date}",
+      "bestMatch": "Migliore corrispondenza"
+    },
+    "devices": {
+      "title": "Dispositivi connessi",
+      "hint": "Browser connessi al tuo account. Disconnetti quelli che non riconosci.",
+      "othersSignedOut": "Disconnesso ovunque altrove",
+      "signOutDevice": "Disconnetti {device}"
+    }
   }
 }

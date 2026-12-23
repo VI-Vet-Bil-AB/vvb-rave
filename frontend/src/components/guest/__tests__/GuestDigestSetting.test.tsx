@@ -70,5 +70,7 @@ describe("The daily mail's link", () => {
     expect(await screen.findByText("february.pdf")).toBeTruthy();
     expect(screen.getByTestId("guest-only-new").getAttribute("aria-pressed")).toBe("true");
     expect(window.location.hash).toBe("");
+    // The place is in the address as any other (a reload keeps the share).
+    expect(window.location.search).toBe("?share=s1");
   });
 });

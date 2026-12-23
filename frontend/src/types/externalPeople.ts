@@ -15,6 +15,8 @@ export interface PersonShare {
   item?: SharedEntry;
   /** The owner's tags they may set on the files in it. */
   tag_ids: string[];
+  /** Whether they see the files' document fields (date, correspondent, type, ASN, custom fields). */
+  show_fields: boolean;
 }
 
 export interface PersonActivity {

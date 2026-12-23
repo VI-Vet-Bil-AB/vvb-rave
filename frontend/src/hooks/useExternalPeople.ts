@@ -75,6 +75,16 @@ export function useSetShareTags() {
   });
 }
 
+/** Whether a share's recipient sees the files' document fields (on by default). */
+export function useSetShareFields() {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ share, show }: { share: string; show: boolean }) =>
+      apiPut<{ show: boolean }>(`/files/shares/${encodeURIComponent(share)}/fields`, { show }),
+    onSettled: invalidate,
+  });
+}
+
 // The recipient's side of a share.
 
 export function useShareMarks(share: string | null, folder: number | null) {

@@ -345,6 +345,11 @@ interface AttachmentPreviewerProps {
   /** Each file as it is shown, the first one too (Files: the details follow it). */
   onShow?: (att: Attachment) => void;
   /**
+   * Where Download (and the fallbacks' download) takes a file, when not where the
+   * preview reads it (a share's recipient: a view and a download are noted apart).
+   */
+  downloadUrlOf?: (att: Attachment) => string;
+  /**
    * The server's thumbnail of a file for the strip (Files, mail attachments:
    * pictures, a PDF's or office document's first page), null for the icon.
    * With it the strip loads thumbnails as tiles come near view, not the files.
@@ -377,6 +382,7 @@ export function AttachmentPreviewer({
   actions,
   imageEdit,
   onShow,
+  downloadUrlOf,
   thumbUrlOf,
   embedded = false,
   onExpand,
@@ -405,6 +411,7 @@ export function AttachmentPreviewer({
     return accountId ? `${path}?account_id=${encodeURIComponent(accountId)}` : path;
   };
   const url = buildUrl(att.id);
+  const downloadUrl = downloadUrlOf ? downloadUrlOf(att) : url;
   // Office files are converted to PDF by the server and shown like PDFs
   // (not files only this browser has).
   const asOffice = (!urlOf || !!officeUrlOf) && officePreview && officeKind(att.content_type, att.filename) !== null;
@@ -561,7 +568,7 @@ export function AttachmentPreviewer({
               </>
             )}
             <a
-              href={url}
+              href={downloadUrl}
               download={att.filename ?? undefined}
               className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
               title={tc("download")}
@@ -636,7 +643,7 @@ export function AttachmentPreviewer({
           )}
         >
           {!asPsd && (asHeic || att.content_type.startsWith("image/")) && att.size > IMAGE_PREVIEW_BYTES ? (
-            <DownloadFallback url={url} filename={att.filename} message={t("tooLargeToPreview")} />
+            <DownloadFallback url={downloadUrl} filename={att.filename} message={t("tooLargeToPreview")} />
           ) : asHeic ? (
             <ImagePreview
               key={`${url}#jpeg`}
@@ -661,8 +668,8 @@ export function AttachmentPreviewer({
                 key={`${url}#office`}
                 url={officeUrlOf ? officeUrlOf(att) : buildUrl(att.id, "/preview.pdf")}
                 loadingText={t("converting")}
-                fallback={<DownloadFallback url={url} filename={att.filename} message={t("officeUnavailable")} />}
-                tooLong={(pages) => <DownloadFallback url={url} filename={att.filename} message={t("pdfTooLong", { pages })} />}
+                fallback={<DownloadFallback url={downloadUrl} filename={att.filename} message={t("officeUnavailable")} />}
+                tooLong={(pages) => <DownloadFallback url={downloadUrl} filename={att.filename} message={t("pdfTooLong", { pages })} />}
               />
             </Suspense>
           ) : isPdfType(att.content_type) ? (
@@ -670,8 +677,8 @@ export function AttachmentPreviewer({
               <PdfPreview
                 key={url}
                 url={url}
-                fallback={<DownloadFallback url={url} filename={att.filename} message={t("pdfUnavailable")} />}
-                tooLong={(pages) => <DownloadFallback url={url} filename={att.filename} message={t("pdfTooLong", { pages })} />}
+                fallback={<DownloadFallback url={downloadUrl} filename={att.filename} message={t("pdfUnavailable")} />}
+                tooLong={(pages) => <DownloadFallback url={downloadUrl} filename={att.filename} message={t("pdfTooLong", { pages })} />}
               />
             </Suspense>
           ) : isMessageType(att.content_type) ? (
@@ -679,7 +686,7 @@ export function AttachmentPreviewer({
               <MessagePreview
                 key={url}
                 url={url}
-                fallback={<DownloadFallback url={url} filename={att.filename} message={t("previewFailed")} />}
+                fallback={<DownloadFallback url={downloadUrl} filename={att.filename} message={t("previewFailed")} />}
               />
             </Suspense>
           ) : isCalendarType(att.content_type) ? (
@@ -691,7 +698,7 @@ export function AttachmentPreviewer({
           ) : isAudioType(att.content_type) ? (
             <audio src={url} controls className="w-full max-w-md" />
           ) : (
-            <DownloadFallback url={url} filename={att.filename} message={t("previewUnavailable")} />
+            <DownloadFallback url={downloadUrl} filename={att.filename} message={t("previewUnavailable")} />
           )}
         </div>
       </div>

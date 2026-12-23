@@ -479,6 +479,37 @@ async fn add_snippets(services: &AppServices, user: &str, parsed: &query::FileQu
     }
 }
 
+/// The files of `within` (a share's items, `routes::files_guest`) whose
+/// name or text in `user`'s Files index has all of `words`, with their
+/// scores. Nothing of the index outside `within` is returned.
+pub(crate) async fn text_hits_within(services: &AppServices, user: &str, words: &[String], within: &HashSet<i64>) -> HashMap<i64, f32> {
+    let parsed = query::FileQuery { words: words.to_vec(), ..Default::default() };
+    let mut hits = text_hits(services, user, &parsed).await.all;
+    hits.retain(|id, _| within.contains(id));
+    hits
+}
+
+/// A snippet of the text of each of `ids` in `user`'s Files index with
+/// `words` highlighted (as Files' search: plain text, ranges in UTF-16
+/// units). The caller passes only ids it may show.
+pub(crate) async fn snippets_of(services: &AppServices, user: &str, words: &[String], ids: Vec<i64>) -> HashMap<i64, (String, Vec<[u32; 2]>)> {
+    let mut out = HashMap::new();
+    if ids.is_empty() || words.is_empty() {
+        return out;
+    }
+    let (engine, user) = (services.search_engine.clone(), user.to_string());
+    let texts = tokio::task::spawn_blocking(move || engine.open_files_index(&user).map(|ix| ix.texts(&ids))).await;
+    let Ok(Ok(texts)) = texts else { return out };
+    let highlighter = Highlighter::parse(&words.join(" "));
+    for (id, text) in texts {
+        if let Some(snippet) = highlighter.fragment(Target::AttachmentText, &text, SNIPPET_CHARS) {
+            let ranges = highlighter.ranges(Target::AttachmentText, &snippet);
+            out.insert(id, (snippet, ranges));
+        }
+    }
+    out
+}
+
 /// A copy to keep in Files (`routes::files`' save_copy, [`save_agent_file`]).
 pub(crate) struct Saved {
     /// The folder; `None`: `default_folder` at the top (made when missing),

@@ -5088,7 +5088,8 @@
       "externalMailFailed": "The email could not be sent: {detail}",
       "externalNoSender": "The invitation could not be mailed: there is no server to send it through. Give your default address a Send through server in Settings → Sender identities.",
       "externalBusy": "The server is busy. Try again in a moment.",
-      "externalResendLimit": "The invitation was sent several times just now. Wait a few minutes before sending it again."
+      "externalResendLimit": "The invitation was sent several times just now. Wait a few minutes before sending it again.",
+      "zipTooLarge": "Too much for one zip file: pick fewer files or download a smaller folder."
     }
   },
   "compose": {
@@ -7909,7 +7910,9 @@
         "adminEnabled": "Unblocked by an administrator",
         "digest": "Daily mail: {count, plural, one {# new file} other {# new files}}",
         "digestOff": "Turned off the daily mail",
-        "digestOn": "Turned on the daily mail"
+        "digestOn": "Turned on the daily mail",
+        "preview": "Viewed",
+        "zip": "Downloaded a zip"
       },
       "turnOn": "Turn on",
       "turnOff": "Turn off",
@@ -7935,7 +7938,9 @@
           "enable": "Unblocked",
           "delete": "Deleted"
         }
-      }
+      },
+      "showFields": "Show document fields",
+      "showFieldsHint": "Document date, correspondent, type, ASN and custom fields. Notes are never shown."
     },
     "previewPane": {
       "toggle": "Preview pane",
@@ -8696,6 +8701,34 @@
     "openMail": "Open mail",
     "digestTitle": "Daily mail about new files",
     "digestHint": "At most one mail a night when something new was shared with you, from each person who shares with you.",
-    "digestFailed": "Could not change the setting. Try again."
+    "digestFailed": "Could not change the setting. Try again.",
+    "view": {
+      "open": "Open",
+      "downloadZip": "Download as zip",
+      "downloadFolder": "Download folder",
+      "searchIn": "Search in {name}",
+      "search": "Search",
+      "filters": "Filters",
+      "results": "{count, plural, one {# result} other {# results}}",
+      "resultsCut": "Showing {shown} of {total} results; narrow the search to see the rest.",
+      "dateFrom": "Document date from",
+      "dateTo": "Document date to",
+      "modifiedFrom": "Modified from",
+      "modifiedTo": "Modified to",
+      "any": "Any",
+      "tag": "Tag",
+      "clearFilters": "Clear filters",
+      "yes": "Yes",
+      "no": "No",
+      "versionCount": "{count, plural, one {# version} other {# versions}}",
+      "currentVersion": "Current version from {date}",
+      "bestMatch": "Best match"
+    },
+    "devices": {
+      "title": "Signed-in devices",
+      "hint": "Browsers signed in to your account. Sign out any you do not recognise.",
+      "othersSignedOut": "Signed out everywhere else",
+      "signOutDevice": "Sign out {device}"
+    }
   }
 }

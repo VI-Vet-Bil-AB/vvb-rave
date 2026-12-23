@@ -5088,7 +5088,8 @@
       "externalMailFailed": "Sähköpostia ei voitu lähettää: {detail}",
       "externalNoSender": "Kutsua ei voitu lähettää: lähettämiseen ei ole palvelinta. Anna oletusosoitteellesi palvelin kohdassa Lähetystapa, Asetukset → Lähettäjäidentiteetit.",
       "externalBusy": "Palvelin on varattu. Yritä hetken kuluttua uudelleen.",
-      "externalResendLimit": "Kutsu on juuri lähetetty useita kertoja. Odota muutama minuutti ennen kuin lähetät sen uudelleen."
+      "externalResendLimit": "Kutsu on juuri lähetetty useita kertoja. Odota muutama minuutti ennen kuin lähetät sen uudelleen.",
+      "zipTooLarge": "Liian paljon yhteen zip-tiedostoon: valitse vähemmän tiedostoja tai lataa pienempi kansio."
     }
   },
   "compose": {
@@ -7909,7 +7910,9 @@
         "adminEnabled": "Ylläpitäjä poisti eston",
         "digest": "Päivittäinen viesti: {count, plural, one {# uusi tiedosto} other {# uutta tiedostoa}}",
         "digestOff": "Poisti päivittäisen viestin käytöstä",
-        "digestOn": "Otti päivittäisen viestin käyttöön"
+        "digestOn": "Otti päivittäisen viestin käyttöön",
+        "preview": "Katsoi",
+        "zip": "Latasi zip-tiedoston"
       },
       "turnOn": "Kytke päälle",
       "turnOff": "Kytke pois",
@@ -7935,7 +7938,9 @@
           "enable": "Esto poistettu",
           "delete": "Poistettu"
         }
-      }
+      },
+      "showFields": "Näytä asiakirjakentät",
+      "showFieldsHint": "Asiakirjan päiväys, kirjeenvaihtaja, tyyppi, ASN ja omat kentät. Muistiinpanoja ei näytetä koskaan."
     },
     "previewPane": {
       "toggle": "Esikatseluruutu",
@@ -8696,6 +8701,34 @@
     "openMail": "Avaa sähköposti",
     "digestTitle": "Päivittäinen sähköposti uusista tiedostoista",
     "digestHint": "Enintään yksi viesti yössä, kun kanssasi on jaettu jotain uutta, jokaiselta sinulle jakavalta henkilöltä.",
-    "digestFailed": "Asetusta ei voitu muuttaa. Yritä uudelleen."
+    "digestFailed": "Asetusta ei voitu muuttaa. Yritä uudelleen.",
+    "view": {
+      "open": "Avaa",
+      "downloadZip": "Lataa zip-tiedostona",
+      "downloadFolder": "Lataa kansio",
+      "searchIn": "Hae kohteesta {name}",
+      "search": "Hae",
+      "filters": "Suodattimet",
+      "results": "{count, plural, one {# tulos} other {# tulosta}}",
+      "resultsCut": "Näytetään {shown}/{total} tulosta; tarkenna hakua nähdäksesi loput.",
+      "dateFrom": "Asiakirjan päiväys alkaen",
+      "dateTo": "Asiakirjan päiväys asti",
+      "modifiedFrom": "Muokattu alkaen",
+      "modifiedTo": "Muokattu asti",
+      "any": "Mikä tahansa",
+      "tag": "Tunniste",
+      "clearFilters": "Tyhjennä suodattimet",
+      "yes": "Kyllä",
+      "no": "Ei",
+      "versionCount": "{count, plural, one {# versio} other {# versiota}}",
+      "currentVersion": "Nykyinen versio {date}",
+      "bestMatch": "Paras osuma"
+    },
+    "devices": {
+      "title": "Kirjautuneet laitteet",
+      "hint": "Selaimet, jotka ovat kirjautuneet tilillesi. Kirjaa ulos ne, joita et tunnista.",
+      "othersSignedOut": "Kirjauduttu ulos kaikkialla muualla",
+      "signOutDevice": "Kirjaa ulos {device}"
+    }
   }
 }

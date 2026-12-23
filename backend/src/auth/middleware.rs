@@ -400,9 +400,15 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
     let on_listener = req.extensions().get::<crate::auth::external_scope::ExternalListener>().is_some();
     if session.is_external() {
         let facts = external_request_facts(&req);
+        let agent = req.headers().get(axum::http::header::USER_AGENT).and_then(|v| v.to_str().ok()).unwrap_or("").to_string();
         if let Err(resp) = external_session_verdict(facts, &store, &session).await {
             return resp;
         }
+        // Their *Signed-in devices* (`routes::files_guest`): which session
+        // this is, and the browser it was first seen with.
+        let public = SessionStore::public_id(&token);
+        crate::files::external::note_device(&public, &agent, chrono::Utc::now().timestamp());
+        req.extensions_mut().insert(crate::auth::external_scope::ExternalSessionId(public));
         req.extensions_mut().insert(session);
         return next.run(req).await;
     }

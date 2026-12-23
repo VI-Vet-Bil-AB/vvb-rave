@@ -5088,7 +5088,8 @@
       "externalMailFailed": "De e-mail kon niet worden verstuurd: {detail}",
       "externalNoSender": "De uitnodiging kon niet worden verstuurd: er is geen server om hem via te versturen. Geef je standaardadres een server bij Verzenden via in Instellingen → Afzenderidentiteiten.",
       "externalBusy": "De server is bezet. Probeer het zo meteen opnieuw.",
-      "externalResendLimit": "De uitnodiging is net meerdere keren verstuurd. Wacht een paar minuten voordat je hem opnieuw verstuurt."
+      "externalResendLimit": "De uitnodiging is net meerdere keren verstuurd. Wacht een paar minuten voordat je hem opnieuw verstuurt.",
+      "zipTooLarge": "Te veel voor één zipbestand: kies minder bestanden of download een kleinere map."
     }
   },
   "compose": {
@@ -7909,7 +7910,9 @@
         "adminEnabled": "Gedeblokkeerd door een beheerder",
         "digest": "Dagelijkse e-mail: {count, plural, one {# nieuw bestand} other {# nieuwe bestanden}}",
         "digestOff": "Dagelijkse e-mail uitgezet",
-        "digestOn": "Dagelijkse e-mail aangezet"
+        "digestOn": "Dagelijkse e-mail aangezet",
+        "preview": "Bekeken",
+        "zip": "Zip gedownload"
       },
       "turnOn": "Inschakelen",
       "turnOff": "Uitschakelen",
@@ -7935,7 +7938,9 @@
           "enable": "Gedeblokkeerd",
           "delete": "Verwijderd"
         }
-      }
+      },
+      "showFields": "Documentvelden tonen",
+      "showFieldsHint": "Documentdatum, correspondent, type, ASN en eigen velden. Notities worden nooit getoond."
     },
     "previewPane": {
       "toggle": "Voorbeeldvenster",
@@ -8696,6 +8701,34 @@
     "openMail": "E-mail openen",
     "digestTitle": "Dagelijkse e-mail over nieuwe bestanden",
     "digestHint": "Hoogstens één e-mail per nacht als er iets nieuws met je is gedeeld, van elke persoon die met je deelt.",
-    "digestFailed": "De instelling kon niet worden gewijzigd. Probeer het opnieuw."
+    "digestFailed": "De instelling kon niet worden gewijzigd. Probeer het opnieuw.",
+    "view": {
+      "open": "Openen",
+      "downloadZip": "Downloaden als zip",
+      "downloadFolder": "Map downloaden",
+      "searchIn": "Zoeken in {name}",
+      "search": "Zoeken",
+      "filters": "Filters",
+      "results": "{count, plural, one {# resultaat} other {# resultaten}}",
+      "resultsCut": "{shown} van {total} resultaten getoond; verfijn de zoekopdracht om de rest te zien.",
+      "dateFrom": "Documentdatum vanaf",
+      "dateTo": "Documentdatum tot",
+      "modifiedFrom": "Gewijzigd vanaf",
+      "modifiedTo": "Gewijzigd tot",
+      "any": "Alle",
+      "tag": "Label",
+      "clearFilters": "Filters wissen",
+      "yes": "Ja",
+      "no": "Nee",
+      "versionCount": "{count, plural, one {# versie} other {# versies}}",
+      "currentVersion": "Huidige versie van {date}",
+      "bestMatch": "Beste overeenkomst"
+    },
+    "devices": {
+      "title": "Aangemelde apparaten",
+      "hint": "Browsers die bij je account zijn aangemeld. Meld af wat je niet herkent.",
+      "othersSignedOut": "Overal elders afgemeld",
+      "signOutDevice": "{device} afmelden"
+    }
   }
 }

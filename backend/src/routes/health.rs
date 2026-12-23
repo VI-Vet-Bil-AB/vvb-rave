@@ -35,11 +35,14 @@ pub async fn health_check(
     listener: Option<Extension<crate::auth::external_scope::ExternalListener>>,
 ) -> Json<HealthResponse> {
     // The listener of people outside Rave (FILES_EXTERNAL_BIND) tells nothing
-    // about the server but that they can sign in there.
+    // about the server but that they can sign in there, and which previews
+    // their page can show (`routes::files_guest`).
     if listener.is_some() {
         let mut capabilities = vec![];
         if config.files_external_signin_on(true) {
             capabilities.extend(["files_external", "files_external_signin"]);
+            let all = self::capabilities(&config, false, office.is_some());
+            capabilities.extend(all.into_iter().filter(|c| LISTENER_PREVIEWS.contains(c)));
         }
         return Json(HealthResponse { status: "ok".to_string(), capabilities, native_push_relay: None, demo_home_url: None, office_editor_url: None });
     }
@@ -55,6 +58,9 @@ pub async fn health_check(
         office_editor_url: config.office_editor().map(|e| e.url),
     })
 }
+
+/// The capabilities their listener names besides sign-in: the previews.
+pub const LISTENER_PREVIEWS: &[&str] = &["office_preview", "heic_preview", "video_transcode", "video_thumbs"];
 
 /// `DEMO_HOME_URL`, in demo mode.
 fn demo_home_url(config: &AppConfig) -> Option<String> {

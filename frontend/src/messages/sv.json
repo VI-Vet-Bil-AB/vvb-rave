@@ -5088,7 +5088,8 @@
       "externalMailFailed": "Mejlet kunde inte skickas: {detail}",
       "externalNoSender": "Inbjudan kunde inte mejlas: det finns ingen server att skicka genom. Ge din standardadress en server under Skicka via i Inställningar → Avsändaridentiteter.",
       "externalBusy": "Servern är upptagen. Försök igen om en stund.",
-      "externalResendLimit": "Inbjudan har skickats flera gånger nyss. Vänta några minuter innan du skickar den igen."
+      "externalResendLimit": "Inbjudan har skickats flera gånger nyss. Vänta några minuter innan du skickar den igen.",
+      "zipTooLarge": "För mycket för en zip-fil: välj färre filer eller ladda ner en mindre mapp."
     }
   },
   "compose": {
@@ -7909,7 +7910,9 @@
         "adminEnabled": "Spärren hävd av en administratör",
         "digest": "Dagligt mejl: {count, plural, one {# ny fil} other {# nya filer}}",
         "digestOff": "Stängde av det dagliga mejlet",
-        "digestOn": "Slog på det dagliga mejlet"
+        "digestOn": "Slog på det dagliga mejlet",
+        "preview": "Visade",
+        "zip": "Laddade ner en zip"
       },
       "turnOn": "Slå på",
       "turnOff": "Stäng av",
@@ -7935,7 +7938,9 @@
           "enable": "Spärren hävd",
           "delete": "Raderad"
         }
-      }
+      },
+      "showFields": "Visa dokumentfält",
+      "showFieldsHint": "Dokumentdatum, korrespondent, typ, ASN och egna fält. Anteckningar visas aldrig."
     },
     "previewPane": {
       "toggle": "Förhandsgranskningsfönster",
@@ -8696,6 +8701,34 @@
     "openMail": "Öppna e-posten",
     "digestTitle": "Dagligt mejl om nya filer",
     "digestHint": "Högst ett mejl per natt när något nytt har delats med dig, från varje person som delar med dig.",
-    "digestFailed": "Det gick inte att ändra inställningen. Försök igen."
+    "digestFailed": "Det gick inte att ändra inställningen. Försök igen.",
+    "view": {
+      "open": "Öppna",
+      "downloadZip": "Ladda ner som zip",
+      "downloadFolder": "Ladda ner mappen",
+      "searchIn": "Sök i {name}",
+      "search": "Sök",
+      "filters": "Filter",
+      "results": "{count, plural, one {# träff} other {# träffar}}",
+      "resultsCut": "Visar {shown} av {total} träffar; smalna av sökningen för att se resten.",
+      "dateFrom": "Dokumentdatum från",
+      "dateTo": "Dokumentdatum till",
+      "modifiedFrom": "Ändrad från",
+      "modifiedTo": "Ändrad till",
+      "any": "Alla",
+      "tag": "Tagg",
+      "clearFilters": "Rensa filter",
+      "yes": "Ja",
+      "no": "Nej",
+      "versionCount": "{count, plural, one {# version} other {# versioner}}",
+      "currentVersion": "Nuvarande version från {date}",
+      "bestMatch": "Bästa träff"
+    },
+    "devices": {
+      "title": "Inloggade enheter",
+      "hint": "Webbläsare som är inloggade på ditt konto. Logga ut de du inte känner igen.",
+      "othersSignedOut": "Utloggad överallt annars",
+      "signOutDevice": "Logga ut {device}"
+    }
   }
 }

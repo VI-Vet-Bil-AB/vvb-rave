@@ -504,6 +504,17 @@ pub fn log(conn: &Connection, owner_hash: &str, link_id: Option<&str>, share_id:
     }
 }
 
+/// Whether the owner's log has this event with this detail for the share
+/// since `since` (a view noted once in a while, not on every load).
+pub fn logged_since(conn: &Connection, owner_hash: &str, share_id: &str, event: &str, detail: &str, since: i64) -> Result<bool, String> {
+    conn.query_row(
+        "SELECT EXISTS(SELECT 1 FROM file_share_log WHERE owner_hash = ?1 AND share_id = ?2 AND event = ?3 AND detail = ?4 AND at >= ?5)",
+        params![owner_hash, share_id, event, detail, since],
+        |r| r.get(0),
+    )
+    .map_err(sql)
+}
+
 /// Drop log entries older than [`LOG_KEEP_SECS`], and links revoked or
 /// expired that long ago.
 pub fn prune(conn: &Connection, now: i64) -> Result<usize, String> {

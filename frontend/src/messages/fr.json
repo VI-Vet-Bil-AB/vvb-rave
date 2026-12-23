@@ -5088,7 +5088,8 @@
       "externalMailFailed": "L’e-mail n’a pas pu être envoyé : {detail}",
       "externalNoSender": "L’invitation n’a pas pu être envoyée : aucun serveur ne permet de l’envoyer. Donnez un serveur à votre adresse par défaut sous Envoyer via, dans Paramètres → Identités d’expéditeur.",
       "externalBusy": "Le serveur est occupé. Réessayez dans un instant.",
-      "externalResendLimit": "L’invitation vient d’être envoyée plusieurs fois. Attendez quelques minutes avant de la renvoyer."
+      "externalResendLimit": "L’invitation vient d’être envoyée plusieurs fois. Attendez quelques minutes avant de la renvoyer.",
+      "zipTooLarge": "Trop volumineux pour un seul fichier zip : choisissez moins de fichiers ou téléchargez un dossier plus petit."
     }
   },
   "compose": {
@@ -7909,7 +7910,9 @@
         "adminEnabled": "Débloquée par un administrateur",
         "digest": "E-mail quotidien : {count, plural, one {# nouveau fichier} other {# nouveaux fichiers}}",
         "digestOff": "A désactivé l'e-mail quotidien",
-        "digestOn": "A activé l'e-mail quotidien"
+        "digestOn": "A activé l'e-mail quotidien",
+        "preview": "A consulté",
+        "zip": "A téléchargé un zip"
       },
       "turnOn": "Activer",
       "turnOff": "Désactiver",
@@ -7935,7 +7938,9 @@
           "enable": "Débloqué",
           "delete": "Supprimé"
         }
-      }
+      },
+      "showFields": "Afficher les champs du document",
+      "showFieldsHint": "Date du document, correspondant, type, ASN et champs personnalisés. Les notes ne sont jamais affichées."
     },
     "previewPane": {
       "toggle": "Volet d'aperçu",
@@ -8696,6 +8701,34 @@
     "openMail": "Ouvrir la messagerie",
     "digestTitle": "E-mail quotidien sur les nouveaux fichiers",
     "digestHint": "Au plus un e-mail par nuit lorsque quelque chose de nouveau a été partagé avec vous, de la part de chaque personne qui partage avec vous.",
-    "digestFailed": "Impossible de modifier le réglage. Réessayez."
+    "digestFailed": "Impossible de modifier le réglage. Réessayez.",
+    "view": {
+      "open": "Ouvrir",
+      "downloadZip": "Télécharger en zip",
+      "downloadFolder": "Télécharger le dossier",
+      "searchIn": "Rechercher dans {name}",
+      "search": "Rechercher",
+      "filters": "Filtres",
+      "results": "{count, plural, one {# résultat} other {# résultats}}",
+      "resultsCut": "{shown} résultats affichés sur {total} ; affinez la recherche pour voir le reste.",
+      "dateFrom": "Date du document à partir du",
+      "dateTo": "Date du document jusqu’au",
+      "modifiedFrom": "Modifié à partir du",
+      "modifiedTo": "Modifié jusqu’au",
+      "any": "Tous",
+      "tag": "Étiquette",
+      "clearFilters": "Effacer les filtres",
+      "yes": "Oui",
+      "no": "Non",
+      "versionCount": "{count, plural, one {# version} other {# versions}}",
+      "currentVersion": "Version actuelle du {date}",
+      "bestMatch": "Meilleure correspondance"
+    },
+    "devices": {
+      "title": "Appareils connectés",
+      "hint": "Navigateurs connectés à votre compte. Déconnectez ceux que vous ne reconnaissez pas.",
+      "othersSignedOut": "Déconnecté partout ailleurs",
+      "signOutDevice": "Déconnecter {device}"
+    }
   }
 }

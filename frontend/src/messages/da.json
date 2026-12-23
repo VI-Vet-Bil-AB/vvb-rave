@@ -5088,7 +5088,8 @@
       "externalMailFailed": "E-mailen kunne ikke sendes: {detail}",
       "externalNoSender": "Invitationen kunne ikke sendes: der er ingen server at sende den gennem. Giv din standardadresse en server under Send via i Indstillinger → Afsenderidentiteter.",
       "externalBusy": "Serveren har travlt. Prøv igen om et øjeblik.",
-      "externalResendLimit": "Invitationen er sendt flere gange lige nu. Vent et par minutter, før du sender den igen."
+      "externalResendLimit": "Invitationen er sendt flere gange lige nu. Vent et par minutter, før du sender den igen.",
+      "zipTooLarge": "For meget til én zip-fil: vælg færre filer eller download en mindre mappe."
     }
   },
   "compose": {
@@ -7909,7 +7910,9 @@
         "adminEnabled": "Spærring ophævet af en administrator",
         "digest": "Daglig mail: {count, plural, one {# ny fil} other {# nye filer}}",
         "digestOff": "Slog den daglige mail fra",
-        "digestOn": "Slog den daglige mail til"
+        "digestOn": "Slog den daglige mail til",
+        "preview": "Så",
+        "zip": "Downloadede en zip"
       },
       "turnOn": "Slå til",
       "turnOff": "Slå fra",
@@ -7935,7 +7938,9 @@
           "enable": "Spærring ophævet",
           "delete": "Slettet"
         }
-      }
+      },
+      "showFields": "Vis dokumentfelter",
+      "showFieldsHint": "Dokumentdato, korrespondent, type, ASN og egne felter. Noter vises aldrig."
     },
     "previewPane": {
       "toggle": "Eksempelrude",
@@ -8696,6 +8701,34 @@
     "openMail": "Åbn mail",
     "digestTitle": "Daglig mail om nye filer",
     "digestHint": "Højst én mail pr. nat, når der er delt noget nyt med dig, fra hver person, der deler med dig.",
-    "digestFailed": "Indstillingen kunne ikke ændres. Prøv igen."
+    "digestFailed": "Indstillingen kunne ikke ændres. Prøv igen.",
+    "view": {
+      "open": "Åbn",
+      "downloadZip": "Download som zip",
+      "downloadFolder": "Download mappen",
+      "searchIn": "Søg i {name}",
+      "search": "Søg",
+      "filters": "Filtre",
+      "results": "{count, plural, one {# resultat} other {# resultater}}",
+      "resultsCut": "Viser {shown} af {total} resultater; indsnævr søgningen for at se resten.",
+      "dateFrom": "Dokumentdato fra",
+      "dateTo": "Dokumentdato til",
+      "modifiedFrom": "Ændret fra",
+      "modifiedTo": "Ændret til",
+      "any": "Alle",
+      "tag": "Mærke",
+      "clearFilters": "Ryd filtre",
+      "yes": "Ja",
+      "no": "Nej",
+      "versionCount": "{count, plural, one {# version} other {# versioner}}",
+      "currentVersion": "Nuværende version fra {date}",
+      "bestMatch": "Bedste match"
+    },
+    "devices": {
+      "title": "Loggede ind-enheder",
+      "hint": "Browsere, der er logget ind på din konto. Log dem ud, du ikke genkender.",
+      "othersSignedOut": "Logget ud alle andre steder",
+      "signOutDevice": "Log {device} ud"
+    }
   }
 }

@@ -25,7 +25,7 @@ const person: Person = {
   invited_at: 1_700_000_000,
   last_login_at: 1_700_100_000,
   invite_expires_at: null,
-  shares: [{ id: "s1", file_id: 5, created_at: 1_700_000_000, last_access_at: null, tag_ids: ["t1"] }],
+  shares: [{ id: "s1", file_id: 5, created_at: 1_700_000_000, last_access_at: null, tag_ids: ["t1"], show_fields: true }],
   activity: [],
 };
 
@@ -86,5 +86,15 @@ describe("Share dialog → Share with someone outside Rave", () => {
     expect(paid.getAttribute("aria-pressed")).toBe("false");
     fireEvent.click(paid);
     await waitFor(() => expect(api.put).toHaveBeenCalledWith("/files/shares/s1/tags", { tag_ids: ["t1", "t2"] }));
+  });
+
+  it("lets the owner turn the document fields off for one share", async () => {
+    api.put.mockResolvedValue({ show: false });
+    wrap(<ExternalShareSection item={{ id: 5, name: "Receipts" }} shares={[share]} />);
+    const row = await screen.findByTestId("share-external-fields");
+    const sw = within(row).getByRole("switch", { name: "Show document fields" });
+    expect(sw.getAttribute("aria-checked")).toBe("true");
+    fireEvent.click(sw);
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith("/files/shares/s1/fields", { show: false }));
   });
 });
