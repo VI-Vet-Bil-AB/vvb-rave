@@ -27,6 +27,7 @@ import {
   Lock,
   LockOpen,
   ShieldCheck,
+  Trash2,
 } from "lucide-react";
 import { toast } from "sonner";
 import {
@@ -1362,6 +1363,19 @@ export function ComposeDialog() {
                     <Minimize2 className="size-4" />
                   </button>
                 )}
+                {isMobile && (
+                  // On phones the footer scrolls sideways and its Discard is off screen.
+                  <button
+                    type="button"
+                    onClick={handleDiscard}
+                    className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
+                    title={tc("discard")}
+                    aria-label={tc("discard")}
+                    data-testid="compose-discard-header"
+                  >
+                    <Trash2 className="size-4" />
+                  </button>
+                )}
                 <Dialog.Close asChild>
                   <button
                     className="rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
@@ -1818,7 +1832,7 @@ export function ComposeDialog() {
                 )}
                 <button
                   onClick={handleDiscard}
-                  className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground"
+                  className="rounded-lg px-3 py-2 text-sm text-muted-foreground hover:bg-accent hover:text-foreground max-md:hidden"
                 >
                   {tc("discard")}
                 </button>

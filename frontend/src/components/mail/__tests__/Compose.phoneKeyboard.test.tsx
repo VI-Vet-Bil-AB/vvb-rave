@@ -74,3 +74,14 @@ describe("compose on a phone with the keyboard up (#104)", () => {
     expect(win().dataset.placement).toBe("sheet");
   });
 });
+
+describe("discarding on a phone", () => {
+  it("has Discard in the header, where it stays on screen (the footer scrolls sideways)", () => {
+    open();
+    const discard = screen.getByTestId("compose-discard-header");
+    expect(discard.getAttribute("aria-label")).toBe("Discard");
+    // Nothing typed yet: Discard closes at once.
+    fireEvent.click(discard);
+    expect(useComposeStore.getState().isOpen).toBe(false);
+  });
+});
