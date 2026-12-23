@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 // pdf.js is mocked: a document of `pages` pages, each 600x800 pt, whose
-// render() resolves at once.
+// render() resolves at once; its TextLayer puts "Text of page N" in a span.
 const pdfjs = vi.hoisted(() => {
   class PasswordException extends Error {
     name = "PasswordException";
@@ -13,17 +13,43 @@ const pdfjs = vi.hoisted(() => {
     renders: [] as { page: number; width: number; height: number }[],
     getDocumentArgs: [] as unknown[],
     destroyed: 0,
+    textLayers: [] as { page: number; viewportScale: number; cancelled: boolean }[],
+    textFails: false,
   };
+  class TextLayer {
+    static cleanups = 0;
+    entry: { page: number; viewportScale: number; cancelled: boolean };
+    container: HTMLElement;
+    constructor({ textContentSource, container, viewport }: { textContentSource: { page: number }; container: HTMLElement; viewport: { scale: number } }) {
+      this.entry = { page: textContentSource.page, viewportScale: viewport.scale, cancelled: false };
+      this.container = container;
+      state.textLayers.push(this.entry);
+    }
+    render() {
+      if (state.textFails) return Promise.reject(new Error("no text"));
+      const span = document.createElement("span");
+      span.textContent = `Text of page ${this.entry.page}`;
+      this.container.append(span);
+      return Promise.resolve();
+    }
+    cancel() {
+      this.entry.cancelled = true;
+    }
+    static cleanup() {
+      TextLayer.cleanups++;
+    }
+  }
   const getDocument = (args: unknown) => {
     state.getDocumentArgs.push(args);
     const doc = {
       numPages: state.pages,
       getPage: async (n: number) => ({
-        getViewport: ({ scale }: { scale: number }) => ({ width: 600 * scale, height: 800 * scale }),
+        getViewport: ({ scale }: { scale: number }) => ({ scale, width: 600 * scale, height: 800 * scale }),
         render: ({ canvas }: { canvas: HTMLCanvasElement }) => {
           state.renders.push({ page: n, width: canvas.width, height: canvas.height });
           return { promise: Promise.resolve(), cancel: () => {} };
         },
+        streamTextContent: () => ({ page: n }),
         cleanup: () => true,
       }),
     };
@@ -34,13 +60,14 @@ const pdfjs = vi.hoisted(() => {
       },
     };
   };
-  return { state, PasswordException, getDocument };
+  return { state, PasswordException, getDocument, TextLayer };
 });
 
 vi.mock("pdfjs-dist", () => ({
   GlobalWorkerOptions: { workerSrc: "" },
   version: "9.9.9",
   getDocument: pdfjs.getDocument,
+  TextLayer: pdfjs.TextLayer,
 }));
 
 import PdfPreview, { MAX_RENDERED } from "../ReadingPane/PdfPreview";
@@ -76,6 +103,8 @@ beforeEach(() => {
   pdfjs.state.renders = [];
   pdfjs.state.getDocumentArgs = [];
   pdfjs.state.destroyed = 0;
+  pdfjs.state.textLayers = [];
+  pdfjs.state.textFails = false;
   observer = null;
   vi.stubGlobal("IntersectionObserver", FakeIO);
   fetchMock.mockReset();
@@ -156,6 +185,70 @@ describe("PdfPreview", () => {
     expect(first.style.width).toBe("800px");
     fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
     expect(first.style.width).toBe("640px");
+  });
+
+  it("lays the page's text over the drawing, where it can be selected", async () => {
+    render(<PdfPreview url="/a.pdf" fallback={fallback} />);
+    await screen.findByTestId("pdf-preview");
+    setNear([1]);
+    const first = document.querySelector<HTMLElement>('[data-page="1"]')!;
+    await waitFor(() => expect(first.querySelector(".textLayer span")?.textContent).toBe("Text of page 1"));
+    // Laid out once at scale 1; CSS scales it to the page's 800 px.
+    expect(pdfjs.state.textLayers.filter((l) => l.page === 1)).toEqual([{ page: 1, viewportScale: 1, cancelled: false }]);
+    expect(first.style.getPropertyValue("--total-scale-factor")).toBe(String(800 / 600));
+    // Over the canvas, with the element that keeps a drag in a gap from selecting the rest.
+    const layer = first.querySelector<HTMLElement>(".textLayer")!;
+    expect(layer.lastElementChild?.className).toBe("endOfContent");
+    expect(first.querySelector("canvas")!.compareDocumentPosition(layer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("follows zoom without laying the text out again", async () => {
+    render(<PdfPreview url="/a.pdf" fallback={fallback} />);
+    await screen.findByTestId("pdf-preview");
+    setNear([1]);
+    const first = document.querySelector<HTMLElement>('[data-page="1"]')!;
+    await waitFor(() => expect(first.querySelector(".textLayer")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    expect(first.style.getPropertyValue("--total-scale-factor")).toBe(String(1000 / 600));
+    await waitFor(() => expect(pdfjs.state.renders.some((r) => r.width === 2000)).toBe(true));
+    expect(pdfjs.state.textLayers.filter((l) => l.page === 1)).toHaveLength(1);
+    expect(first.querySelectorAll(".textLayer")).toHaveLength(1);
+  });
+
+  it("gives the text layer back with the canvas when the page leaves the viewport", async () => {
+    const { unmount } = render(<PdfPreview url="/a.pdf" fallback={fallback} />);
+    await screen.findByTestId("pdf-preview");
+    setNear([1]);
+    const first = document.querySelector<HTMLElement>('[data-page="1"]')!;
+    await waitFor(() => expect(first.querySelector(".textLayer")).not.toBeNull());
+    setNear([2]);
+    await waitFor(() => expect(first.querySelector(".textLayer")).toBeNull());
+    expect(first.querySelector("canvas")).toBeNull();
+    unmount();
+    await waitFor(() => expect(pdfjs.TextLayer.cleanups).toBeGreaterThan(0));
+  });
+
+  it("marks a text layer while text is selected in it", async () => {
+    render(<PdfPreview url="/a.pdf" fallback={fallback} />);
+    await screen.findByTestId("pdf-preview");
+    setNear([1]);
+    await waitFor(() => expect(document.querySelector('[data-page="1"] .textLayer')).not.toBeNull());
+    const layer = document.querySelector<HTMLElement>('[data-page="1"] .textLayer')!;
+    fireEvent.mouseDown(layer);
+    expect(layer.classList.contains("selecting")).toBe(true);
+    fireEvent.pointerUp(document);
+    expect(layer.classList.contains("selecting")).toBe(false);
+  });
+
+  it("still draws a page whose text cannot be read", async () => {
+    pdfjs.state.textFails = true;
+    render(<PdfPreview url="/a.pdf" fallback={fallback} />);
+    await screen.findByTestId("pdf-preview");
+    setNear([1]);
+    const first = document.querySelector<HTMLElement>('[data-page="1"]')!;
+    await waitFor(() => expect(first.querySelector("canvas")).not.toBeNull());
+    expect(first.querySelector(".textLayer")).toBeNull();
+    expect(screen.queryByText("Failed to load preview.")).toBeNull();
   });
 
   it("shows the fallback for a password-protected PDF", async () => {

@@ -41,7 +41,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   you give it another folder. Signing out of the app or *Change server* removes its shortcuts.
 - **The list**: folders first, sorted by name, change date, size, type or [document
   date](#document-fields); a click on a name
-  opens a folder or previews a file (images, PDFs, text; office files when the server converts
+  opens a folder or previews a file (images, PDFs with text you can select and copy, text; office
+  files when the server converts
   them, `OFFICE_CONVERTER_URL` or `OFFICE_CLI_URL`); other files download. Select rows with their box, Ctrl/⌘ or
   Shift to download, move (a folder picker), tag or delete several at once; the ⋯ of a row has
   rename and move too. On a desktop, drag a row (or the selected rows, when you drag one of
