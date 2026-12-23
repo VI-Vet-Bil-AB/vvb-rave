@@ -7632,7 +7632,20 @@
         "errRedirect": "El servidor respondió con una redirección: indica la dirección en la que se sirve Paperless-ngx (quizá https).",
         "lastFolder": "la carpeta de la importación anterior, {name}",
         "nestedTags": "Etiquetas con «/» en el nombre, anidadas aquí (A/B queda bajo A)",
-        "matchedExisting": "{count, plural, one {# documento ya era un archivo aquí: lo que le faltaba se completó desde Paperless-ngx} other {# documentos ya eran archivos aquí: lo que les faltaba se completó desde Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# documento ya era un archivo aquí: lo que le faltaba se completó desde Paperless-ngx} other {# documentos ya eran archivos aquí: lo que les faltaba se completó desde Paperless-ngx}}",
+        "names": {
+          "label": "Nombres de archivo:",
+          "title": "Título (se añade la fecha si el nombre ya existe)",
+          "titleDate": "Título y fecha",
+          "dateCorrespondentTitle": "Fecha - interlocutor - título"
+        },
+        "dryNames": "Nombres: {names}. {count, plural, =0 {Ningún documento comparte nombre con otro.} one {# documento comparte nombre con otro y recibe la fecha (luego un número).} other {# documentos comparten nombre con otro y reciben la fecha (luego un número).}}",
+        "dryNameExamples": "Por ejemplo: {names}",
+        "dryContent": "Si el contenido de un documento ya está en Archivos solo se sabe al importar: a un archivo de la carpeta de destino con el mismo contenido se le completa lo que le falta; el contenido que está en otro lugar de Archivos también se añade a la carpeta de destino, sin ocupar más espacio.",
+        "alsoElsewhere": "{count, plural, one {# documento también existía en otro lugar de Archivos; se añadió aquí también (sin espacio adicional)} other {# documentos también existían en otro lugar de Archivos; se añadieron aquí también (sin espacio adicional)}}",
+        "elsewhereItem": "{title}: el mismo contenido que {name} en",
+        "myFiles": "Mis archivos",
+        "renamed": "{count, plural, one {# archivo de una ejecución anterior se renombró según los nombres de archivo elegidos} other {# archivos de ejecuciones anteriores se renombraron según los nombres de archivo elegidos}}"
       }
     },
     "saveEditedImageHint": "La imagen editada se guarda como un archivo nuevo con un enlace a su mensaje.",

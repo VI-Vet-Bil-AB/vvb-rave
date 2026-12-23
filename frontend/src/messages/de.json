@@ -7632,7 +7632,20 @@
         "errRedirect": "Der Server hat mit einer Weiterleitung geantwortet: Gib die Adresse an, unter der Paperless-ngx läuft (vielleicht https).",
         "lastFolder": "der Ordner des früheren Imports, {name}",
         "nestedTags": "Tags mit „/“ im Namen, hier verschachtelt (A/B liegt unter A)",
-        "matchedExisting": "{count, plural, one {# Dokument war hier schon eine Datei: Was ihr fehlte, wurde aus Paperless-ngx ergänzt} other {# Dokumente waren hier schon Dateien: Was ihnen fehlte, wurde aus Paperless-ngx ergänzt}}"
+        "matchedExisting": "{count, plural, one {# Dokument war hier schon eine Datei: Was ihr fehlte, wurde aus Paperless-ngx ergänzt} other {# Dokumente waren hier schon Dateien: Was ihnen fehlte, wurde aus Paperless-ngx ergänzt}}",
+        "names": {
+          "label": "Dateinamen:",
+          "title": "Titel (das Datum wird ergänzt, wenn der Name vergeben ist)",
+          "titleDate": "Titel und Datum",
+          "dateCorrespondentTitle": "Datum - Korrespondent - Titel"
+        },
+        "dryNames": "Namen: {names}. {count, plural, =0 {Kein Dokument teilt seinen Namen mit einem anderen.} one {# Dokument teilt seinen Namen mit einem anderen und erhält das Datum (dann eine Nummer).} other {# Dokumente teilen ihren Namen mit einem anderen und erhalten das Datum (dann eine Nummer).}}",
+        "dryNameExamples": "Zum Beispiel: {names}",
+        "dryContent": "Ob der Inhalt eines Dokuments schon in Dateien liegt, zeigt sich erst beim Import: Eine Datei im Zielordner mit demselben Inhalt bekommt ergänzt, was ihr fehlt; Inhalt, der anderswo in Dateien liegt, wird zusätzlich in den Zielordner gelegt, ohne mehr Platz zu belegen.",
+        "alsoElsewhere": "{count, plural, one {# Dokument gab es auch anderswo in Dateien; es wurde auch hier hinzugefügt (kein zusätzlicher Platz)} other {# Dokumente gab es auch anderswo in Dateien; sie wurden auch hier hinzugefügt (kein zusätzlicher Platz)}}",
+        "elsewhereItem": "{title}: derselbe Inhalt wie {name} in",
+        "myFiles": "Meine Dateien",
+        "renamed": "{count, plural, one {# Datei eines früheren Laufs wurde nach den gewählten Dateinamen umbenannt} other {# Dateien früherer Läufe wurden nach den gewählten Dateinamen umbenannt}}"
       }
     },
     "saveEditedImageHint": "Das bearbeitete Bild wird als neue Datei mit einem Link zu seiner Nachricht gespeichert.",

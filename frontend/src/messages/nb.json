@@ -7632,7 +7632,20 @@
         "errRedirect": "Serveren svarte med en omdirigering: oppgi adressen Paperless-ngx kjører på (kanskje https).",
         "lastFolder": "mappen fra den tidligere importen, {name}",
         "nestedTags": "Tagger med «/» i navnet, nøstet her (A/B ligger under A)",
-        "matchedExisting": "{count, plural, one {# dokument fantes allerede som fil her: det filen manglet, ble fylt inn fra Paperless-ngx} other {# dokumenter fantes allerede som filer her: det filene manglet, ble fylt inn fra Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# dokument fantes allerede som fil her: det filen manglet, ble fylt inn fra Paperless-ngx} other {# dokumenter fantes allerede som filer her: det filene manglet, ble fylt inn fra Paperless-ngx}}",
+        "names": {
+          "label": "Filnavn:",
+          "title": "Tittel (datoen legges til når navnet er tatt)",
+          "titleDate": "Tittel og dato",
+          "dateCorrespondentTitle": "Dato - korrespondent - tittel"
+        },
+        "dryNames": "Navn: {names}. {count, plural, =0 {Ingen dokumenter deler navn med et annet.} one {# dokument deler navn med et annet og får datoen (deretter et nummer).} other {# dokumenter deler navn med et annet og får datoen (deretter et nummer).}}",
+        "dryNameExamples": "For eksempel: {names}",
+        "dryContent": "Om innholdet i et dokument allerede finnes i Filer, ses først under importen: en fil i målmappen med samme innhold får det den mangler fylt inn; innhold som finnes et annet sted i Filer, legges også til i målmappen, uten å ta mer plass.",
+        "alsoElsewhere": "{count, plural, one {# dokument fantes også et annet sted i Filer; det ble lagt til her også (ingen ekstra plass)} other {# dokumenter fantes også et annet sted i Filer; de ble lagt til her også (ingen ekstra plass)}}",
+        "elsewhereItem": "{title}: samme innhold som {name} i",
+        "myFiles": "Mine filer",
+        "renamed": "{count, plural, one {# fil fra en tidligere kjøring fikk nytt navn etter de valgte filnavnene} other {# filer fra tidligere kjøringer fikk nye navn etter de valgte filnavnene}}"
       }
     },
     "saveEditedImageHint": "Det redigerte bildet lagres som en ny fil med en lenke til meldingen.",

@@ -9,7 +9,7 @@ import { useStartPaperlessImport } from "@/hooks/useFilesImport";
 import { useFileList } from "@/hooks/useFiles";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
-import type { FilesImportView, PaperlessReport } from "@/types/files";
+import type { FilesImportView, PaperlessNames, PaperlessReport } from "@/types/files";
 import { FolderPickerDialog } from "./FolderPickerDialog";
 import { fileSize } from "./parts";
 
@@ -77,6 +77,7 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
   const [picking, setPicking] = useState(false);
   const [archive, setArchive] = useState(last?.options?.archive_current ?? true);
   const [perType, setPerType] = useState(last?.options?.per_type ?? false);
+  const [names, setNames] = useState<PaperlessNames>(last?.options?.names ?? "title");
   const ready = url.trim() !== "" && token.trim() !== "";
   // The server imported before: by default its import's folder again.
   const again = folder === null && !fresh && !!last?.root_name && sameServer(url, last.source_url);
@@ -90,6 +91,7 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
         new_folder: folder === null && !again ? true : undefined,
         archive_current: archive,
         per_type: perType,
+        names,
         dry_run: dry,
       },
       {
@@ -156,6 +158,16 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
         <input type="checkbox" checked={perType} onChange={(e) => setPerType(e.target.checked)} />
         {t("perType")}
       </label>
+      <label className="flex flex-wrap items-center gap-2 text-sm">
+        <span>{t("names.label")}</span>
+        <select className="rounded-md border border-input bg-background px-2 py-1 text-sm" value={names} onChange={(e) => setNames(e.target.value as PaperlessNames)}>
+          {NAME_SCHEMES.map((n) => (
+            <option key={n} value={n}>
+              {t(`names.${NAME_KEYS[n]}`)}
+            </option>
+          ))}
+        </select>
+      </label>
       <div className="flex gap-2">
         <Button type="button" size="sm" variant="outline" disabled={!ready || start.isPending} onClick={() => go(true)}>
           {t("dryRun")}
@@ -181,6 +193,9 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
     </form>
   );
 }
+
+const NAME_SCHEMES: PaperlessNames[] = ["title", "title_date", "date_correspondent_title"];
+const NAME_KEYS = { title: "title", title_date: "titleDate", date_correspondent_title: "dateCorrespondentTitle" } as const;
 
 const LEFT_OUT = [
   "documentlink",
@@ -232,7 +247,7 @@ function Names({ label, items }: { label: string; items: ReactNode[] }) {
 }
 
 /** What a dry run found, or what an import made and left out. */
-export function PaperlessReportView({ job, report }: { job: FilesImportView; report: PaperlessReport }) {
+export function PaperlessReportView({ job, report, onOpenFolder }: { job: FilesImportView; report: PaperlessReport; onOpenFolder?: (id: number) => void }) {
   const t = useTranslations("files.import.paperless");
   const [open, setOpen] = useState(job.dry_run);
   const dry = job.dry_run;
@@ -250,7 +265,37 @@ export function PaperlessReportView({ job, report }: { job: FilesImportView; rep
           {t("dryDocuments", { count: report.documents, already: report.already_imported, size: fileSize(report.bytes), archive: report.with_archive, notes: report.notes })}
         </p>
       )}
+      {dry && (
+        <p>
+          {t("dryNames", { names: t(`names.${NAME_KEYS[report.names ?? "title"]}`), count: report.name_collisions ?? 0 })}
+          {(report.name_examples ?? []).length > 0 && ` ${t("dryNameExamples", { names: (report.name_examples ?? []).join(", ") })}`}
+        </p>
+      )}
+      {dry && <p>{t("dryContent")}</p>}
       {!dry && (report.matched_existing ?? 0) > 0 && <p>{t("matchedExisting", { count: report.matched_existing })}</p>}
+      {!dry && (report.also_elsewhere ?? 0) > 0 && (
+        <div data-testid="paperless-elsewhere">
+          <p>{t("alsoElsewhere", { count: report.also_elsewhere })}</p>
+          <ul className="max-h-32 list-disc overflow-y-auto pl-4">
+            {(report.elsewhere ?? []).map((e) => {
+              const where = e.other_folder || t("myFiles");
+              return (
+                <li key={e.file_id}>
+                  {t("elsewhereItem", { title: e.title, name: e.other_name })}{" "}
+                  {e.other_folder_id !== null && onOpenFolder ? (
+                    <button type="button" className="underline underline-offset-2" onClick={() => onOpenFolder(e.other_folder_id as number)}>
+                      {where}
+                    </button>
+                  ) : (
+                    where
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+      {!dry && (report.renamed ?? 0) > 0 && <p>{t("renamed", { count: report.renamed })}</p>}
       <button type="button" className="inline-flex items-center gap-1 underline underline-offset-2" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         {t("details")}

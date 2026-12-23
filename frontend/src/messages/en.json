@@ -7632,7 +7632,20 @@
         "errRedirect": "The server answered with a redirect: give the address Paperless-ngx is served at (perhaps https).",
         "lastFolder": "the folder of the earlier import, {name}",
         "nestedTags": "Tags with “/” in their name, nested here (A/B is below A)",
-        "matchedExisting": "{count, plural, one {# document was already a file here: what that file lacked was filled in from Paperless-ngx} other {# documents were already files here: what those files lacked was filled in from Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# document was already a file here: what that file lacked was filled in from Paperless-ngx} other {# documents were already files here: what those files lacked was filled in from Paperless-ngx}}",
+        "names": {
+          "label": "File names:",
+          "title": "Title (the date added when the name is taken)",
+          "titleDate": "Title and date",
+          "dateCorrespondentTitle": "Date - correspondent - title"
+        },
+        "dryNames": "Names: {names}. {count, plural, =0 {No document shares its name with another.} one {# document shares its name with another and gets the date (then a number).} other {# documents share their name with another and get the date (then a number).}}",
+        "dryNameExamples": "For example: {names}",
+        "dryContent": "Whether a document's content is already in Files is seen only while importing: a file in the target folder with the same content gets what it lacks filled in; content found elsewhere in Files is added to the target folder too, without taking more space.",
+        "alsoElsewhere": "{count, plural, one {# document also existed elsewhere in Files; it was added here too (no extra space)} other {# documents also existed elsewhere in Files; they were added here too (no extra space)}}",
+        "elsewhereItem": "{title}: the same content as {name} in",
+        "myFiles": "My files",
+        "renamed": "{count, plural, one {# file brought by an earlier run was renamed to the chosen file names} other {# files brought by earlier runs were renamed to the chosen file names}}"
       }
     },
     "saveEditedImageHint": "The edited picture is saved as a new file with a link to its message.",

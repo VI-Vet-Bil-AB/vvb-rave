@@ -7632,7 +7632,20 @@
         "errRedirect": "Le serveur a répondu par une redirection : indiquez l'adresse à laquelle Paperless-ngx est servi (peut-être en https).",
         "lastFolder": "le dossier de l'importation précédente, {name}",
         "nestedTags": "Étiquettes avec « / » dans le nom, imbriquées ici (A/B est sous A)",
-        "matchedExisting": "{count, plural, one {# document était déjà un fichier ici : ce qui lui manquait a été complété depuis Paperless-ngx} other {# documents étaient déjà des fichiers ici : ce qui leur manquait a été complété depuis Paperless-ngx}}"
+        "matchedExisting": "{count, plural, one {# document était déjà un fichier ici : ce qui lui manquait a été complété depuis Paperless-ngx} other {# documents étaient déjà des fichiers ici : ce qui leur manquait a été complété depuis Paperless-ngx}}",
+        "names": {
+          "label": "Noms de fichier :",
+          "title": "Titre (la date est ajoutée si le nom est déjà pris)",
+          "titleDate": "Titre et date",
+          "dateCorrespondentTitle": "Date - correspondant - titre"
+        },
+        "dryNames": "Noms : {names}. {count, plural, =0 {Aucun document ne partage son nom avec un autre.} one {# document partage son nom avec un autre et reçoit la date (puis un numéro).} other {# documents partagent leur nom avec un autre et reçoivent la date (puis un numéro).}}",
+        "dryNameExamples": "Par exemple : {names}",
+        "dryContent": "On ne sait si le contenu d'un document est déjà dans Fichiers qu'au moment de l'import : un fichier du dossier cible au même contenu reçoit ce qui lui manque ; un contenu trouvé ailleurs dans Fichiers est aussi ajouté au dossier cible, sans prendre plus de place.",
+        "alsoElsewhere": "{count, plural, one {# document existait aussi ailleurs dans Fichiers ; il a aussi été ajouté ici (sans espace supplémentaire)} other {# documents existaient aussi ailleurs dans Fichiers ; ils ont aussi été ajoutés ici (sans espace supplémentaire)}}",
+        "elsewhereItem": "{title} : même contenu que {name} dans",
+        "myFiles": "Mes fichiers",
+        "renamed": "{count, plural, one {# fichier d'une exécution précédente a été renommé selon les noms de fichier choisis} other {# fichiers d'exécutions précédentes ont été renommés selon les noms de fichier choisis}}"
       }
     },
     "saveEditedImageHint": "L’image modifiée est enregistrée comme nouveau fichier, avec un lien vers son message.",
