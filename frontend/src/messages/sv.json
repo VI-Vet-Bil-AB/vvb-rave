@@ -5074,7 +5074,8 @@
       "externalMailFailed": "Mejlet kunde inte skickas: {detail}",
       "externalNoSender": "Inbjudan kunde inte mejlas: det finns ingen server att skicka genom. Ge din standardadress en server under Skicka via i Inställningar → Avsändaridentiteter.",
       "externalBusy": "Servern är upptagen. Försök igen om en stund.",
-      "externalResendLimit": "Inbjudan har skickats flera gånger nyss. Vänta några minuter innan du skickar den igen."
+      "externalResendLimit": "Inbjudan har skickats flera gånger nyss. Vänta några minuter innan du skickar den igen.",
+      "zipTooLarge": "För mycket för en zip-fil: välj färre filer eller ladda ner en mindre mapp."
     }
   },
   "compose": {
@@ -7871,7 +7872,9 @@
         "resent": "Länken skickad igen",
         "passwordChanged": "Bytte lösenord",
         "adminDisabled": "Spärrad av en administratör",
-        "adminEnabled": "Spärren hävd av en administratör"
+        "adminEnabled": "Spärren hävd av en administratör",
+        "preview": "Visade",
+        "zip": "Laddade ner en zip"
       },
       "turnOn": "Slå på",
       "turnOff": "Stäng av",
@@ -7897,7 +7900,9 @@
           "enable": "Spärren hävd",
           "delete": "Raderad"
         }
-      }
+      },
+      "showFields": "Visa dokumentfält",
+      "showFieldsHint": "Dokumentdatum, korrespondent, typ, ASN och egna fält. Anteckningar visas aldrig."
     }
   },
   "imageMenu": {
@@ -8635,6 +8640,37 @@
     "passwordSetSignIn": "Ditt lösenord är sparat. Logga in för att se dina filer.",
     "mailboxTitle": "Du är inloggad i e-posten",
     "mailboxHint": "Den här webbläsaren är inloggad i en brevlåda. Logga ut från den först, eller använd en annan webbläsare, för att se filer som delats med dig.",
-    "openMail": "Öppna e-posten"
+    "openMail": "Öppna e-posten",
+    "view": {
+      "open": "Öppna",
+      "downloadZip": "Ladda ner som zip",
+      "downloadFolder": "Ladda ner mappen",
+      "searchIn": "Sök i {name}",
+      "search": "Sök",
+      "filters": "Filter",
+      "results": "{count, plural, one {# träff} other {# träffar}}",
+      "resultsCut": "Visar {shown} av {total} träffar; smalna av sökningen för att se resten.",
+      "dateFrom": "Dokumentdatum från",
+      "dateTo": "Dokumentdatum till",
+      "modifiedFrom": "Ändrad från",
+      "modifiedTo": "Ändrad till",
+      "any": "Alla",
+      "tag": "Tagg",
+      "clearFilters": "Rensa filter",
+      "yes": "Ja",
+      "no": "Nej",
+      "versionCount": "{count, plural, one {# version} other {# versioner}}",
+      "currentVersion": "Nuvarande version från {date}",
+      "sortBy": "Sortera efter",
+      "ascending": "Stigande",
+      "descending": "Fallande",
+      "bestMatch": "Bästa träff"
+    },
+    "devices": {
+      "title": "Inloggade enheter",
+      "hint": "Webbläsare som är inloggade på ditt konto. Logga ut de du inte känner igen.",
+      "othersSignedOut": "Utloggad överallt annars",
+      "signOutDevice": "Logga ut {device}"
+    }
   }
 }

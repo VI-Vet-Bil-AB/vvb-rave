@@ -344,6 +344,7 @@ export function FileTable({
   onMoveInto,
   menuFor,
   onFilter,
+  badge,
 }: {
   items: FileEntry[];
   isMobile: boolean;
@@ -369,6 +370,8 @@ export function FileTable({
   menuFor?: (item: FileEntry) => RowMenu;
   /** A click on a row's tag, correspondent or document type searches Files for it. */
   onFilter?: (query: string) => void;
+  /** A mark after an item's name (a share's recipient: *New*). */
+  badge?: (item: FileEntry) => ReactNode;
 }) {
   const t = useTranslations("files");
   const typeLabel = useFileTypeLabel();
@@ -523,6 +526,7 @@ export function FileTable({
                             {item.name}
                           </button>
                           <RetentionMark item={item} />
+                          {badge?.(item)}
                           {!isMobile && <FileTags tags={item.tags} onPick={onFilter && ((x) => onFilter(tagTerm(x)))} className="hidden shrink flex-nowrap overflow-hidden xl:flex" />}
                         </div>
                         {(isMobile || (showPath && item.path)) && (

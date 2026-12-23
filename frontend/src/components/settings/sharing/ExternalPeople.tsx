@@ -19,6 +19,8 @@ const EVENTS = {
   external_onboarded: "onboarded",
   external_sign_in: "signIn",
   external_download: "download",
+  external_preview: "preview",
+  external_zip: "zip",
   external_tag_added: "tagAdded",
   external_tag_removed: "tagRemoved",
   external_disabled: "disabled",
@@ -28,6 +30,9 @@ const EVENTS = {
   external_admin_disabled: "adminDisabled",
   external_admin_enabled: "adminEnabled",
 } as const;
+
+/** Events whose detail names the file (after the address and the id). */
+const DETAILED = new Set(["external_download", "external_preview", "external_zip"]);
 
 /**
  * Settings → Sharing → People outside Rave: who the user shared Files with
@@ -91,7 +96,7 @@ function PersonRow({ person: p }: { person: Person }) {
                 {p.activity.slice(0, 10).map((a, i) => (
                   <li key={i}>
                     {formatDateTime(a.at * 1000)} · {known(a.event) ? t(`events.${EVENTS[a.event]}`) : a.event}
-                    {(a.event.startsWith("external_tag") || a.event === "external_download") && a.detail ? ` · ${a.detail.split(" ").slice(2).join(" ")}` : ""}
+                    {(a.event.startsWith("external_tag") || DETAILED.has(a.event)) && a.detail ? ` · ${a.detail.split(" ").slice(2).join(" ")}` : ""}
                   </li>
                 ))}
               </ul>

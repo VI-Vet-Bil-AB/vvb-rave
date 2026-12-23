@@ -5074,7 +5074,8 @@
       "externalMailFailed": "L’e-mail n’a pas pu être envoyé : {detail}",
       "externalNoSender": "L’invitation n’a pas pu être envoyée : aucun serveur ne permet de l’envoyer. Donnez un serveur à votre adresse par défaut sous Envoyer via, dans Paramètres → Identités d’expéditeur.",
       "externalBusy": "Le serveur est occupé. Réessayez dans un instant.",
-      "externalResendLimit": "L’invitation vient d’être envoyée plusieurs fois. Attendez quelques minutes avant de la renvoyer."
+      "externalResendLimit": "L’invitation vient d’être envoyée plusieurs fois. Attendez quelques minutes avant de la renvoyer.",
+      "zipTooLarge": "Trop volumineux pour un seul fichier zip : choisissez moins de fichiers ou téléchargez un dossier plus petit."
     }
   },
   "compose": {
@@ -7871,7 +7872,9 @@
         "resent": "Lien renvoyé",
         "passwordChanged": "A changé son mot de passe",
         "adminDisabled": "Bloquée par un administrateur",
-        "adminEnabled": "Débloquée par un administrateur"
+        "adminEnabled": "Débloquée par un administrateur",
+        "preview": "A consulté",
+        "zip": "A téléchargé un zip"
       },
       "turnOn": "Activer",
       "turnOff": "Désactiver",
@@ -7897,7 +7900,9 @@
           "enable": "Débloqué",
           "delete": "Supprimé"
         }
-      }
+      },
+      "showFields": "Afficher les champs du document",
+      "showFieldsHint": "Date du document, correspondant, type, ASN et champs personnalisés. Les notes ne sont jamais affichées."
     }
   },
   "imageMenu": {
@@ -8635,6 +8640,37 @@
     "passwordSetSignIn": "Votre mot de passe est enregistré. Connectez-vous pour voir vos fichiers.",
     "mailboxTitle": "Vous êtes connecté à la messagerie",
     "mailboxHint": "Ce navigateur est connecté à une boîte mail. Déconnectez-vous d'abord, ou utilisez un autre navigateur, pour voir les fichiers partagés avec vous.",
-    "openMail": "Ouvrir la messagerie"
+    "openMail": "Ouvrir la messagerie",
+    "view": {
+      "open": "Ouvrir",
+      "downloadZip": "Télécharger en zip",
+      "downloadFolder": "Télécharger le dossier",
+      "searchIn": "Rechercher dans {name}",
+      "search": "Rechercher",
+      "filters": "Filtres",
+      "results": "{count, plural, one {# résultat} other {# résultats}}",
+      "resultsCut": "{shown} résultats affichés sur {total} ; affinez la recherche pour voir le reste.",
+      "dateFrom": "Date du document à partir du",
+      "dateTo": "Date du document jusqu’au",
+      "modifiedFrom": "Modifié à partir du",
+      "modifiedTo": "Modifié jusqu’au",
+      "any": "Tous",
+      "tag": "Étiquette",
+      "clearFilters": "Effacer les filtres",
+      "yes": "Oui",
+      "no": "Non",
+      "versionCount": "{count, plural, one {# version} other {# versions}}",
+      "currentVersion": "Version actuelle du {date}",
+      "sortBy": "Trier par",
+      "ascending": "Croissant",
+      "descending": "Décroissant",
+      "bestMatch": "Meilleure correspondance"
+    },
+    "devices": {
+      "title": "Appareils connectés",
+      "hint": "Navigateurs connectés à votre compte. Déconnectez ceux que vous ne reconnaissez pas.",
+      "othersSignedOut": "Déconnecté partout ailleurs",
+      "signOutDevice": "Déconnecter {device}"
+    }
   }
 }

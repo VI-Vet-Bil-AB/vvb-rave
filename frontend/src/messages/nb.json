@@ -5074,7 +5074,8 @@
       "externalMailFailed": "E-posten kunne ikke sendes: {detail}",
       "externalNoSender": "Invitasjonen kunne ikke sendes: det finnes ingen server å sende den gjennom. Gi standardadressen din en server under Send via i Innstillinger → Avsenderidentiteter.",
       "externalBusy": "Serveren er opptatt. Prøv igjen om et øyeblikk.",
-      "externalResendLimit": "Invitasjonen er sendt flere ganger nettopp. Vent noen minutter før du sender den igjen."
+      "externalResendLimit": "Invitasjonen er sendt flere ganger nettopp. Vent noen minutter før du sender den igjen.",
+      "zipTooLarge": "For mye for én zip-fil: velg færre filer eller last ned en mindre mappe."
     }
   },
   "compose": {
@@ -7871,7 +7872,9 @@
         "resent": "Lenken sendt igjen",
         "passwordChanged": "Byttet passord",
         "adminDisabled": "Sperret av en administrator",
-        "adminEnabled": "Sperren opphevet av en administrator"
+        "adminEnabled": "Sperren opphevet av en administrator",
+        "preview": "Så på",
+        "zip": "Lastet ned en zip"
       },
       "turnOn": "Slå på",
       "turnOff": "Slå av",
@@ -7897,7 +7900,9 @@
           "enable": "Sperre opphevet",
           "delete": "Slettet"
         }
-      }
+      },
+      "showFields": "Vis dokumentfelt",
+      "showFieldsHint": "Dokumentdato, korrespondent, type, ASN og egne felt. Notater vises aldri."
     }
   },
   "imageMenu": {
@@ -8635,6 +8640,37 @@
     "passwordSetSignIn": "Passordet ditt er lagret. Logg inn for å se filene dine.",
     "mailboxTitle": "Du er logget inn i e-post",
     "mailboxHint": "Denne nettleseren er logget inn i en postboks. Logg ut av den først, eller bruk en annen nettleser, for å se filer som er delt med deg.",
-    "openMail": "Åpne e-post"
+    "openMail": "Åpne e-post",
+    "view": {
+      "open": "Åpne",
+      "downloadZip": "Last ned som zip",
+      "downloadFolder": "Last ned mappen",
+      "searchIn": "Søk i {name}",
+      "search": "Søk",
+      "filters": "Filtre",
+      "results": "{count, plural, one {# treff} other {# treff}}",
+      "resultsCut": "Viser {shown} av {total} treff; snevre inn søket for å se resten.",
+      "dateFrom": "Dokumentdato fra",
+      "dateTo": "Dokumentdato til",
+      "modifiedFrom": "Endret fra",
+      "modifiedTo": "Endret til",
+      "any": "Alle",
+      "tag": "Etikett",
+      "clearFilters": "Fjern filtre",
+      "yes": "Ja",
+      "no": "Nei",
+      "versionCount": "{count, plural, one {# versjon} other {# versjoner}}",
+      "currentVersion": "Gjeldende versjon fra {date}",
+      "sortBy": "Sorter etter",
+      "ascending": "Stigende",
+      "descending": "Synkende",
+      "bestMatch": "Beste treff"
+    },
+    "devices": {
+      "title": "Påloggede enheter",
+      "hint": "Nettlesere som er logget på kontoen din. Logg ut de du ikke kjenner igjen.",
+      "othersSignedOut": "Logget ut alle andre steder",
+      "signOutDevice": "Logg ut {device}"
+    }
   }
 }

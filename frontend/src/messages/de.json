@@ -5074,7 +5074,8 @@
       "externalMailFailed": "Die E-Mail konnte nicht gesendet werden: {detail}",
       "externalNoSender": "Die Einladung konnte nicht gesendet werden: Es gibt keinen Server, über den sie gesendet werden kann. Geben Sie Ihrer Standardadresse unter Senden über in Einstellungen → Absenderidentitäten einen Server.",
       "externalBusy": "Der Server ist ausgelastet. Versuche es gleich noch einmal.",
-      "externalResendLimit": "Die Einladung wurde gerade mehrmals gesendet. Warte ein paar Minuten, bevor du sie erneut sendest."
+      "externalResendLimit": "Die Einladung wurde gerade mehrmals gesendet. Warte ein paar Minuten, bevor du sie erneut sendest.",
+      "zipTooLarge": "Zu viel für eine ZIP-Datei: wähle weniger Dateien oder lade einen kleineren Ordner herunter."
     }
   },
   "compose": {
@@ -7871,7 +7872,9 @@
         "resent": "Link erneut gesendet",
         "passwordChanged": "Passwort geändert",
         "adminDisabled": "Von einem Administrator gesperrt",
-        "adminEnabled": "Von einem Administrator entsperrt"
+        "adminEnabled": "Von einem Administrator entsperrt",
+        "preview": "Angesehen",
+        "zip": "ZIP heruntergeladen"
       },
       "turnOn": "Einschalten",
       "turnOff": "Ausschalten",
@@ -7897,7 +7900,9 @@
           "enable": "Entsperrt",
           "delete": "Gelöscht"
         }
-      }
+      },
+      "showFields": "Dokumentfelder anzeigen",
+      "showFieldsHint": "Dokumentdatum, Korrespondent, Typ, ASN und eigene Felder. Notizen werden nie angezeigt."
     }
   },
   "imageMenu": {
@@ -8635,6 +8640,37 @@
     "passwordSetSignIn": "Ihr Passwort ist gespeichert. Melden Sie sich an, um Ihre Dateien zu sehen.",
     "mailboxTitle": "Sie sind bei E-Mail angemeldet",
     "mailboxHint": "Dieser Browser ist bei einem Postfach angemeldet. Melden Sie sich zuerst ab oder nutzen Sie einen anderen Browser, um mit Ihnen geteilte Dateien zu sehen.",
-    "openMail": "E-Mail öffnen"
+    "openMail": "E-Mail öffnen",
+    "view": {
+      "open": "Öffnen",
+      "downloadZip": "Als ZIP herunterladen",
+      "downloadFolder": "Ordner herunterladen",
+      "searchIn": "In {name} suchen",
+      "search": "Suchen",
+      "filters": "Filter",
+      "results": "{count, plural, one {# Treffer} other {# Treffer}}",
+      "resultsCut": "{shown} von {total} Treffern angezeigt; Suche eingrenzen, um den Rest zu sehen.",
+      "dateFrom": "Dokumentdatum ab",
+      "dateTo": "Dokumentdatum bis",
+      "modifiedFrom": "Geändert ab",
+      "modifiedTo": "Geändert bis",
+      "any": "Beliebig",
+      "tag": "Tag",
+      "clearFilters": "Filter zurücksetzen",
+      "yes": "Ja",
+      "no": "Nein",
+      "versionCount": "{count, plural, one {# Version} other {# Versionen}}",
+      "currentVersion": "Aktuelle Version vom {date}",
+      "sortBy": "Sortieren nach",
+      "ascending": "Aufsteigend",
+      "descending": "Absteigend",
+      "bestMatch": "Beste Treffer"
+    },
+    "devices": {
+      "title": "Angemeldete Geräte",
+      "hint": "Browser, die bei deinem Konto angemeldet sind. Melde alle ab, die du nicht kennst.",
+      "othersSignedOut": "Überall sonst abgemeldet",
+      "signOutDevice": "{device} abmelden"
+    }
   }
 }

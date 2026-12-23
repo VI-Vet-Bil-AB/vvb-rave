@@ -5,7 +5,8 @@ import { toast } from "sonner";
 import { Loader2, Mail, Tag as TagIcon, UserRoundPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useExternalPeople, useInviteExternal, useSetShareTags } from "@/hooks/useExternalPeople";
+import { Switch } from "@/components/ui/switch";
+import { useExternalPeople, useInviteExternal, useSetShareFields, useSetShareTags } from "@/hooks/useExternalPeople";
 import { useRemoveShare } from "@/hooks/useFileSharing";
 import { useTags } from "@/hooks/useTags";
 import { errorMessage } from "@/lib/apiErrors";
@@ -76,6 +77,7 @@ export function ExternalShareSection({ item, shares }: { item: { id: number; nam
         <ul className="mt-3 divide-y divide-border" data-testid="share-external-list">
           {shares.map((s) => {
             const p = personOf(s.login);
+            const theirs = p?.shares.find((x) => x.id === s.id);
             return (
               <li key={s.id} className="py-2" data-testid="share-external-row">
                 <div className="flex items-center gap-2">
@@ -88,7 +90,8 @@ export function ExternalShareSection({ item, shares }: { item: { id: number; nam
                     {t("stopSharing")}
                   </Button>
                 </div>
-                <AllowedTags share={s.id} chosen={p?.shares.find((x) => x.id === s.id)?.tag_ids ?? []} />
+                <AllowedTags share={s.id} chosen={theirs?.tag_ids ?? []} />
+                {theirs && <ShowFields share={s.id} shown={theirs.show_fields} />}
               </li>
             );
           })}
@@ -128,6 +131,27 @@ export function AllowedTags({ share, chosen }: { share: string; chosen: string[]
           </button>
         );
       })}
+    </div>
+  );
+}
+
+/** May the person see the document fields (date, correspondent, type, ASN, custom fields) of this share's files? */
+export function ShowFields({ share, shown }: { share: string; shown: boolean }) {
+  const t = useTranslations("files.external");
+  const set = useSetShareFields();
+  const id = `share-fields-${share}`;
+  return (
+    <div className="mt-1 flex items-center gap-2 pl-6" data-testid="share-external-fields">
+      <Switch
+        checked={shown}
+        disabled={set.isPending}
+        aria-labelledby={id}
+        onChange={(show) => set.mutate({ share, show }, { onError: (err) => toast.error(errorMessage(err)) })}
+      />
+      <span className="min-w-0">
+        <span id={id} className="block text-xs">{t("showFields")}</span>
+        <span className="block text-xs text-muted-foreground">{t("showFieldsHint")}</span>
+      </span>
     </div>
   );
 }

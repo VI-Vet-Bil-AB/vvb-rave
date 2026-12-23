@@ -5074,7 +5074,8 @@
       "externalMailFailed": "Non è stato possibile inviare l'email: {detail}",
       "externalNoSender": "Non è stato possibile inviare l'invito: non c'è alcun server con cui inviarlo. Assegna un server al tuo indirizzo predefinito in Invia tramite, in Impostazioni → Identità mittente.",
       "externalBusy": "Il server è occupato. Riprova tra un momento.",
-      "externalResendLimit": "L’invito è stato appena inviato più volte. Attendi qualche minuto prima di inviarlo di nuovo."
+      "externalResendLimit": "L’invito è stato appena inviato più volte. Attendi qualche minuto prima di inviarlo di nuovo.",
+      "zipTooLarge": "Troppo per un unico file zip: scegli meno file o scarica una cartella più piccola."
     }
   },
   "compose": {
@@ -7871,7 +7872,9 @@
         "resent": "Link inviato di nuovo",
         "passwordChanged": "Ha cambiato la password",
         "adminDisabled": "Bloccata da un amministratore",
-        "adminEnabled": "Sbloccata da un amministratore"
+        "adminEnabled": "Sbloccata da un amministratore",
+        "preview": "Ha visualizzato",
+        "zip": "Ha scaricato uno zip"
       },
       "turnOn": "Attiva",
       "turnOff": "Disattiva",
@@ -7897,7 +7900,9 @@
           "enable": "Sbloccato",
           "delete": "Eliminato"
         }
-      }
+      },
+      "showFields": "Mostra campi del documento",
+      "showFieldsHint": "Data del documento, corrispondente, tipo, ASN e campi personalizzati. Le note non vengono mai mostrate."
     }
   },
   "imageMenu": {
@@ -8635,6 +8640,37 @@
     "passwordSetSignIn": "La password è salvata. Accedi per vedere i tuoi file.",
     "mailboxTitle": "Hai effettuato l'accesso alla posta",
     "mailboxHint": "Questo browser ha effettuato l'accesso a una casella di posta. Esci prima da quella, o usa un altro browser, per vedere i file condivisi con te.",
-    "openMail": "Apri la posta"
+    "openMail": "Apri la posta",
+    "view": {
+      "open": "Apri",
+      "downloadZip": "Scarica come zip",
+      "downloadFolder": "Scarica cartella",
+      "searchIn": "Cerca in {name}",
+      "search": "Cerca",
+      "filters": "Filtri",
+      "results": "{count, plural, one {# risultato} other {# risultati}}",
+      "resultsCut": "Mostrati {shown} di {total} risultati; restringi la ricerca per vedere il resto.",
+      "dateFrom": "Data documento dal",
+      "dateTo": "Data documento al",
+      "modifiedFrom": "Modificato dal",
+      "modifiedTo": "Modificato al",
+      "any": "Qualsiasi",
+      "tag": "Etichetta",
+      "clearFilters": "Cancella filtri",
+      "yes": "Sì",
+      "no": "No",
+      "versionCount": "{count, plural, one {# versione} other {# versioni}}",
+      "currentVersion": "Versione attuale del {date}",
+      "sortBy": "Ordina per",
+      "ascending": "Crescente",
+      "descending": "Decrescente",
+      "bestMatch": "Migliore corrispondenza"
+    },
+    "devices": {
+      "title": "Dispositivi connessi",
+      "hint": "Browser connessi al tuo account. Disconnetti quelli che non riconosci.",
+      "othersSignedOut": "Disconnesso ovunque altrove",
+      "signOutDevice": "Disconnetti {device}"
+    }
   }
 }

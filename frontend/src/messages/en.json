@@ -5074,7 +5074,8 @@
       "externalMailFailed": "The email could not be sent: {detail}",
       "externalNoSender": "The invitation could not be mailed: there is no server to send it through. Give your default address a Send through server in Settings → Sender identities.",
       "externalBusy": "The server is busy. Try again in a moment.",
-      "externalResendLimit": "The invitation was sent several times just now. Wait a few minutes before sending it again."
+      "externalResendLimit": "The invitation was sent several times just now. Wait a few minutes before sending it again.",
+      "zipTooLarge": "Too much for one zip file: pick fewer files or download a smaller folder."
     }
   },
   "compose": {
@@ -7871,7 +7872,9 @@
         "resent": "Link sent again",
         "passwordChanged": "Changed their password",
         "adminDisabled": "Blocked by an administrator",
-        "adminEnabled": "Unblocked by an administrator"
+        "adminEnabled": "Unblocked by an administrator",
+        "preview": "Viewed",
+        "zip": "Downloaded a zip"
       },
       "turnOn": "Turn on",
       "turnOff": "Turn off",
@@ -7897,7 +7900,9 @@
           "enable": "Unblocked",
           "delete": "Deleted"
         }
-      }
+      },
+      "showFields": "Show document fields",
+      "showFieldsHint": "Document date, correspondent, type, ASN and custom fields. Notes are never shown."
     }
   },
   "imageMenu": {
@@ -8635,6 +8640,37 @@
     "passwordSetSignIn": "Your password is saved. Sign in to see your files.",
     "mailboxTitle": "You are signed in to mail",
     "mailboxHint": "This browser is signed in to a mailbox. Sign out of it first, or use another browser, to see files shared with you.",
-    "openMail": "Open mail"
+    "openMail": "Open mail",
+    "view": {
+      "open": "Open",
+      "downloadZip": "Download as zip",
+      "downloadFolder": "Download folder",
+      "searchIn": "Search in {name}",
+      "search": "Search",
+      "filters": "Filters",
+      "results": "{count, plural, one {# result} other {# results}}",
+      "resultsCut": "Showing {shown} of {total} results; narrow the search to see the rest.",
+      "dateFrom": "Document date from",
+      "dateTo": "Document date to",
+      "modifiedFrom": "Modified from",
+      "modifiedTo": "Modified to",
+      "any": "Any",
+      "tag": "Tag",
+      "clearFilters": "Clear filters",
+      "yes": "Yes",
+      "no": "No",
+      "versionCount": "{count, plural, one {# version} other {# versions}}",
+      "currentVersion": "Current version from {date}",
+      "sortBy": "Sort by",
+      "ascending": "Ascending",
+      "descending": "Descending",
+      "bestMatch": "Best match"
+    },
+    "devices": {
+      "title": "Signed-in devices",
+      "hint": "Browsers signed in to your account. Sign out any you do not recognise.",
+      "othersSignedOut": "Signed out everywhere else",
+      "signOutDevice": "Sign out {device}"
+    }
   }
 }

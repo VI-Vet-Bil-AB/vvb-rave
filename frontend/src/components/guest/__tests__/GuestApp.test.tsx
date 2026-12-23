@@ -28,21 +28,36 @@ const folder = { id: 5, name: "Receipts", kind: "folder", file_type: "folder", s
 const a = { id: 6, name: "january.pdf", kind: "file", file_type: "pdf", size: 1200, mime: "application/pdf", modified_at: 1_700_000_000 };
 const b = { id: 7, name: "february.pdf", kind: "file", file_type: "pdf", size: 1300, mime: "application/pdf", modified_at: 1_700_500_000 };
 
-function signedIn() {
+const report = { id: 9, name: "report.pdf", kind: "file", file_type: "pdf", size: 900, mime: "application/pdf", modified_at: 1_700_000_000 };
+const folderShare = { id: "s1", owner: "alice@example.com", created_at: 1, item: folder };
+const fileShare = { id: "s2", owner: "alice@example.com", created_at: 2, item: report };
+
+/** Signed in, with these shares (by default a folder and a file, so the page starts at *Shared with you*). */
+function signedIn(shares: object[] = [folderShare, fileShare]) {
   api.accounts.mockResolvedValue({ accounts: [guest] });
   api.get.mockImplementation((path: string) => {
     if (path === "/external/me") return Promise.resolve({ email: guest.email, name: "Bea Books", shared_by: ["alice@example.com"], last_login_at: 1_700_600_000, previous_login_at: 1_700_400_000 });
-    if (path === "/files/shared-with-me") return Promise.resolve({ items: [{ id: "s1", owner: "alice@example.com", created_at: 1, item: folder }] });
-    if (path === "/files/shared-with-me/s1") return Promise.resolve({ owner: "alice@example.com", item: folder, path: [{ id: 5, name: "Receipts" }], items: [a, b], total: 2 });
-    if (path === "/files/shared-with-me/s1/marks") return Promise.resolve({ allowed_tags: [{ id: "t1", name: "Booked", color: "#00aa00" }], tags: { "6": ["t1"] }, new: [7], seen: [], since: 1_700_400_000 });
+    if (path === "/health") return Promise.resolve({ status: "ok", capabilities: [] });
+    if (path === "/files/shared-with-me") return Promise.resolve({ items: shares });
+    if (path.startsWith("/files/shared-with-me/s1/items?"))
+      return Promise.resolve({ path: [{ id: 5, name: "Receipts" }], items: [a, b].map((x) => ({ ...x, etag: `e${x.id}`, created_at: 1 })), total: 2, fields: true });
+    if (path.startsWith("/files/shared-with-me/s1/marks")) return Promise.resolve({ allowed_tags: [{ id: "t1", name: "Booked", color: "#00aa00" }], tags: { "6": ["t1"] }, new: [7], seen: [], since: 1_700_400_000 });
     if (path === "/files/shared-with-me/s1/new") return Promise.resolve({ since: 1_700_400_000, items: [b] });
+    if (path === "/files/shared-with-me/s1/filters") return Promise.resolve({ fields: true, correspondents: [], types: [], tags: [] });
+    if (path.startsWith("/files/shared-with-me/s1/search?"))
+      return Promise.resolve({ items: [{ ...a, etag: "e6", created_at: 1, path: "Receipts", snippet: "paid in january", snippet_highlights: [[0, 4]] }], total: 1, fields: true });
+    if (path.startsWith("/files/shared-with-me/s1/zip?")) return Promise.resolve({ files: 2, bytes: 2500, name: "Receipts.zip" });
+    if (path === "/external/sessions") return Promise.resolve({ sessions: [{ id: "x1", user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0", created_at: 1_700_000_000, last_active: 1_700_600_000, current: true }, { id: "x2", user_agent: "", created_at: 1_699_000_000, last_active: 1_699_500_000, current: false }] });
     return Promise.reject(new Error(`unexpected ${path}`));
   });
 }
 
+const row = (name: string) => screen.getAllByTestId("file-row").find((r) => within(r).getByTestId("file-name").textContent === name)!;
+
 describe("The page of people outside Rave", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    localStorage.clear();
     window.history.replaceState(null, "", "/guest");
   });
 
@@ -83,26 +98,75 @@ describe("The page of people outside Rave", () => {
     signedIn();
     api.put.mockResolvedValue({ ok: true });
     api.post.mockResolvedValue({ ok: true });
+    const clicks = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
     wrap(<GuestApp />);
     fireEvent.click(await screen.findByRole("button", { name: /Receipts/ }));
-    const list = await screen.findByTestId("guest-files");
+    await screen.findByTestId("guest-share");
+    expect(window.location.search).toBe("?share=s1");
     await screen.findByTestId("guest-new-badge");
-    const rows = within(list).getAllByRole("listitem");
-    expect(within(rows[1]).getByTestId("guest-new-badge")).toBeDefined();
-    expect(within(rows[0]).queryByTestId("guest-new-badge")).toBeNull();
-    // The allowed tag, set on january and not on february.
-    expect(within(rows[0]).getByRole("button", { name: "Booked" }).getAttribute("aria-pressed")).toBe("true");
-    fireEvent.click(within(rows[1]).getByRole("button", { name: "Booked" }));
+    expect(within(row("february.pdf")).getByTestId("guest-new-badge")).toBeDefined();
+    expect(within(row("january.pdf")).queryByTestId("guest-new-badge")).toBeNull();
+    // The allowed tag, from the row's menu: set on january, not on february.
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Actions for february.pdf" }), { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Add the tag Booked" }));
     await waitFor(() => expect(api.put).toHaveBeenCalledWith("/files/shared-with-me/s1/tags/t1?file=7", {}));
     // A download marks the file seen.
-    const link = within(rows[1]).getByRole("link", { name: "Download" });
-    expect(link.getAttribute("href")).toBe("/api/files/shared-with-me/s1/content?file=7");
-    fireEvent.click(link);
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Actions for february.pdf" }), { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Download" }));
+    expect((clicks.mock.contexts.at(-1) as HTMLAnchorElement).getAttribute("href")).toBe("/api/files/shared-with-me/s1/content?file=7");
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/files/shared-with-me/s1/seen", { file_ids: [7], seen: true }));
     fireEvent.click(screen.getByTestId("guest-only-new"));
-    await waitFor(() => expect(within(screen.getByTestId("guest-files")).getAllByRole("listitem")).toHaveLength(1));
+    await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(1));
     // Nothing of the mail app.
     expect(screen.queryByText(/Inbox/)).toBeNull();
+    clicks.mockRestore();
+  });
+
+  it("opens the only shared folder at once, and keeps it in the address", async () => {
+    signedIn([folderShare]);
+    wrap(<GuestApp />);
+    await screen.findByTestId("guest-share");
+    expect(window.location.search).toBe("?share=s1");
+    expect(screen.queryByTestId("guest-shares")).toBeNull();
+    await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(2));
+    // Back still leads to Shared with you.
+    fireEvent.click(screen.getByTestId("guest-back"));
+    await screen.findByTestId("guest-shares");
+    expect(window.location.search).toBe("");
+  });
+
+  it("starts at Shared with you with one shared file, or when the address names a place", async () => {
+    signedIn([fileShare]);
+    wrap(<GuestApp />);
+    await screen.findByTestId("guest-shares");
+    expect(window.location.search).toBe("");
+  });
+
+  it("selects files for one zip, searches the share, and switches to the grid", async () => {
+    signedIn();
+    const clicks = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    window.history.replaceState(null, "", "/guest?share=s1");
+    wrap(<GuestApp />);
+    await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(2));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+    const bar = await screen.findByTestId("guest-selection-bar");
+    fireEvent.click(within(bar).getByTestId("guest-download-zip"));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/files/shared-with-me/s1/zip?files=6,7&check=1"));
+    await waitFor(() => expect((clicks.mock.contexts.at(-1) as HTMLAnchorElement).getAttribute("href")).toBe("/api/files/shared-with-me/s1/zip?files=6,7"));
+    fireEvent.change(screen.getByTestId("guest-search"), { target: { value: "january" } });
+    await screen.findByTestId("guest-search-count");
+    expect(api.get.mock.calls.some(([p]) => String(p).startsWith("/files/shared-with-me/s1/search?") && String(p).includes("q=january"))).toBe(true);
+    expect(screen.getAllByTestId("file-row")).toHaveLength(1);
+    fireEvent.change(screen.getByTestId("guest-search"), { target: { value: "" } });
+    await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(2));
+    fireEvent.click(screen.getByTestId("guest-view-grid"));
+    await waitFor(() => expect(screen.queryByTestId("file-table")).toBeNull());
+    // The order is set in the grid too, and kept with the view.
+    fireEvent.change(screen.getByRole("combobox", { name: "Sort by" }), { target: { value: "size" } });
+    fireEvent.click(screen.getByRole("button", { name: "Ascending" }));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/files/shared-with-me/s1/items?sort=size&desc=1", expect.anything()));
+    expect(JSON.parse(localStorage.getItem("rav-guest-view:books@example.net") ?? "{}")).toEqual({ view: "grid", sort: "size", order: "desc" });
+    clicks.mockRestore();
   });
 
   it("has settings for language, theme and password, and signs out", async () => {
@@ -114,6 +178,11 @@ describe("The page of people outside Rave", () => {
     const settings = await screen.findByTestId("guest-settings");
     expect(within(settings).getByLabelText("Language")).toBeDefined();
     expect(within(settings).getByLabelText("Theme")).toBeDefined();
+    expect(within(settings).getByLabelText("Date format")).toBeDefined();
+    // Their own browsers, this one marked.
+    const devices = await within(settings).findAllByTestId("guest-device");
+    expect(devices).toHaveLength(2);
+    expect(within(devices[0]).getByText("This device")).toBeDefined();
     const pw = within(settings).getByTestId("guest-password");
     fireEvent.change(within(pw).getByLabelText("Current password"), { target: { value: "old password 1" } });
     fireEvent.change(within(pw).getByLabelText("New password"), { target: { value: "new password 22" } });
