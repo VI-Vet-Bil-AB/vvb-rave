@@ -11,8 +11,8 @@
 /// Labels before the due date.
 pub const DUE: &[&str] = &[
     // Swedish
-    "förfallodatum", "förfallodag", "förfaller", "betala senast", "betalas senast", "sista betalningsdag", "sista betalningsdatum",
-    "oss tillhanda senast", "tillhanda senast", "betalningsvillkor förfallodatum",
+    "förfallodatum", "förfallodag", "förfallodagar", "förfaller", "betala senast", "betalas senast", "sista betalningsdag", "sista betalningsdatum",
+    "oss tillhanda senast", "tillhanda senast", "oss tillhanda", "tillhanda", "betalningsvillkor förfallodatum",
     // English
     "due date", "payment due date", "payment due", "date due", "due by", "pay by", "please pay by", "payable by",
     // German

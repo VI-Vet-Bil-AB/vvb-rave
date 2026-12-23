@@ -545,3 +545,14 @@ fn a_named_total_wins_over_a_bare_total() {
     // Under a header in a payment history: a date's day is no amount.
     assert_eq!(a("Amount paid €12.00\nPayment method Date Amount paid Receipt number\nCard - 1234 May 4, 2026 €12.00 1234-5678"), Some(Amount { value: 12.0, currency: "EUR".into() }));
 }
+
+#[test]
+fn the_amount_after_the_due_date_on_its_line() {
+    let got = text::labelled("OSS TILLHANDA (SEK) 2026-12-30 1250.00", today());
+    assert_eq!((got.due_date, got.amount), (Some(d(2026, 12, 30)), Some(Amount { value: 1250.0, currency: String::new() })));
+    let terms = text::labelled("Förfallodatum 2026-12-30 30 dagar netto", today());
+    assert_eq!((terms.due_date, terms.amount), (Some(d(2026, 12, 30)), None));
+    // A schedule of instalments: the first row.
+    let plan = text::labelled("Förfallodagar Belopp att betala\n17 januari 2027 1 250\n17 februari 2027 1 250\n", today());
+    assert_eq!((plan.due_date, plan.amount.map(|a| a.value)), (Some(d(2027, 1, 17)), Some(1250.0)));
+}

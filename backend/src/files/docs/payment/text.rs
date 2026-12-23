@@ -224,6 +224,18 @@ fn whole_number(n: &str) -> bool {
     !n.rfind(['.', ',']).is_some_and(|i| n.len() - i - 1 <= 2)
 }
 
+/// The amount after the due date on its line (`Oss tillhanda 2026-12-31
+/// 1 250,00 SEK`): with cents or a currency, so that a count of days
+/// (`2026-12-31 30 dagar netto`) is not one.
+fn amount_after_due(s: &str, today: NaiveDate) -> Option<Amount> {
+    let words: Vec<&str> = s.trim_start().split(' ').collect();
+    let k = (1..=words.len().min(3)).find(|k| due_at_start(&words[..*k].join(" "), today).is_some())?;
+    let tail = words[k..].join(" ");
+    let c = AMOUNT_RE.captures(tail.trim_start())?;
+    let a = amount_at_start(&tail)?;
+    (!a.currency.is_empty() || !whole_number(&c[2])).then_some(a)
+}
+
 /// An amount at the start of `s` (`1 250,00 kr`, `SEK 1250.00`, `€ 12.50`,
 /// `i USD 25,00`).
 pub fn amount_at_start(s: &str) -> Option<Amount> {
@@ -477,6 +489,7 @@ pub fn labelled(text: &str, today: NaiveDate) -> Details {
     let amount = after_labels_with(text, &lower, vocab::AMOUNT, &amount_at_start, sums)
         .into_iter()
         .next()
+        .or_else(|| after_labels(text, &lower, vocab::DUE, &|s: &str| amount_after_due(s, today)).into_iter().next())
         // A total: the last one (after the lines and the VAT), one that
         // says what it is before a bare "Total".
         .or_else(|| after_labels_with(text, &lower, vocab::AMOUNT_TOTAL, &amount_at_start, sums).into_iter().last())
