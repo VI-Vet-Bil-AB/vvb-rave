@@ -17,6 +17,7 @@ import type {
   DocRulesResponse,
   FileDocument,
   NextAsnResponse,
+  PaymentDetails,
 } from "@/types/docFields";
 
 /*
@@ -41,6 +42,19 @@ export function useFileDocument(id: number | null) {
   return useQuery({
     queryKey: ["files", "document", id],
     queryFn: () => apiGet<FileDocument>(`/files/${id}/document`),
+    enabled: id !== null,
+  });
+}
+
+/**
+ * The payment details found in a file (due date, amount, account,
+ * reference, payee), each with where it was found and whether its field
+ * holds it. Nothing is written by asking.
+ */
+export function usePaymentDetails(id: number | null) {
+  return useQuery({
+    queryKey: ["files", "payment", id],
+    queryFn: () => apiGet<PaymentDetails>(`/files/${id}/document/payment`),
     enabled: id !== null,
   });
 }
