@@ -103,6 +103,9 @@
     <string name="push_offer_later">Niet nu</string>
     <string name="scan_shortcut">Scannen</string>
     <string name="scan_shortcut_long">Document scannen</string>
+    <string name="scan_preset_shortcut_long">Scannen naar %1$s</string>
+    <string name="scan_preset_shortcut_gone">Deze scanmap bestaat niet meer</string>
+    <string name="scan_preset_shortcut_signed_out">Log in bij Rave om te scannen</string>
     <string name="scan_downloading">Documentscanner ophalen…</string>
     <string name="scan_page_taken">Pagina\'s tot nu toe: %1$d</string>
     <string name="scan_page_message">Fotografeer de volgende pagina, of rond af en sla op.</string>

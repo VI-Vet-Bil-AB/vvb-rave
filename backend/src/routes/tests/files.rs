@@ -283,6 +283,46 @@ async fn a_dropped_folder_tree_is_uploaded_with_its_folders() {
     assert_eq!((status, code(&body)), (StatusCode::NOT_FOUND, "FILES_NOT_FOUND"));
 }
 
+/// The same bytes uploaded again: 409 with where they are (nothing stored,
+/// whatever the name), unless sent anyway; one in the trash does not count,
+/// nor an editor's save.
+#[tokio::test]
+async fn an_upload_already_in_files_says_where_it_is() {
+    let e = env(|_| {});
+    let (_, body) = e.upload("", &[("path", None, b"Receipts/2026/a.pdf"), ("file", Some("a.pdf"), b"%PDF-1.4 receipt")]).await;
+    let first = body["files"][0].clone();
+    let (status, dup) = e.upload("", &[("file", Some("scan.pdf"), b"%PDF-1.4 receipt")]).await;
+    assert_eq!((status, code(&dup)), (StatusCode::CONFLICT, "FILES_DUPLICATE"), "{dup}");
+    assert_eq!(dup["error"]["detail"], "Receipts/2026/a.pdf");
+    assert_eq!(dup["existing"]["id"], first["id"]);
+    assert_eq!(dup["existing"]["path"], "Receipts/2026/a.pdf");
+    let (_, top) = e.json("GET", "/api/files", None).await;
+    assert_eq!(names(&top), ["Receipts"], "nothing stored");
+    assert_eq!(e.tmp_count(), 0);
+
+    // The same name too: still the duplicate first (not the name question).
+    let (status, dup) = e.upload(&format!("?parent={}&conflict=fail", first["parent_id"]), &[("file", Some("a.pdf"), b"%PDF-1.4 receipt")]).await;
+    assert_eq!((status, code(&dup)), (StatusCode::CONFLICT, "FILES_DUPLICATE"), "{dup}");
+
+    // Anyway: a second file with the same blob.
+    let (status, body) = e.upload("?duplicates=allow", &[("file", Some("scan.pdf"), b"%PDF-1.4 receipt")]).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    assert_eq!(e.blob_count(), 1);
+    let (status, _) = e.upload("?duplicates=maybe", &[("file", Some("z"), b"z")]).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+
+    // Both in the trash: no longer in Files.
+    for id in [first["id"].as_i64().unwrap(), body["files"][0]["id"].as_i64().unwrap()] {
+        let (status, _) = e.json("DELETE", &format!("/api/files/{id}"), None).await;
+        assert!(status.is_success());
+    }
+    let (status, body) = e.upload("", &[("file", Some("again.pdf"), b"%PDF-1.4 receipt")]).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+    // An editor saving another format next to the original is not asked.
+    let (status, body) = e.upload("?client=editor", &[("file", Some("again copy.pdf"), b"%PDF-1.4 receipt")]).await;
+    assert_eq!(status, StatusCode::CREATED, "{body}");
+}
+
 #[tokio::test]
 async fn uploads_stream_within_the_size_limit_and_the_quota() {
     let e = env(|c| {
@@ -297,8 +337,8 @@ async fn uploads_stream_within_the_size_limit_and_the_quota() {
 
     let (status, _) = e.upload("", &[("file", Some("one.bin"), &mb)]).await;
     assert_eq!(status, StatusCode::CREATED);
-    // The same bytes again cost nothing.
-    let (status, _) = e.upload("", &[("file", Some("copy.bin"), &mb)]).await;
+    // The same bytes again (uploaded anyway) cost nothing.
+    let (status, _) = e.upload("?duplicates=allow", &[("file", Some("copy.bin"), &mb)]).await;
     assert_eq!(status, StatusCode::CREATED);
     assert_eq!(e.blob_count(), 1);
     let other: Vec<u8> = vec![8u8; 1024 * 1024];
@@ -891,9 +931,14 @@ async fn save_to_files_links_back_shares_the_blob_and_copies_the_tags() {
         other => panic!("{other:?}"),
     }
 
-    // Again, into a folder of the user's choice, under another name: one blob.
+    // Again: already in Files, said with where it is; nothing stored.
     let (_, dir) = e.json("POST", "/api/files/folders", Some(json!({ "name": "Kvitton" }))).await;
-    let (status, g) = e.json("POST", &uri, Some(json!({ "parent_id": dir["id"], "name": "q4.pdf" }))).await;
+    let (status, dup) = e.json("POST", &uri, Some(json!({ "parent_id": dir["id"], "name": "q4.pdf" }))).await;
+    assert_eq!((status, code(&dup)), (StatusCode::CONFLICT, "FILES_DUPLICATE"), "{dup}");
+    assert_eq!(dup["error"]["detail"], "Saved from mail/Report_ Q4.pdf");
+    assert_eq!((dup["existing"]["id"].clone(), dup["existing"]["path"].clone()), (f["id"].clone(), json!("Saved from mail/Report_ Q4.pdf")));
+    // Saved anyway, into a folder of the user's choice, under another name: one blob.
+    let (status, g) = e.json("POST", &uri, Some(json!({ "parent_id": dir["id"], "name": "q4.pdf", "allow_duplicate": true }))).await;
     assert_eq!(status, StatusCode::CREATED, "{g}");
     assert_eq!(e.blob_count(), 1);
     let (_, _, bytes) = e.raw("GET", &format!("/api/files/{}/content", g["id"]), &[], Body::empty()).await;
@@ -1124,6 +1169,162 @@ async fn administrators_set_a_users_quota_and_see_their_use() {
     let (_, _) = env.send("PUT", &uri, Some(&admin), Some(json!({ "quotaMb": null }))).await;
     let (_, usage) = env.send("GET", "/api/files/usage", Some(&erik), None).await;
     assert_eq!(usage["quota_bytes"], 50 * 1024 * 1024);
+}
+
+// ---------------------------------------------------------------------------
+// Retention lock
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn a_retention_lock_keeps_files_and_loosening_it_needs_the_password() {
+    let e = env(|_| {});
+    let (_, body) = e.upload("", &[("path", None, b"Bookkeeping/2026/receipt.pdf"), ("file", Some("receipt.pdf"), b"%PDF-1.4 receipt")]).await;
+    let file = body["files"][0]["id"].as_i64().unwrap();
+    let year = body["files"][0]["parent_id"].as_i64().unwrap();
+    let (_, top) = e.json("GET", "/api/files", None).await;
+    let books = top["items"][0]["id"].as_i64().unwrap();
+    let uri = format!("/api/files/{books}/retention");
+
+    // Only folders, 1 to 30 years.
+    let (status, body) = e.json("PUT", &format!("/api/files/{file}/retention"), Some(json!({ "years": 7 }))).await;
+    assert_eq!((status, code(&body)), (StatusCode::BAD_REQUEST, "FILES_RETENTION_FOLDER_ONLY"), "{body}");
+    let (status, _) = e.json("PUT", &uri, Some(json!({ "years": 31 }))).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    // Setting and lengthening are free.
+    let (status, body) = e.json("PUT", &uri, Some(json!({ "years": 7 }))).await;
+    assert_eq!((status, body["years"].as_u64()), (StatusCode::OK, Some(7)), "{body}");
+    let (_, list) = e.json("GET", "/api/files/retention", None).await;
+    assert_eq!((list[0]["path"].as_str(), list[0]["years"].as_u64()), (Some("Bookkeeping"), Some(7)), "{list}");
+    let (_, f) = e.json("GET", &format!("/api/files/{file}"), None).await;
+    let until = crate::files::retention_lock::until(crate::files::now(), 7);
+    assert_eq!(f["file"]["held_until"].as_i64(), Some(until), "{f}");
+    let (_, listed) = e.json("GET", "/api/files", None).await;
+    assert_eq!(listed["items"][0]["retention_years"].as_u64(), Some(7), "{listed}");
+
+    // Held: not deleted or moved out (423 with the day), renamed fine.
+    let day = crate::files::retention_lock::day(until);
+    for uri in [format!("/api/files/{file}"), format!("/api/files/{year}"), format!("/api/files/{books}")] {
+        let (status, body) = e.json("DELETE", &uri, None).await;
+        assert_eq!((status, code(&body), body["error"]["detail"].as_str()), (StatusCode::LOCKED, "FILES_RETAINED", Some(day.as_str())), "{uri}: {body}");
+    }
+    let (status, body) = e.json("PATCH", &format!("/api/files/{file}"), Some(json!({ "parent_id": null }))).await;
+    assert_eq!((status, code(&body)), (StatusCode::LOCKED, "FILES_RETAINED"), "{body}");
+    let (status, _) = e.json("PATCH", &format!("/api/files/{file}"), Some(json!({ "name": "receipt-march.pdf" }))).await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Shorter or off: only after entering the password again.
+    let (status, body) = e.json("PUT", &uri, Some(json!({ "years": 3 }))).await;
+    assert_eq!((status, code(&body)), (StatusCode::UNAUTHORIZED, "REAUTH_REQUIRED"), "{body}");
+    let (status, body) = e.json("PUT", &uri, Some(json!({ "years": null }))).await;
+    assert_eq!((status, code(&body)), (StatusCode::UNAUTHORIZED, "REAUTH_REQUIRED"), "{body}");
+    let (status, _) = e.json("PUT", &uri, Some(json!({ "years": 10 }))).await;
+    assert_eq!(status, StatusCode::OK);
+    e.services.admin.stamp_ago(&e.auth.1, std::time::Duration::from_secs(1));
+    let (status, body) = e.json("PUT", &uri, Some(json!({ "years": null }))).await;
+    assert_eq!((status, body["years"].clone()), (StatusCode::OK, serde_json::Value::Null), "{body}");
+    let (status, _) = e.json("DELETE", &format!("/api/files/{file}"), None).await;
+    assert_eq!(status, StatusCode::OK);
+
+    // Every change is in the Activity log.
+    let (_, log) = e.json("GET", "/api/activity?source=files", None).await;
+    let summaries: Vec<&str> = log["entries"].as_array().unwrap().iter().filter(|x| x["kind"] == "file_retention").map(|x| x["summary"].as_str().unwrap()).collect();
+    assert_eq!(
+        summaries,
+        ["Retention lock turned off (was 10 years)", "Retention lock changed from 7 to 10 years", "Retention lock set: keep files for 7 years"],
+        "{log}"
+    );
+}
+
+#[tokio::test]
+async fn the_trash_keeps_what_a_retention_lock_holds() {
+    let e = env(|_| {});
+    let (_, body) = e.upload("", &[("path", None, b"Docs/Taxes/a.pdf"), ("file", Some("a.pdf"), b"%PDF-1.4 a")]).await;
+    let taxes = body["files"][0]["parent_id"].as_i64().unwrap();
+    let (_, top) = e.json("GET", "/api/files", None).await;
+    let docs = top["items"][0]["id"].as_i64().unwrap();
+    let (_, loose) = e.upload("", &[("file", Some("b.txt"), b"b")]).await;
+    let loose = loose["files"][0]["id"].as_i64().unwrap();
+    e.json("DELETE", &format!("/api/files/{taxes}"), None).await;
+    e.json("DELETE", &format!("/api/files/{loose}"), None).await;
+    // Locked after it went to the trash: what came from the folder is held there.
+    let (status, _) = e.json("PUT", &format!("/api/files/{docs}/retention"), Some(json!({ "years": 5 }))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, body) = e.json("POST", "/api/files/trash/empty", Some(json!({ "ids": [taxes] }))).await;
+    assert_eq!((status, code(&body)), (StatusCode::LOCKED, "FILES_RETAINED"), "{body}");
+    let (status, body) = e.json("POST", "/api/files/trash/empty", None).await;
+    assert_eq!((status, body["removed"].as_u64(), body["kept"].as_u64()), (StatusCode::OK, Some(1), Some(1)), "{body}");
+    let (_, trash) = e.json("GET", "/api/files/trash", None).await;
+    assert_eq!(names(&trash), ["Taxes"]);
+    // Taken back out of the trash, it is held where it was.
+    let (status, _) = e.json("POST", &format!("/api/files/{taxes}/restore"), None).await;
+    assert_eq!(status, StatusCode::OK);
+    let (status, _) = e.json("DELETE", &format!("/api/files/{taxes}"), None).await;
+    assert_eq!(status, StatusCode::LOCKED);
+}
+
+#[tokio::test]
+async fn administrators_lift_a_retention_lock() {
+    use super::second_factor::{ADMIN, Env as AdminEnv, USER as ERIK};
+    let env = AdminEnv::with(|c| {
+        c.rave_admin_require_2fa = false;
+        c.files_enabled = true;
+    })
+    .await;
+    let erik = env.session(ERIK);
+    let (_, folder) = env.send("POST", "/api/files/folders", Some(&erik), Some(json!({ "name": "Archive" }))).await;
+    let id = folder["id"].as_i64().unwrap();
+    let (status, _) = env.send("PUT", &format!("/api/files/{id}/retention"), Some(&erik), Some(json!({ "years": 10 }))).await;
+    assert_eq!(status, StatusCode::OK);
+
+    let admin = env.session(ADMIN);
+    let list_uri = format!("/api/admin/users/{ERIK}/files-retention");
+    let (status, list) = env.send("GET", &list_uri, Some(&admin), None).await;
+    assert_eq!((status, list[0]["path"].as_str(), list[0]["years"].as_u64()), (StatusCode::OK, Some("Archive"), Some(10)), "{list}");
+    // Not for everyone.
+    let (status, _) = env.send("DELETE", &format!("{list_uri}/{id}"), Some(&erik), None).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    let (status, body) = env.send("DELETE", &format!("{list_uri}/{id}"), Some(&admin), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    let (status, _) = env.send("DELETE", &format!("{list_uri}/{id}"), Some(&admin), None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    let (_, list) = env.send("GET", "/api/files/retention", Some(&erik), None).await;
+    assert_eq!(list, json!([]));
+    let (_, log) = env.send("GET", "/api/activity?source=files", Some(&erik), None).await;
+    let first = &log["entries"][0];
+    assert_eq!((first["summary"].as_str(), first["trigger"].as_str()), (Some("Retention lock lifted by an administrator (was 10 years)"), Some("admin")), "{log}");
+    let (_, admin_log) = env.send("GET", "/api/admin/log", Some(&admin), None).await;
+    assert!(admin_log.to_string().contains("lift_files_retention"), "{admin_log}");
+}
+
+// ---------------------------------------------------------------------------
+// Saved views
+// ---------------------------------------------------------------------------
+
+#[tokio::test]
+async fn saved_views_keep_a_files_search_with_its_folder_and_order() {
+    let e = env(|_| {});
+    for (path, name, bytes) in [("Receipts/a.pdf", "a.pdf", &b"%PDF-1.4 aaaa"[..]), ("Receipts/b.pdf", "b.pdf", b"%PDF-1.4 b"), ("Other/c.pdf", "c.pdf", b"%PDF-1.4 cc")] {
+        let (status, _) = e.upload("", &[("path", None, path.as_bytes()), ("file", Some(name), bytes)]).await;
+        assert_eq!(status, StatusCode::CREATED);
+    }
+    // A view is a saved search of the files kind, apart from mail's and chat's.
+    let (status, list) = e.json("POST", "/api/search/saved?kind=files", Some(json!({ "name": "Receipts by size", "query": "in:Receipts type:pdf sort:largest" }))).await;
+    assert_eq!((status, list[0]["name"].as_str()), (StatusCode::OK, Some("Receipts by size")), "{list}");
+    let (_, mail) = e.json("GET", "/api/search/saved", None).await;
+    assert_eq!(mail, json!([]));
+    let (_, views) = e.json("GET", "/api/search/saved?kind=files", None).await;
+    let query = views[0]["query"].as_str().unwrap().to_string();
+    // Opening it: its folder, its order.
+    let (status, body) = e.json("GET", &format!("/api/files/search?q={}", url::form_urlencoded::byte_serialize(query.as_bytes()).collect::<String>()), None).await;
+    assert_eq!(status, StatusCode::OK, "{body}");
+    assert_eq!(names(&body), ["a.pdf", "b.pdf"]);
+    let (_, body) = e.json("GET", "/api/files/search?q=type:pdf%20sort:smallest", None).await;
+    assert_eq!(names(&body), ["b.pdf", "c.pdf", "a.pdf"]);
+    let (_, body) = e.json("GET", "/api/files/search?q=type:pdf%20sort:name", None).await;
+    assert_eq!(names(&body), ["a.pdf", "b.pdf", "c.pdf"]);
+    let id = views[0]["id"].as_i64().unwrap();
+    let (status, list) = e.json("DELETE", &format!("/api/search/saved/{id}?kind=files"), None).await;
+    assert_eq!((status, list), (StatusCode::OK, json!([])));
 }
 
 // ---------------------------------------------------------------------------
@@ -1788,6 +1989,8 @@ async fn a_picture_embedded_in_a_mail_is_saved_like_an_attachment() {
     assert_eq!(status, StatusCode::CREATED, "{g}");
     assert_eq!((g["name"].as_str(), g["parent_id"].as_i64()), (Some("logo.jpg"), dir["id"].as_i64()));
     let (status, g) = e.json("POST", &uri, Some(json!({ "src": data_uri("image/png", &jpeg) }))).await;
+    assert_eq!((status, code(&g)), (StatusCode::CONFLICT, "FILES_DUPLICATE"), "the same picture again");
+    let (status, g) = e.json("POST", &uri, Some(json!({ "src": data_uri("image/png", &jpeg), "allow_duplicate": true }))).await;
     assert_eq!((status, g["name"].as_str()), (StatusCode::CREATED, Some("image.jpg")));
 
     // Not pictures: SVG (it can carry script), other types, broken base64.
@@ -2022,7 +2225,7 @@ async fn the_index_follows_versions_renames_moves_tags_trash_and_deletion() {
 async fn the_backfill_resumes_and_reads_each_content_once() {
     let e = env(|_| {});
     for (name, text) in [("one.txt", "alpha words"), ("two.txt", "bravo words"), ("three.txt", "charlie words"), ("copy.txt", "alpha words")] {
-        e.upload("", &[("file", Some(name), text.as_bytes())]).await;
+        e.upload("?duplicates=allow", &[("file", Some(name), text.as_bytes())]).await;
     }
     // Files from before: queued, with the copy sharing its original's read.
     let r = e.indexer().sync(&e.hash, crate::search::files::PRIO_BACKFILL).await.unwrap();
@@ -2192,3 +2395,6 @@ async fn save_to_files_from_a_shared_mailbox_needs_membership() {
     let (status, _) = e.json("POST", &image, picture).await;
     assert_eq!(status, StatusCode::NOT_FOUND);
 }
+
+#[path = "files_docs.rs"]
+mod docs;

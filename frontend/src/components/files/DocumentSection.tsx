@@ -1,0 +1,318 @@
+"use client";
+
+import { useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
+import { toast } from "sonner";
+import { Hash, Plus, ScanText, Trash2, X } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { DateTimeField } from "@/components/shared/DateTimeField";
+import {
+  fetchNextAsn,
+  useAddDocNote,
+  useDeleteDocNote,
+  useDocLists,
+  useFileDocument,
+  usePatchDocument,
+  useReadDocumentDate,
+} from "@/hooks/useDocFields";
+import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
+import { formatDateTime } from "@/lib/i18n/format";
+import { useTranslations } from "@/lib/i18n";
+import { cn } from "@/lib/utils";
+import type { DocChange, DocFieldDef, DocFieldValue, FileDocument } from "@/types/docFields";
+
+/**
+ * Whether a date field's value is one to save: none, or a whole date. While
+ * the year is typed a browser's date field passes 0002-…, 0020-…, 0202-…,
+ * each of which would be saved (and could land after the real one).
+ */
+export function savableDate(v: string): boolean {
+  return v === "" || /^[1-9]\d{3}-\d{2}-\d{2}$/.test(v);
+}
+
+const FIELD = "w-full min-w-0 rounded-md border border-border bg-background px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50";
+
+/**
+ * A text field that saves when it is left or Enter is pressed (Escape
+ * puts the saved value back): `value` is what the server has.
+ */
+function CommitInput({
+  value,
+  onCommit,
+  className,
+  ...rest
+}: { value: string; onCommit: (v: string) => void } & Omit<InputHTMLAttributes<HTMLInputElement>, "value" | "onChange">) {
+  const [draft, setDraft] = useState(value);
+  const [seen, setSeen] = useState(value);
+  // The server's value changed (saved here, or elsewhere): show it.
+  if (seen !== value) {
+    setSeen(value);
+    setDraft(value);
+  }
+  const commit = () => {
+    if (draft.trim() !== value.trim()) onCommit(draft.trim());
+  };
+  const key = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commit();
+    } else if (e.key === "Escape") {
+      setDraft(value);
+    }
+  };
+  return <input {...rest} value={draft} onChange={(e) => setDraft(e.target.value)} onBlur={commit} onKeyDown={key} className={cn(FIELD, className)} />;
+}
+
+function FieldEditor({ def, value, onSet }: { def: DocFieldDef; value: DocFieldValue | undefined; onSet: (v: string | null, currency?: string) => void }) {
+  const t = useTranslations("files.document");
+  const v = value?.value ?? "";
+  const label = def.name;
+  switch (def.kind) {
+    case "boolean":
+      return (
+        <input
+          type="checkbox"
+          className="size-4 accent-primary"
+          aria-label={label}
+          checked={v === "true"}
+          onChange={(e) => onSet(e.target.checked ? "true" : "false")}
+        />
+      );
+    case "select":
+      return (
+        <select aria-label={label} className={FIELD} value={v} onChange={(e) => onSet(e.target.value || null)}>
+          <option value="">{t("none")}</option>
+          {def.options.map((o) => (
+            <option key={o} value={o}>
+              {o}
+            </option>
+          ))}
+        </select>
+      );
+    case "date":
+      return <DateTimeField dateOnly ariaLabel={label} className={FIELD} value={v} onChange={(x) => savableDate(x) && onSet(x || null)} />;
+    case "monetary": {
+      const currency = value?.currency || def.currency;
+      return (
+        <div className="flex min-w-0 items-center gap-1.5">
+          <CommitInput aria-label={label} inputMode="decimal" value={v} onCommit={(x) => onSet(x || null)} />
+          {currency && <span className="shrink-0 text-xs text-muted-foreground">{currency}</span>}
+        </div>
+      );
+    }
+    case "number":
+      return <CommitInput aria-label={label} inputMode="decimal" value={v} onCommit={(x) => onSet(x || null)} />;
+    default:
+      return <CommitInput aria-label={label} type={def.kind === "url" ? "url" : "text"} value={v} onCommit={(x) => onSet(x || null)} />;
+  }
+}
+
+function Notes({ doc }: { doc: FileDocument }) {
+  const t = useTranslations("files.document");
+  const add = useAddDocNote();
+  const del = useDeleteDocNote();
+  const [body, setBody] = useState("");
+  const save = () => {
+    if (!body.trim()) return;
+    add.mutate({ id: doc.file_id, body }, { onSuccess: () => setBody("") });
+  };
+  return (
+    <div className="space-y-2" data-testid="doc-notes">
+      <div className="text-xs text-muted-foreground">{t("notes")}</div>
+      {doc.notes.length > 0 && (
+        <ul className="space-y-1.5">
+          {doc.notes.map((n) => (
+            <li key={n.id} className="group flex items-start gap-2 rounded-md bg-muted/40 px-2 py-1.5 text-sm" data-testid="doc-note">
+              <div className="min-w-0 flex-1">
+                <p className="whitespace-pre-wrap break-words">{n.body}</p>
+                <p className="text-xs text-muted-foreground">
+                  {t("noteBy", { author: n.author.startsWith("mcp:") ? t("agent") : n.author, date: formatDateTime(n.created_at * 1000) })}
+                </p>
+              </div>
+              <Button variant="ghost" size="icon-sm" aria-label={t("deleteNote")} title={t("deleteNote")} onClick={() => del.mutate({ id: doc.file_id, note: n.id })}>
+                <Trash2 className="size-3.5" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+      <textarea
+        value={body}
+        onChange={(e) => setBody(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+            e.preventDefault();
+            save();
+          }
+        }}
+        rows={2}
+        placeholder={t("notePlaceholder")}
+        aria-label={t("addNote")}
+        className={cn(FIELD, "resize-y")}
+      />
+      <div className="flex justify-end">
+        <Button variant="outline" size="xs" disabled={!body.trim() || add.isPending} onClick={save}>
+          {t("addNote")}
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The file's document fields in its details: the document date (read from
+ * its text, or set), correspondent (a name, suggested from those used),
+ * document type, ASN with the next free number, custom fields and notes.
+ * Each saves on its own as it is changed.
+ */
+export function DocumentSection({ fileId }: { fileId: number }) {
+  const t = useTranslations("files.document");
+  const { data: doc } = useFileDocument(fileId);
+  const { data: lists } = useDocLists();
+  const patch = usePatchDocument();
+  const readDate = useReadDocumentDate();
+  const [adding, setAdding] = useState<number[]>([]);
+  if (!doc || !lists) return null;
+
+  const set = (change: DocChange) => patch.mutate({ id: fileId, change });
+  const shownFields = lists.fields.filter((f) => doc.fields.some((v) => v.field_id === f.id) || adding.includes(f.id));
+  const addable = lists.fields.filter((f) => !shownFields.includes(f));
+  const listId = `doc-correspondents-${fileId}`;
+
+  return (
+    <section data-testid="file-document">
+      <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("title")}</h3>
+      <div className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-3 gap-y-2 text-sm">
+        <label className="text-muted-foreground" htmlFor={`doc-date-${fileId}`}>
+          {t("date")}
+        </label>
+        <div className="flex min-w-0 items-center gap-1">
+          <DateTimeField id={`doc-date-${fileId}`} dateOnly className={FIELD} value={doc.date ?? ""} onChange={(v) => savableDate(v) && set({ date: v || null })} />
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={t("readDate")}
+            title={t("readDate")}
+            disabled={readDate.isPending}
+            onClick={() =>
+              readDate.mutate(fileId, {
+                onError: (e) => toast.error(e instanceof ApiRequestError && e.code === "DOC_NO_DATE" ? t("noDateFound") : errorMessage(e)),
+              })
+            }
+          >
+            <ScanText className="size-4" />
+          </Button>
+        </div>
+        {(doc.date === null || doc.date_auto) && (
+          <p className="col-start-2 -mt-1 text-xs text-muted-foreground" data-testid="doc-date-hint">
+            {doc.date === null ? t("dateHint") : t("dateAuto")}
+          </p>
+        )}
+
+        <label className="text-muted-foreground" htmlFor={`doc-corr-${fileId}`}>
+          {t("correspondent")}
+        </label>
+        <div className="min-w-0">
+          <CommitInput id={`doc-corr-${fileId}`} list={listId} value={doc.correspondent ?? ""} onCommit={(v) => set({ correspondent: v || null })} autoComplete="off" />
+          <datalist id={listId}>
+            {lists.correspondents.map((c) => (
+              <option key={c.id} value={c.name} />
+            ))}
+          </datalist>
+        </div>
+
+        <label className="text-muted-foreground" htmlFor={`doc-type-${fileId}`}>
+          {t("type")}
+        </label>
+        <select
+          id={`doc-type-${fileId}`}
+          className={FIELD}
+          value={doc.type_id ?? ""}
+          onChange={(e) => set({ type_id: e.target.value ? Number(e.target.value) : null })}
+        >
+          <option value="">{t("none")}</option>
+          {lists.types.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+
+        <label className="text-muted-foreground" htmlFor={`doc-asn-${fileId}`} title={t("asnHint")}>
+          {t("asn")}
+        </label>
+        <div className="flex min-w-0 items-center gap-1">
+          <CommitInput
+            id={`doc-asn-${fileId}`}
+            inputMode="numeric"
+            value={doc.asn === null ? "" : String(doc.asn)}
+            onCommit={(v) => {
+              // Not a whole number would go as null (NaN in JSON) and clear the ASN.
+              const asn = v ? Number(v) : null;
+              if (asn !== null && !(Number.isSafeInteger(asn) && asn >= 1)) toast.error(t("asnInvalid"));
+              else set({ asn });
+            }}
+          />
+          {doc.asn === null && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={t("nextAsn")}
+              title={t("nextAsn")}
+              onClick={() => void fetchNextAsn().then((asn) => set({ asn }), (e) => toast.error(errorMessage(e)))}
+            >
+              <Hash className="size-4" />
+            </Button>
+          )}
+        </div>
+
+        {shownFields.map((def) => (
+          <div key={def.id} className="contents" data-testid="doc-field">
+            <span className="truncate text-muted-foreground" title={def.name}>
+              {def.name}
+            </span>
+            <div className="flex min-w-0 items-center gap-1">
+              <FieldEditor
+                def={def}
+                value={doc.fields.find((v) => v.field_id === def.id)}
+                onSet={(value, currency) => set({ fields: [{ field_id: def.id, value, currency }] })}
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t("removeField", { name: def.name })}
+                title={t("removeField", { name: def.name })}
+                onClick={() => {
+                  setAdding((a) => a.filter((x) => x !== def.id));
+                  if (doc.fields.some((v) => v.field_id === def.id)) set({ fields: [{ field_id: def.id, value: null }] });
+                }}
+              >
+                <X className="size-3.5" />
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {addable.length > 0 && (
+        <label className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
+          <Plus className="size-3" aria-hidden />
+          <select
+            aria-label={t("addField")}
+            className="rounded border border-dashed border-muted-foreground/30 bg-transparent px-1 py-0.5 text-xs"
+            value=""
+            onChange={(e) => e.target.value && setAdding((a) => [...a, Number(e.target.value)])}
+          >
+            <option value="">{t("addField")}</option>
+            {addable.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      <div className="mt-3">
+        <Notes doc={doc} />
+      </div>
+    </section>
+  );
+}

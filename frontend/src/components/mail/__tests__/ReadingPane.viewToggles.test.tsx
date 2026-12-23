@@ -86,7 +86,7 @@ vi.mock("../ReadingPane/index", () => ({
 
 import { COMPACT_VIEW_TOGGLES_PX, ReadingPane } from "../ReadingPane";
 
-function show(uid: number, remoteImages: "load" | "ask" | undefined, attachments: unknown[] = []) {
+function show(uid: number, remoteImages: "load" | "ask" | undefined, attachments: unknown[] = [], extra: Record<string, unknown> = {}) {
   mockUiState.selectedMessageUid = uid;
   mockUseMessage.mockReturnValue({
     data: {
@@ -106,6 +106,7 @@ function show(uid: number, remoteImages: "load" | "ask" | undefined, attachments
       attachments,
       thread: [],
       remote_images: remoteImages,
+      ...extra,
     },
     isPending: false,
     isError: false,
@@ -187,5 +188,30 @@ describe("ReadingPane attachment chips", () => {
     const dt = { effectAllowed: "uninitialized", setData: (k: string, v: string) => void data.set(k, v), getData: (k: string) => data.get(k) ?? "" };
     fireEvent.dragStart(chip, { dataTransfer: dt });
     expect(data.get("DownloadURL")).toBe(`application/pdf:Q4_ report.pdf:${window.location.origin}/api/messages/inbox-id/1/attachments/2?account_id=acc-1`);
+  });
+});
+
+describe("ReadingPane dates (#163)", () => {
+  beforeEach(() => vi.stubGlobal("ResizeObserver", FakeResizeObserver));
+  afterEach(() => {
+    observers.clear();
+    vi.unstubAllGlobals();
+  });
+  const toggleHeader = () => fireEvent.click(screen.getAllByRole("button", { name: /^(Collapse|Expand) header$/ })[0]);
+
+  it("show when a delayed message was received next to when it was sent", () => {
+    show(1, "load", [], { date: "2026-12-08T15:02:00+01:00", received: "2026-12-09T01:31:00Z" });
+    render(<ReadingPane />);
+    expect(screen.getByText("· Received date")).toBeTruthy();
+    toggleHeader();
+    expect(screen.getByText("· date").getAttribute("title")).toBe("Received date");
+  });
+
+  it("show only the sent date when the message came at once", () => {
+    show(1, "load");
+    render(<ReadingPane />);
+    expect(screen.queryByText(/Received/)).toBeNull();
+    toggleHeader();
+    expect(screen.getByText("· date").getAttribute("title")).toBeNull();
   });
 });

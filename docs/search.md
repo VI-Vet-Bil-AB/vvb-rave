@@ -451,6 +451,10 @@ same readers with the same types, size limits and OCR as attachments:
 - In Files' search, free words match a file's name or text, name matches first; `content:` is
   the text only, `name:` the name only, and a text match shows the words around it. Global
   search's Files group does the same.
+- [Document fields](files.md#document-fields) are searched too: `correspondent:`, `type:` (a
+  document type when it is not a file kind) or `doctype:`, `asn:`, `field:<name>[:<value>]`,
+  `amount>100` / `amount:<=50`, and `date:`, `after:` and `before:` use a file's document date
+  when it has one.
 
 ## Status
 

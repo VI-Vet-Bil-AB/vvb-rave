@@ -28,13 +28,21 @@ Archiving, moving, deleting or reporting spam several at once says how many went
 
 With no message open (the list on its own, or after `u` or Esc closed one), the next and previous
 keys (`j`/`k` and the arrows in the Gmail set, the arrows in every set) move a **cursor** over the
-list without opening anything, as in Gmail's list. The row under it has a ring around it and is
-scrolled into view; it stays on the same message when new mail comes in, and walks the messages
-of an expanded conversation and the lines of the search results too. `o` or Enter opens its row.
+list without opening anything, as in Gmail's list. The row under it has a frame and a bar down its
+left edge in the accent colour, drawn over the row so it shows on unread, read, starred and
+selected rows in the light and dark themes alike, and is scrolled into view; it stays on the same
+message when new mail comes in, and walks the messages of an expanded conversation and the lines of
+the search results too. `o` or Enter opens its row.
 While nothing is selected, the keys act on the cursor's row: `x` selects it, `s` stars it, and
 archive, delete, spam, read/unread, mute, move, tags and snooze take it (its whole conversation in
 conversation view) as if it were selected; a row that leaves the list moves the cursor on to the
 next one. A menu (`v`, `l`, `b`) closed with Esc leaves the row unselected again.
+
+Entering a list puts the cursor on its first row, as Gmail does: loading the page, opening a
+folder or tag, and the `g` jumps (but `g l`, which goes to the search field), so `x`, `o` or `e`
+act at once. Not when the folder opens its newest message in the reading pane by itself (then
+`j`/`k` step through messages as below), not on a phone, and not with keyboard shortcuts off. The
+focus and the list's scroll position stay as they were.
 
 With a message open (in the reading pane or on its own), the same keys open the next or previous
 message instead, as Gmail does in a conversation.
@@ -97,7 +105,7 @@ The keys of [Gmail's list](https://support.google.com/mail/answer/6594), for wha
 | `k` or ↑ | The same, up (newer) |
 | `n` / `p` | Next / previous message in the conversation (conversation view) |
 | `o` or Enter | Open the message under the cursor |
-| `u` or Esc | Back to the list, the cursor on the message (Esc also clears a search) |
+| `u` or Esc | Back to the list, the cursor on the message. A selection ends first, then a search is cleared (a message covering the list, on a phone or without a reading pane, closes before both) |
 | `/` | Search in the view: the mail search in Mail, the settings search in Settings, elsewhere the global search |
 | Ctrl+K | Search everything (global search) |
 | Ctrl+P | Command palette |
@@ -120,10 +128,19 @@ The keys of [Gmail's list](https://support.google.com/mail/answer/6594), for wha
 | `_` | Mark unread from the open message on: it and the later messages of its conversation, then back to the list |
 | `;` / `:` | Show / hide the open conversation's list of messages |
 | `v` | Move to folder (opens the menu; arrow keys and Enter pick) |
-| `l` | Tags (opens the tag menu) |
+| `l` | Tags (opens the tag menu: type to narrow it, arrow keys and Enter pick, a new name offers *Create tag*; see below) |
 | `b` | Snooze |
 | `m` | Mute the conversation (again: unmute) |
 | Shift+T | Make a task from the message ([tasks](tasks.md)) |
+
+**The tag menu.** `l` (or the Tags button) opens the tag menu with a field at the top: type part
+of a tag's name, in any case, and the list keeps only the tags that have it. The arrow keys move
+through what is left and Enter picks the highlighted tag: on an open message it puts the tag on or
+takes it off (the check marks show which it has) and the menu stays open for more; on the
+selection or the cursor's row it adds the tag and closes. When no tag has the name typed, the
+last item is *Create tag "…"*, which makes the tag and puts it on the same messages. Esc closes
+the menu and leaves the focus where it was. On a phone the field does not take the focus by
+itself, so the keyboard only comes up when you tap it.
 
 Rave shows one message of a conversation at a time with the conversation's messages listed above
 it, so `;` and `:` fold that list out and in (Gmail opens and closes every message).
@@ -160,8 +177,11 @@ saved with your account and is on to begin with.
 
 Press the second key of a pair within 1.5 seconds. Inbox, Sent, Drafts, Snoozed and Archive open
 the folder itself (with conversations, quick filters and the reading pane), not a search; Starred
-and All mail are searches, as Rave has no such folders. None of them puts the cursor in the search
-field, so `j`/`k` go on to the list at once. The Calendar has no key in the Gmail set (Gmail has
+and All mail are searches, as Rave has no such folders, listed with the same rows as a folder (with
+the folder each message is in before its tags), not as search results. So is any search made only
+of `is:`, `in:`, `label:` and `tag:`; a search for words keeps the results' layout with the matches
+marked. None of them puts the cursor in the search field, so `j`/`k` go on to the list at once, and
+a message starred or unstarred anywhere shows in Starred straight away. The Calendar has no key in the Gmail set (Gmail has
 none); give it one under [Your own keys](#your-own-keys) or use the command palette.
 
 ### Searching (Gmail set)

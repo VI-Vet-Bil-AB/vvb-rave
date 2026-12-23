@@ -1488,6 +1488,101 @@ printf '# ---- BEGIN managed by install.sh: rerun it to change these (see instal
 check "no install.conf: an external server's block is not bundled (own settings below it do not count)" not_bundled_in "$BH/none" "$BH/rave.env"
 check "no install.conf: install.sh treats a bundled machine as installed" grep -qx 'elif bundled_here; then' "$HERE/install.sh"
 
+# --- Document editors: rave-admin editors, install.sh ---------------------------------------
+editor_pins() { sed -n "/^EDITOR_PINS='/,/'\$/p" "$ADMIN" | sed "s/^EDITOR_PINS='//;s/'\$//"; }
+check "editors: each pin has a repository, tag, version, served name and a SHA-256" bash -c "awk -F'|' 'NF != 6 || \$2 !~ /^[A-Za-z0-9-]+\/[A-Za-z0-9.-]+\$/ || \$6 !~ /^[0-9a-f]{64}\$/ { bad = 1 } END { exit bad || NR != 5 }' <<<\"\$1\"" _ "$(editor_pins)"
+# The same web builds as the rave-office image's: ARG <APP>=tag:version:sha256,
+# and for WordCraft the fork's build in ARG WORDCRAFT_WEB=repo:tag:served:sha256.
+while IFS='|' read -r app repo tag ver served sum; do
+  up=${app^^}
+  df=$(sed -n "s/^ARG $up=//p" "$DOCKERFILE")
+  web=$(sed -n "s/^ARG ${up}_WEB=//p" "$DOCKERFILE")
+  if [[ -n $web ]]; then
+    check "editors: $app is the rave-office image's own build ($web)" test "$web" = "$repo:$tag:$served:$sum"
+    check "editors: $app's zip is named after the image's $up version" test "$(cut -d: -f2 <<<"$df")" = "$ver"
+  else
+    check "editors: $app is the rave-office image's signed release" test "$df" = "$tag:$ver:$sum"
+    check "editors: $app from storytold, served as its version" test "$repo:$served" = "storytold/$app:$ver"
+  fi
+done <<<"$(editor_pins)"
+check "editors: the release ships the files rave-admin builds from" bash -c "
+  for f in \$(sed -n 's/^EDITORS_GLUE=(\(.*\))\$/\1/p' '$ADMIN'); do
+    [[ -f '$HERE/../office/'\$f ]] && grep -q \"\\b\$f\\b\" '$HERE/../../scripts/package-release.sh' || { echo missing \$f; exit 1; }
+  done"
+check "install.sh and rave-admin: the same line without the editors" bash -c \
+  "grep -qF '\"# OFFICE_EDITOR_URL: the document editors are off (rave-admin editors enable <address> turns them on)\"' '$HERE/install.sh' &&
+   grep -qF '\"# OFFICE_EDITOR_URL: the document editors are off (rave-admin editors enable <address> turns them on)\"' '$ADMIN'"
+check "install.sh and rave-admin: the same Caddy block markers" bash -c \
+  "for m in \"\$(sed -n \"s/^EDITORS_CADDY_BEGIN='\\(.*\\)'\$/\\1/p\" '$ADMIN')\" \"\$(sed -n \"s/^EDITORS_CADDY_END='\\(.*\\)'\$/\\1/p\" '$ADMIN')\"; do
+     [[ -n \$m ]] && grep -qxF \"\$m\" '$HERE/install.sh' || exit 1; done"
+check "install.sh: remembers the editors' address" bash -c "grep -q 'for v in RAVE_EDITORS_URL RAVE_EDITORS_PORT; do' '$HERE/install.sh'"
+check "rave-admin: update and rollback bring the editors along" bash -c "test \$(grep -c '^ *\(((INSTALL_ONLY)) || \)\?editors_after_update\$' '$ADMIN') = 3"
+
+editors_fn() { # editors_fn <function...> -- <shell>: rave-admin's functions, then the shell
+  local fns=() a
+  while [[ $1 != -- ]]; do fns+=("$1"); shift; done
+  shift
+  bash -c "set -euo pipefail; die() { echo \"\$*\" >&2; exit 1; }; note() { echo \"\$*\" >&2; }
+    $(for a in "${fns[@]}"; do awk "/^$a\\(\\) \\{/,/^}/" "$ADMIN"; done)
+    $1" _ "${@:2}"
+}
+origin_is() { test "$(editors_fn editors_origin_of -- 'editors_origin_of "$1"' "$1")" = "$2"; }
+check "editors: an origin as given" origin_is https://Office.Example.com/ https://office.example.com
+check "editors: the default port is no port" origin_is https://office.example.com:443 https://office.example.com
+check "editors: another port stays" origin_is http://10.0.0.5:3104 http://10.0.0.5:3104
+check "editors: an IPv6 address" origin_is 'http://[2001:db8::5]:3104' 'http://[2001:db8::5]:3104'
+check "editors: a path is not an origin" origin_is https://mail.example.com/editors ""
+check "editors: nor a user or a query" bash -c "$(declare -f origin_is editors_fn); ADMIN='$ADMIN'; origin_is https://u@office.example.com '' && origin_is 'https://office.example.com/?a' ''"
+
+ED=$TMP/editors
+mkdir -p "$ED"
+ed_config() { # ed_config <RAVE_HTTPS> <origins> <port>: rave-admin's nginx configuration into $ED
+  rm -rf "$ED/etc"
+  editors_fn editors_glue_dir editors_config -- "EDITORS_ETC='$ED/etc' EDITORS_OPT=/opt/rave-editors RAVE_HTTPS=\$1 RAVE_OFFICE_SOURCE='$HERE/../office'; editors_config \"\$2\" \"\$3\"" "$@"
+}
+ed_config proxy "https://mail.example.com https://rave.example.com" 3104
+check "editors config: only Rave's origins may frame the bridge page" grep -q '~^/bridge\\.html$ *"frame-ancestors https://mail.example.com https://rave.example.com";' "$ED/etc/site.conf"
+check "editors config: the apps, by the bridge page inside Rave" grep -q "default *\"frame-ancestors 'self' https://mail.example.com https://rave.example.com\";" "$ED/etc/site.conf"
+check "editors config: the image's policy unchanged" bash -c "grep -F \"default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval'\" '$ED/etc/site.conf' >/dev/null"
+check "editors config: on the port for everyone (a proxy elsewhere)" bash -c "grep -qxF '    listen 3104;' '$ED/etc/site.conf' && grep -qxF '    listen [::]:3104;' '$ED/etc/site.conf'"
+check "editors config: the build in use" grep -qxF '    root /opt/rave-editors/current/html;' "$ED/etc/site.conf"
+check "editors config: nginx's own files in the unit's runtime directory, the site from /etc" bash -c "grep -qF 'include $ED/etc/site.conf;' '$ED/etc/nginx.conf' && grep -qF 'pid /run/rave-editors/nginx.pid;' '$ED/etc/nginx.conf' && ! grep -q '/tmp/nginx' '$ED/etc/nginx.conf'"
+check "editors config: errors to the journal, no access log" bash -c "grep -qF 'error_log stderr warn;' '$ED/etc/nginx.conf' && grep -qF 'access_log off;' '$ED/etc/nginx.conf' && ! grep -q '/dev/std' '$ED/etc/nginx.conf'"
+ed_config caddy "https://mail.example.com" 3200
+check "editors config: behind Caddy on localhost only" bash -c "grep -qxF '    listen 127.0.0.1:3200;' '$ED/etc/site.conf' && grep -qxF '    listen [::1]:3200;' '$ED/etc/site.conf'"
+
+ed_env() { # ed_env on <url> | off: rave-admin's rave.env change on $ED/rave.env
+  editors_fn editors_env -- "CONF_DIR='$ED' RAVE_ENV='$ED/rave.env' EDITORS_OFF_LINE='$(sed -n "s/^EDITORS_OFF_LINE=\"\(.*\)\"\$/\1/p" "$ADMIN")'; editors_env \"\$@\"" "$@"
+}
+cat >"$ED/rave.env" <<'EOF'
+# ---- BEGIN managed by install.sh: rerun it to change these (see install.conf) ----
+OFFICE_CLI_URL=http://127.0.0.1:3000
+SERVER_SEARCH=off
+# ---- END managed by install.sh ----
+
+# ---- Your settings (kept when install.sh runs again) ----
+FILES_ENABLED=true
+EOF
+ed_env on https://office.example.com 2>/dev/null
+check "editors env: OFFICE_EDITOR_URL at the end of install.sh's block" bash -c "sed -n '/BEGIN managed/,/END managed/p' '$ED/rave.env' | tail -n 2 | head -n 1 | grep -qx 'OFFICE_EDITOR_URL=https://office.example.com'"
+ed_env on https://office2.example.com 2>/dev/null
+check "editors env: a new address replaces it" bash -c "test \$(grep -c '^OFFICE_EDITOR_URL=' '$ED/rave.env') = 1 && grep -qx 'OFFICE_EDITOR_URL=https://office2.example.com' '$ED/rave.env'"
+ed_env off
+check "editors env: off puts the comment in its place, your settings stay" bash -c "! grep -q '^OFFICE_EDITOR_URL=' '$ED/rave.env' && grep -qx '# OFFICE_EDITOR_URL: the document editors are off (rave-admin editors enable <address> turns them on)' '$ED/rave.env' && grep -qx 'FILES_ENABLED=true' '$ED/rave.env'"
+printf 'OFFICE_EDITOR_URL=https://elsewhere.example.com\n' >>"$ED/rave.env"
+check "editors env: one of your own is named (it wins)" bash -c "$(declare -f ed_env editors_fn); ADMIN='$ADMIN'; ED='$ED'; ed_env on https://office.example.com 2>&1 | grep -q 'OFFICE_EDITOR_URL=https://elsewhere.example.com, which Rave uses instead'"
+
+new_root editors
+printf 'RAVE_DOMAIN=mail.example.com\nRAVE_HTTPS=proxy\n' >"$ROOT/etc/rave/install.conf"
+printf '# ---- BEGIN managed by install.sh: rerun it to change these (see install.conf) ----\n# ---- END managed by install.sh ----\n' >"$ROOT/etc/rave/rave.env"
+ed_admin() { PATH="$TMP/healthy:$PATH" RAVE_ADMIN_ROOT=$ROOT bash "$ADMIN" editors "$@" >"$TMP/out" 2>&1 </dev/null; }
+check "editors enable: refuses Rave's own address" fails ed_admin enable https://mail.example.com
+check "  ... saying why" grep -q "is Rave's own address" "$TMP/out"
+check "editors enable: refuses a path under it" fails ed_admin enable https://mail.example.com/editors
+check "  ... saying it needs an origin of its own" grep -q 'origin of their own' "$TMP/out"
+check "editors enable: needs an address" fails ed_admin enable
+check "editors status: not installed" bash -c "$(declare -f ed_admin); ADMIN='$ADMIN'; ROOT='$ROOT'; TMP='$TMP'; ed_admin status; grep -q '^Editors: *not installed' '$TMP/out'"
+
 mkdir -p "$TMP/openssl-stub"
 printf '#!/bin/sh\necho "$*" >"$OPENSSL_ARGS"\n' >"$TMP/openssl-stub/openssl"
 chmod +x "$TMP/openssl-stub/openssl"

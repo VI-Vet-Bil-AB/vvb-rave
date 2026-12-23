@@ -110,6 +110,7 @@ any login Rave has data for, e.g. after the mailbox moved to another server.
 | Rave | release tarball, `/opt/rave/<version>`, `/opt/rave/current` | `0.0.0.0:3001` (`127.0.0.1` with Caddy) | `rave` |
 | Dovecot 2.4 | Debian (`dovecot-core`, `-imapd`, `-lmtpd`, `-sieve`, `-managesieved`) | IMAP 143, LMTP 24, ManageSieve 4190, doveadm API 8080, Rave's SSO introspection 3002, all on localhost; IMAPS 993 if asked | mail as `vmail` |
 | Office converter | `rave-office-convert` from the release tarball (`/opt/rave/current/bin`), ArtCraft's `wordcraft-cli`, `deckcraft-cli` and `gridcraft-cli` (SHA-256 pinned) in `/opt/rave-office`, Debian's fonts | `127.0.0.1:3000` (a socket that hands each connection into the converter's own network namespace) | `rave-office` |
+| Document editors (optional) | ArtCraft's web apps (SHA-256 pinned) and the release's bridge page in `/opt/rave-editors`, served by Debian's nginx | 3104 (`127.0.0.1` with Caddy) | `rave-editors` |
 | Caddy (optional) | Debian | 80, 443 | `caddy` |
 | Continuwuity 26.11.1 (chat, optional) | static release binary, SHA-256 pinned, `/opt/rave-chat` | `127.0.0.1:8008` | `continuwuity` |
 | mautrix bridges (chat, optional) | release binaries, SHA-256 pinned, `/opt/rave-chat` | `127.0.0.1:<the bridge's port>` | `mautrix-<bridge>` |
@@ -126,6 +127,7 @@ Files:
 | `/var/lib/rave` | Rave's data: per-user databases and search indexes, sessions, and the server keys that encrypt stored account logins; each user's Files too, unless `FILES_DIR` is set (`rave-admin files-dir`). |
 | `/etc/dovecot/dovecot.conf` | Written by `install.sh` (Debian's original is `dovecot.conf.debian`). |
 | `/opt/rave-office` | ArtCraft's command-line tools for the Office previews (`dl/`, linked from `bin/`). |
+| `/opt/rave-editors`, `/etc/rave/editors` | The document editors' build (`builds/<id>/`, linked from `current`) and their nginx configuration ([Document editors](#document-editors)). |
 | `/var/backups/rave/pre-update-*` | Copies of Rave's databases made before each update (the last three). |
 
 The systemd units (`rave`, `rave-office`) are sandboxed: `ProtectSystem=strict`, `NoNewPrivileges`,
@@ -296,6 +298,60 @@ release once one has the fix. An OpenDocument spreadsheet (ods) previews as a pl
 data (GridCraft reads its values, not its formatting). Old Excel files (xls) and OpenDocument
 presentations (odp) are not converted by the tools and download
 ([older formats](#optional-older-formats)).
+
+## Document editors
+
+*Edit* in Files (beta): ArtCraft's web apps (WordCraft, GridCraft, DeckCraft, PdfCraft,
+PhotoCraft) and Rave's bridge page, as the stack's `compose.editors.yml` runs them in the
+`rave-office` image ([deploy/office/README.md](../office/README.md)). Off until you turn them on;
+they need Files on (`FILES_ENABLED=true` in `rave.env`) and **an address of their own**: a second
+host name such as `office.example.com` (best), or another port on Rave's. Never a path under
+Rave's address: the editors run third-party WebAssembly on untrusted documents, so they must
+not share Rave's origin, its cookies or its session.
+
+```bash
+rave-admin editors enable https://office.example.com   # set them up, or apply a new address
+rave-admin editors status                              # running?, versions, who may frame them, does the address answer
+rave-admin editors disable                             # stop and remove them
+```
+
+Or `RAVE_EDITORS_URL=https://office.example.com` for `install.sh` (remembered in
+`install.conf`; `RAVE_EDITORS_PORT` changes the port, 3104).
+
+`enable` installs Debian's `nginx`, `unzip` and the fonts the bundled-font feed names
+(Liberation, Carlito, Caladea; Noto Sans and Serif are taken from Debian's `fonts-noto-core`
+package without installing it), downloads the five web apps from their GitHub releases (each
+zip checked against a SHA-256 pinned in `rave-admin`, the same builds as the `rave-office`
+image; `deploy/lxc/test.sh` checks that they agree), and puts them together as the image does
+(gzipped, under `/<app>/<version>/`, the bundled fonts under `/fonts/<hash>/`) in
+`/opt/rave-editors` (about 165 MB). The bridge page, its modules and the nginx configuration
+come from the release (`share/rave/office/` in the tarball, 0.26 and later). It then writes
+`/etc/rave/editors/` (the image's `nginx.conf` and `default.conf.template`, with Rave's address
+as the only page that may frame the editors, its `Content-Security-Policy` and the rest
+unchanged) and `rave-editors.service`, sets `OFFICE_EDITOR_URL` in the managed block of
+`rave.env`, and restarts Rave. It also says whether the address answers from this machine.
+
+No Docker is needed: the editors are static files, and Debian's nginx serves them as a unit of
+its own (`rave-editors.service`: user `rave-editors`, no capabilities, the converter's sandbox,
+256 MB, about 7 MB of memory in use). Debian's own `nginx.service` is not started when `enable`
+installs the package (it would take port 80); one you run already is left alone.
+
+| `RAVE_HTTPS` | The editors listen on | What to set up |
+|---|---|---|
+| `caddy` | `127.0.0.1:3104` | Nothing: `enable` adds a site for the address to Caddy's `Caddyfile` (install.sh keeps it). Its DNS must point here, like Rave's. |
+| `proxy` | port 3104 | A second proxy host on your reverse proxy: `office.example.com` → `http://<this machine>:3104` (no WebSockets needed). |
+| `none` | port 3104 | Use `http://<this machine>:3104` as the address (a LAN test). |
+
+Rave's own address (`https://RAVE_DOMAIN`, or `http://RAVE_DOMAIN:RAVE_PORT` with `none`, and
+`WEBAUTHN_RP_ORIGIN`) is the only page that may frame the editors (`frame-ancestors`). An address
+that is Rave's own is refused, and a plain-http address for an https Rave gets a warning (the
+browser blocks it). Settings → Status in Rave shows administrators whether the editors answer,
+from Rave's server and from their browser.
+
+The web apps follow the pins of `rave-admin`, and the bridge files the release: `rave-admin
+update` and `rollback` build them again when either changed (an app whose pin did not change is
+reused, not downloaded), switch to the new build and restart the editors. A rollback to a
+release without the bridge files keeps the build in use.
 
 ## Spam scanning
 
@@ -469,6 +525,9 @@ rave-admin chat enable
 - **Office previews as a service.** Word, Excel, PowerPoint, OpenDocument text and
   spreadsheet, and RTF previews come from the same converter and ArtCraft tools as the stack's
   `compose.convert.yml`, as a systemd service ([above](#office-previews)).
+- **Document editors as a service.** The same web apps, bridge page and nginx configuration as
+  the stack's `compose.editors.yml`, served by Debian's nginx ([above](#document-editors));
+  Caddy (`RAVE_HTTPS=caddy`) or your proxy gives them their address.
 - **Fixed mail layout.** `/srv/vmail/<domain>/<user>/Maildir` in Maildir++ with mail owned by
   `vmail`. The stack's `MAIL_DATA`, `MAIL_LAYOUT`, `MAIL_UTF8` and friends for an existing Maildir
   are not offered; use the stack for that, or edit `dovecot.conf` by hand (and keep the edit

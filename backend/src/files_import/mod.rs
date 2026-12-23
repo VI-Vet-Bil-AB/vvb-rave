@@ -21,6 +21,10 @@
 //!   the job with an error; Resume when there is room), names go through
 //!   Files' name rules, and one upload slot of the user's is held while the
 //!   job runs.
+//! - **No duplicates**: a file whose exact bytes are already a live file in
+//!   My files (another copy in the source, or saved before) is skipped with
+//!   the reason [`DUPLICATE`], as every intake does
+//!   (`crate::files::db::live_with_content`).
 
 pub mod db;
 pub mod drive;
@@ -72,6 +76,9 @@ pub mod codes {
 /// The directory below the user's Files directory where uploaded archives
 /// wait (and whose presence marks a user with imports, for [`spawn_resume`]).
 pub const DIR: &str = "import";
+
+/// The skip reason of a file whose bytes are a live file already.
+pub const DUPLICATE: &str = "duplicate";
 
 pub fn now() -> i64 {
     chrono::Utc::now().timestamp()

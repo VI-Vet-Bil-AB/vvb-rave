@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { ChatFileGroup, ChatFileItem, FileEntry, SearchableJob, SearchableScope, ImmichAccountView, ImmichAlbum, ImmichAsset, ImmichMonth, ImmichPerson, ImmichProblem, MailAttachmentGroup, MailAttachmentItem } from "@/types/files";
+import type { ChatFileGroup, ChatFileItem, FileEntry, ScanFolder, ScanFolderInput, SearchableJob, SearchableScope, ImmichAccountView, ImmichAlbum, ImmichAsset, ImmichMonth, ImmichPerson, ImmichProblem, MailAttachmentGroup, MailAttachmentItem } from "@/types/files";
 
 /*
  * A small Files server for tests (backend routes/files.rs): folders and
@@ -83,6 +83,8 @@ function page<T>(url: URL, all: T[]): T[] {
 
 export interface FilesServerOptions {
   items?: FileEntry[];
+  /** Settings → Files → Scan folders (`GET/PUT /files/settings`). */
+  scanFolders?: ScanFolder[];
   groups?: MailAttachmentGroup[];
   /** Chat files by chat; `undefined`: chat is not set up (`available: false`). */
   chatGroups?: ChatFileGroup[];
@@ -129,9 +131,9 @@ function isThumb(url: URL, path: string): boolean {
 }
 
 
-export function stubFilesServer({ items = [], groups = [], chatGroups, capabilities = ["files"], editorUrl, texts = {}, noThumbs = [], immich, searchable = {} }: FilesServerOptions = {}) {
+export function stubFilesServer({ items = [], groups = [], chatGroups, capabilities = ["files"], editorUrl, texts = {}, noThumbs = [], immich, scanFolders = [], searchable = {} }: FilesServerOptions = {}) {
   if (immich && !capabilities.includes("immich")) capabilities = [...capabilities, "immich"];
-  const state = { items: items.map((i) => ({ ...i, tags: [...i.tags] })), groups, searchableJobs: [...(searchable.jobs ?? [])] };
+  const state = { items: items.map((i) => ({ ...i, tags: [...i.tags] })), groups, scanFolders: [...scanFolders], tags: [...TAGS], searchableJobs: [...(searchable.jobs ?? [])] };
   const live = () => state.items.filter((i) => i.trashed_at === null);
   const pathOf = (id: number | null) => {
     const out: { id: number; name: string }[] = [];
@@ -169,7 +171,22 @@ export function stubFilesServer({ items = [], groups = [], chatGroups, capabilit
       state.items.push(f);
       return json(201, { files: [f], folders: [] });
     }
-    if (path === "/tags") return json(200, { tags: TAGS });
+    if (path === "/tags" && method === "POST") {
+      const tag = { id: `t${nextId++}`, name: body.name, color: "#64748b", keyword: String(body.name).toLowerCase() };
+      state.tags.push(tag);
+      return json(201, tag);
+    }
+    if (path === "/tags") return json(200, { tags: state.tags });
+    if (path === "/files/settings") {
+      if (method === "PUT" && Array.isArray(body.scan_folders)) {
+        state.scanFolders = (body.scan_folders as ScanFolderInput[]).map((f) => {
+          const tag = state.tags.find((x) => x.id === f.tag_id) ?? null;
+          const folderPath = f.folder_id === null ? null : pathOf(f.folder_id).map((c) => c.name).join("/");
+          return { id: f.id ?? `sf${nextId++}`, name: f.name.trim(), folder_id: f.folder_id, folder_path: folderPath, tag, broken: false };
+        });
+      }
+      return json(200, { searchable_pdf: false, ocr: true, scan_folders: state.scanFolders });
+    }
     if (path === "/files/searchable/check" && method === "POST") {
       const ids: number[] = body.ids ?? [];
       const of = (list?: number[]) => ids.filter((id) => list?.includes(id));
@@ -401,7 +418,7 @@ export function stubFilesServer({ items = [], groups = [], chatGroups, capabilit
     m = /^\/files\/(\d+)\/tags\/(\w+)$/.exec(path);
     if (m) {
       const f = state.items.find((i) => i.id === Number(m![1]))!;
-      const tag = TAGS.find((t) => t.id === m![2])!;
+      const tag = state.tags.find((t) => t.id === m![2])!;
       f.tags = method === "PUT" ? [...f.tags, tag] : f.tags.filter((t) => t.id !== tag.id);
       return json(200, f);
     }

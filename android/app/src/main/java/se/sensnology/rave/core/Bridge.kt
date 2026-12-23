@@ -32,6 +32,9 @@ sealed class PageMessage {
     /** Scan a document for Files (see [Scan]); answered by `scan-result` with the same [id]. */
     data class ScanStart(val id: String) : PageMessage()
 
+    /** The user's scan folders (see [ScanPresets]): the app keeps them as launcher shortcuts. */
+    data class ScanPresetList(val presets: List<ScanPresets.Preset>) : PageMessage()
+
     /**
      * App-internal, not part of the page contract: a chunk of a `blob:` download, sent by the
      * reader script the app itself injects (see BlobDownloads).
@@ -78,6 +81,7 @@ object BridgeProtocol {
             )
             "bridge-login" -> PageMessage.BridgeLoginStart(BridgeLogin.parse(o) ?: return null)
             "scan" -> PageMessage.ScanStart(o.optStringOrNull("id")?.takeIf { Scan.isSafeId(it) } ?: return null)
+            "scan-presets" -> PageMessage.ScanPresetList(ScanPresets.parse(o.optJSONArray("presets")) ?: return null)
             "download-chunk" -> PageMessage.DownloadChunk(
                 id = o.optStringOrNull("id") ?: return null,
                 seq = o.optInt("seq", -1).takeIf { it >= 0 } ?: return null,
@@ -137,15 +141,17 @@ object BridgeProtocol {
 
     /**
      * The answer to `scan` (or, with the id [Scan.APP_STARTED], a scan the app started itself):
-     * the files as base64 when [status] is OK, and [method] that made them.
+     * the files as base64 when [status] is OK, and [method] that made them. [preset]: the scan
+     * folder whose launcher shortcut started it (only for [Scan.APP_STARTED]).
      */
-    fun scanResult(id: String, status: Scan.Status, method: Scan.Method? = null, files: List<Attachment> = emptyList()): String =
+    fun scanResult(id: String, status: Scan.Status, method: Scan.Method? = null, files: List<Attachment> = emptyList(), preset: String? = null): String =
         JSONObject()
             .put("type", "scan-result")
             .put("id", id)
             .put("status", status.wire)
             .apply {
                 if (method != null) put("method", method.wire)
+                if (preset != null) put("preset", preset)
                 if (status == Scan.Status.OK) {
                     put(
                         "files",

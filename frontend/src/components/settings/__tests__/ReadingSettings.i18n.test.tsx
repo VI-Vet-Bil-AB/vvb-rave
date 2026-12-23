@@ -62,6 +62,19 @@ describe("settings in Swedish", () => {
     expect(updatePrefs).toHaveBeenCalledWith({ archive_by_year: false });
   });
 
+  it("click again for the next unread (#164) is off by default and switches on", () => {
+    renderWithIntl(<ReadingSettings />);
+    const toggle = screen.getByRole("switch", { name: "Click again for the next unread" });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    fireEvent.click(toggle);
+    expect(updatePrefs).toHaveBeenCalledWith({ nav_next_unread: true });
+  });
+
+  it("click again for the next unread in Swedish", () => {
+    renderWithIntl(<ReadingSettings />, { locale: "sv" });
+    expect(screen.getByRole("switch", { name: "Klicka igen för nästa olästa" })).toBeDefined();
+  });
+
   it("the shortcut set is a choice saved with the account", () => {
     renderWithIntl(<ReadingSettings />);
     const select = screen.getByRole("combobox", { name: "Shortcut set" }) as HTMLSelectElement;

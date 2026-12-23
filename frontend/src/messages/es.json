@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Lo que muestra el lector cuando eliminas el mensaje abierto o lo marcas como spam, también con un atajo de teclado.",
       "afterDeleteNext": "Abrir el siguiente mensaje",
       "afterDeleteList": "Volver a la lista de mensajes",
+      "navNextUnread": "Volver a hacer clic para el siguiente no leído",
+      "navNextUnreadDescription": "Cuando Correo, Chat o Tareas ya se muestra, otro clic en su icono abre el mensaje no leído más antiguo, el chat que lleva más tiempo esperando o el siguiente tablero con cambios, y los clics siguientes los recorren. Un doble clic cuenta como un clic. Desactivado, el icono solo muestra su vista.",
       "snooze": "Posponer correo",
       "snoozeDescription": "Posponer oculta el correo hasta más tarde; vuelve sin leer con una notificación.",
       "snoozeOpen": "Abrir Pospuestos",
@@ -279,6 +281,10 @@
       "swipeActionsDescription": "Al deslizar un mensaje en la lista. Archivar elimina en su lugar si la cuenta no tiene carpeta de archivo.",
       "swipeRight": "Deslizar a la derecha",
       "swipeLeft": "Deslizar a la izquierda",
+      "pressAndHold": "Mantener pulsado",
+      "pressAndHoldDescription": "Mantener pulsado un mensaje de la lista. Con Seleccionar, un deslizamiento configurado como Menú sigue abriendo el menú.",
+      "pressAndHoldMenu": "Menú (más acciones)",
+      "pressAndHoldSelect": "Seleccionar",
       "swipeReader": "Deslizar en un mensaje abierto",
       "swipeReaderDescription": "Anterior y siguiente siguen el orden de la lista desde la que se abrió el mensaje.",
       "swipeRightReader": "Deslizar a la derecha en un mensaje abierto",
@@ -812,7 +818,33 @@
       "signInNotHttps": "{name} no es https (http solo a localhost)",
       "signInNoHost": "{name} no tiene host (¿RAVE_DOMAIN está vacío?)",
       "files": "Archivos",
-      "filesDescription": "{files} archivos con {versions} versiones; {trash} en la papelera. Las versiones y la papelera cuentan para la cuota."
+      "filesDescription": "{files} archivos con {versions} versiones; {trash} en la papelera. Las versiones y la papelera cuentan para la cuota.",
+      "editors": "Editores de documentos",
+      "editorsSetup": "Editar en Archivos",
+      "editorsBadgeOn": "Funciona",
+      "editorsBadgeOff": "Desactivados",
+      "editorsBadgeProblem": "Revisa la configuración",
+      "editorsBadgeRefused": "Rechazado",
+      "editorsOffDetail": "Archivos no ofrece Editar. Para activar los editores, dales una dirección propia (OFFICE_EDITOR_URL): RAVE_EDITORS=on en la imagen todo en uno, rave-admin editors enable en la instalación LXC o la imagen rave-office junto a Rave.",
+      "editorsNoFilesDetail": "OFFICE_EDITOR_URL está definido ({url}), pero Archivos está desactivado (FILES_ENABLED), así que no hay nada que editar.",
+      "editorsRefusedDetail": "OFFICE_EDITOR_URL no se usa: {reason}.",
+      "editorsOnDetail": "Archivos ofrece Editar y abre los editores desde {url}, una dirección propia.",
+      "editorsServer": "Desde el servidor de Rave",
+      "editorsServerOk": "Los editores responden allí. Solo estas páginas pueden mostrarlos: {origins}.",
+      "editorsServerOkNoFrame": "Los editores responden allí.",
+      "editorsServerStatus": "La dirección responde HTTP {status}, no los editores: ¿lleva al puerto de los editores?",
+      "editorsServerFailed": "Sin respuesta ({error}). Puede estar bien si solo tus navegadores llegan a la dirección (un proxy o DNS que el servidor de Rave no usa): lo que cuenta es la comprobación desde este navegador.",
+      "editorsBrowser": "Desde este navegador",
+      "editorsBrowserChecking": "Comprobando…",
+      "editorsBrowserOk": "Este navegador llega a los editores y estos permiten que esta página los muestre.",
+      "editorsBrowserFailed": "Sin respuesta en 10 segundos. O este navegador no llega a {url} (DNS, el proxy, un puerto no publicado o bloqueado), o los editores no permiten que esta página ({origin}) los muestre (RAVE_ORIGIN donde se ejecutan los editores).",
+      "editorsBrowserMixed": "Rave usa https y los editores http sin cifrar: los navegadores bloquean una página http dentro de una https. Da también a los editores una dirección https.",
+      "editorsBrowserNotAllowed": "Sin respuesta: los editores solo permiten que los muestre {origins}, no esta página ({origin}). Añade esta dirección a RAVE_ORIGIN donde se ejecutan los editores.",
+      "editorsBrowserNoProbe": "La imagen de los editores es antigua y no tiene página de comprobación: abre un documento en Archivos para probarlos.",
+      "editorsCheckAgain": "Comprobar de nuevo",
+      "editorsAnswers": "Responde",
+      "editorsNoAnswer": "Sin respuesta",
+      "editorsNotChecked": "Sin comprobar"
     },
     "sessions": {
       "title": "Sesiones",
@@ -1411,6 +1443,11 @@
         "description": "Abrir el siguiente mensaje o volver a la lista",
         "keywords": "eliminar, borrar, spam, correo no deseado, siguiente, lista, cerrar"
       },
+      "navNextUnread": {
+        "label": "Volver a hacer clic para el siguiente no leído",
+        "description": "Otro clic en Correo, Chat o Tareas abre el siguiente no leído",
+        "keywords": "siguiente no leído, icono de correo, abrir el no leído más antiguo, tocar de nuevo, volver a hacer clic, icono de chat, icono de tareas, doble clic"
+      },
       "quickFilters": {
         "label": "Filtros rápidos",
         "description": "Botones encima de la lista de mensajes: no leídos, destacados, adjuntos",
@@ -1435,6 +1472,11 @@
         "label": "Acciones al deslizar",
         "description": "Al deslizar un mensaje en la lista",
         "keywords": "deslizar, gesto, archivar, teléfono, menú, pulsación larga, más acciones, clic derecho"
+      },
+      "pressAndHold": {
+        "label": "Mantener pulsado",
+        "description": "Mantener pulsado un mensaje de la lista",
+        "keywords": "pulsación larga, mantener pulsado, seleccionar, modo de selección, varios, teléfono, móvil, menú, long press, select"
       },
       "swipeReader": {
         "label": "Deslizar en un mensaje abierto",
@@ -1881,6 +1923,11 @@
         "description": "PDF buscables de los escaneos que ya están en Archivos",
         "keywords": "make existing scans searchable, escaneos existentes, escaneos antiguos, pdf buscable, ocr, capa de texto"
       },
+      "scanFolders": {
+        "label": "Carpetas de escaneo",
+        "description": "Carpetas y etiquetas para escaneos, y accesos directos en el icono de la app",
+        "keywords": "carpetas de escaneo, escanear, escaneo, ajustes predefinidos, acceso directo, accesos directos, personal, empresa, etiqueta, pantalla de inicio"
+      },
       "activityLog": {
         "label": "Registro de actividad",
         "description": "Lo que Rave hizo por ti: recogidas, limpieza y movimientos en tus otras cuentas",
@@ -2150,6 +2197,31 @@
         "label": "Añadir un servidor de salida (SMTP)",
         "description": "Una dirección que envía a través de Mailgun, tu proveedor u otro servidor SMTP",
         "keywords": "smtp, servidor de salida, enviar a través de, enviar como, smtp externo, añadir servidor"
+      },
+      "filesRetention": {
+        "label": "Bloqueos de conservación",
+        "description": "Carpetas que conservan sus archivos durante años",
+        "keywords": "conservación, conservar años, contabilidad, archivo, recibos, bloqueo, retención, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Duplicados",
+        "description": "El mismo archivo añadido dos veces",
+        "keywords": "duplicado, mismo archivo, copia, ya existe, duplicate"
+      },
+      "filesViews": {
+        "label": "Vistas guardadas",
+        "description": "Búsquedas de Archivos con un nombre",
+        "keywords": "vista guardada, búsqueda guardada, carpeta inteligente, carpeta virtual, filtro, saved view"
+      },
+      "documentFields": {
+        "label": "Campos de documento",
+        "description": "Tipos de documento, corresponsales y campos propios",
+        "keywords": "paperless, tipo de documento, corresponsal, campos propios, asn, número de archivo, factura, recibo, importe, fecha"
+      },
+      "documentRules": {
+        "label": "Reglas de documentos",
+        "description": "Poner campos, etiquetas o mover archivos nuevos automáticamente",
+        "keywords": "paperless, reglas, automático, coincidencia, flujo de trabajo, factura, recibo"
       }
     },
     "mailbox": {
@@ -2768,7 +2840,14 @@
       "revokeAndRemoveUser": "Revocar y eliminar usuario",
       "invitationRevokedUserRemoved": "Invitación para {login} revocada y cuenta de usuario eliminada.",
       "invitationRevokedUserKept": "Invitación de {login} revocada. Se ha conservado la cuenta de usuario porque ya se ha usado (inició sesión o tiene datos).",
-      "invitationRevokedUserKeptUnchecked": "Invitación de {login} revocada. Se ha conservado la cuenta de usuario porque Rave no pudo comprobar si ya se ha usado."
+      "invitationRevokedUserKeptUnchecked": "Invitación de {login} revocada. Se ha conservado la cuenta de usuario porque Rave no pudo comprobar si ya se ha usado.",
+      "retentionLocks": "Bloqueos de conservación",
+      "retentionLocksTitle": "Bloqueos de conservación de {login}",
+      "retentionLocksDescription": "Carpetas que conservan sus archivos unos años. Al levantar un bloqueo, el usuario puede volver a eliminar esos archivos; lo verá en su registro de actividad.",
+      "retentionLocksEmpty": "Ninguna carpeta tiene un bloqueo de conservación.",
+      "liftRetention": "Levantar",
+      "confirmLiftRetention": "¿Levantar el bloqueo de conservación de {path} para {login}? Sus archivos se podrán eliminar.",
+      "retentionLiftedToast": "Bloqueo de conservación de {path} levantado"
     },
     "appTokens": {
       "title": "Tokens de aplicación",
@@ -3507,6 +3586,120 @@
       "searchablePdf": "Hacer buscables los escaneos",
       "searchablePdfHint": "Cuando Rave lee el texto de un escaneo o de una foto de un documento, lo guarda como un PDF en el que puedes buscar y copiar texto, como una nueva versión: las páginas se ven igual, con el texto encima. Una foto pasa a ser un PDF (recibo.jpg pasa a ser recibo.pdf). El original queda como la versión anterior, guardada para siempre; restáurala para recuperarlo. Para los archivos añadidos o cambiados después de activarlo.",
       "searchablePdfNoOcr": "Necesita reconocimiento de texto (OCR), que está desactivado en este servidor: no se crea nada hasta que un administrador lo active.",
+      "scanFolders": {
+        "title": "Carpetas de escaneo",
+        "description": "Adónde va un escaneo con un toque, como Personal y Empresa: una carpeta de Mis archivos y, si quieres, una etiqueta para cada archivo del escaneo.",
+        "add": "Añadir carpeta de escaneo",
+        "empty": "Aún no hay carpetas de escaneo. Añade una para guardar escaneos en una carpeta con un toque.",
+        "full": "Como máximo {max} carpetas de escaneo",
+        "moveUp": "Subir {name}",
+        "moveDown": "Bajar {name}",
+        "edit": "Editar {name}",
+        "remove": "Quitar {name}",
+        "folderGone": "Carpeta eliminada: elige otra",
+        "appHint": "En la app de Android cada carpeta de escaneo es también un acceso directo en el icono de la app (mantén pulsado): escanea directamente en esa carpeta y puedes arrastrarlo a la pantalla de inicio.",
+        "addTitle": "Añadir carpeta de escaneo",
+        "editTitle": "Editar carpeta de escaneo",
+        "name": "Nombre",
+        "namePlaceholder": "Personal",
+        "folder": "Carpeta",
+        "tag": "Etiqueta",
+        "noTag": "Sin etiqueta",
+        "newTag": "Etiqueta nueva…",
+        "newTagName": "Nombre de la etiqueta nueva",
+        "createTag": "Crear",
+        "tagHint": "Se pone en cada archivo de un escaneo guardado aquí.",
+        "chooseFolder": "Carpeta para escaneos",
+        "useFolder": "Usar esta carpeta"
+      },
+      "archive": "Contabilidad y archivos",
+      "retention": "Bloqueos de conservación",
+      "retentionHint": "Carpetas que conservan sus archivos unos años. Se configura en los detalles de una carpeta (Conservar archivos…).",
+      "retentionNone": "Ninguna carpeta tiene un bloqueo de conservación.",
+      "retentionSince": "desde {date}",
+      "retentionInTrash": "en la papelera",
+      "duplicates": "Duplicados",
+      "duplicatesHint": "Cuando subes o guardas un archivo que Archivos ya tiene (el mismo contenido), Rave dice dónde está y pregunta antes de añadir una segunda copia. Las reglas de filtro y las importaciones omiten esos archivos y los cuentan. Por WebDAV se guarda la copia que pidas, como en cualquier unidad.",
+      "views": "Vistas guardadas",
+      "viewsHint": "Búsquedas de Archivos guardadas con un nombre, en la barra lateral de Archivos. Guarda una con el marcador junto a la búsqueda.",
+      "viewsNone": "Aún no hay vistas guardadas.",
+      "docFields": {
+        "title": "Campos de documento",
+        "description": "Tipos de documento, corresponsales y campos propios para describir tus documentos, como en Paperless. Ponlos en los detalles de un archivo o en varios archivos desde la selección. Busca con type:, correspondent:, field:, asn:, amount> y date:.",
+        "types": "Tipos de documento",
+        "correspondents": "Corresponsales",
+        "fields": "Campos propios",
+        "fieldsHint": "Campos que eliges tú, como el número de factura, un importe o la fecha de vencimiento.",
+        "rules": "Reglas de documentos",
+        "rulesHint": "Cuando se añade un archivo y se ha leído su texto, cada regla cuyas condiciones se cumplen pone sus campos, etiquetas o mueve el archivo, en este orden. Los archivos que ya están no cambian.",
+        "noTypes": "Aún no hay tipos de documento.",
+        "noCorrespondents": "Aún no hay corresponsales. También se añaden al escribir uno nuevo en un archivo.",
+        "noFields": "Aún no hay campos propios.",
+        "noRules": "Aún no hay reglas.",
+        "newType": "Nuevo tipo de documento",
+        "newCorrespondent": "Nuevo corresponsal",
+        "newField": "Nuevo campo",
+        "add": "Añadir",
+        "rename": "Nuevo nombre",
+        "renameItem": "Renombrar {name}",
+        "deleteItem": "Eliminar {name}",
+        "count": "{count, plural, one {# archivo} other {# archivos}}",
+        "confirmDelete": "¿Eliminar {name}? {count, plural, one {# archivo conserva} other {# archivos conservan}} sus otros campos.",
+        "confirmDeleteField": "¿Eliminar el campo {name} y sus valores en {count, plural, one {# archivo} other {# archivos}}?",
+        "confirmDeleteRule": "¿Eliminar la regla {name}?",
+        "kind": "Clase",
+        "currency": "Moneda",
+        "options": "Opciones, una por línea",
+        "optionsOf": "Opciones de {name}, una por línea",
+        "newRule": "Nueva regla",
+        "editRule": "Editar regla",
+        "saveRule": "Guardar la regla",
+        "ruleOn": "{name} activada",
+        "moveUp": "Subir",
+        "moveDown": "Bajar",
+        "conditions": "Condiciones",
+        "actions": "Acciones",
+        "matchMode": "Qué condiciones",
+        "matchAll": "deben cumplirse todas",
+        "matchAny": "basta una",
+        "addCondition": "Añadir condición",
+        "addAction": "Añadir acción",
+        "removeCondition": "Quitar la condición",
+        "removeAction": "Quitar la acción",
+        "condition": "Condición",
+        "action": "Acción",
+        "value": "Valor",
+        "fieldValue": "Valor del campo",
+        "choose": "Elegir…",
+        "chooseFolder": "Elegir carpeta",
+        "useFolder": "Usar esta carpeta",
+        "yes": "Sí",
+        "no": "No",
+        "stop": "Parar aquí: las reglas siguientes no se aplican a un archivo que cumplió esta",
+        "kinds": {
+          "string": "Texto",
+          "number": "Número",
+          "monetary": "Importe",
+          "date": "Fecha",
+          "boolean": "Sí/no",
+          "url": "Dirección web",
+          "select": "Opción"
+        },
+        "cond": {
+          "text": "El texto contiene",
+          "name": "El nombre contiene",
+          "regex": "El texto coincide con (expresión regular)",
+          "sender": "El remitente del correo contiene",
+          "folder": "Añadido a la carpeta"
+        },
+        "act": {
+          "type": "Poner tipo de documento",
+          "correspondent": "Poner corresponsal",
+          "tag": "Añadir etiqueta",
+          "move": "Mover a carpeta",
+          "field": "Poner campo"
+        }
+      },
       "existing": "Hacer buscables los escaneos existentes",
       "existingHint": "Escaneos y fotos de documentos que ya están en Archivos: cada uno recibe un PDF buscable como nueva versión, en segundo plano.",
       "existingButton": "Iniciar",
@@ -3556,7 +3749,8 @@
         "quiet": "Comprobaciones tranquilas",
         "invitations": "Invitaciones",
         "calendarMail": "Respuestas del calendario",
-        "newAccess": "Nuevo acceso"
+        "newAccess": "Nuevo acceso",
+        "fileRetention": "Bloqueo de conservación"
       },
       "triggers": {
         "auto": "automático",
@@ -3565,7 +3759,8 @@
         "retry": "reintento",
         "resume": "reanudado",
         "localMove": "lo moviste aquí",
-        "settings": "ajustes de la cuenta"
+        "settings": "ajustes de la cuenta",
+        "admin": "un administrador"
       },
       "outcomes": {
         "ok": "Hecho",
@@ -3617,7 +3812,11 @@
         "calendarRefused": "{method} no viene del remitente correcto, ignorado",
         "calendarStale": "{method} más antiguo que el calendario, ignorado",
         "calendarIgnored": "{method} ignorado",
-        "newAccess": "Tipo: {kind}"
+        "newAccess": "Tipo: {kind}",
+        "retentionSet": "Conservar archivos {years, plural, one {# año} other {# años}}",
+        "retentionChanged": "De {from} a {to} años",
+        "retentionOff": "Desactivado (eran {from} años)",
+        "retentionLifted": "Levantado por un administrador (eran {from} años)"
       },
       "retention": {
         "title": "Historial",
@@ -3763,7 +3962,10 @@
     "noReplyIn": "Sin respuesta en {days, plural, one {# día} other {# días}}",
     "muted": "Silenciada",
     "mutedHint": "Silenciada: las nuevas respuestas no pasan por la bandeja de entrada",
-    "followUpWaiting": "Recordatorio {time} si no hay respuesta"
+    "followUpWaiting": "Recordatorio {time} si no hay respuesta",
+    "circleHint": "Toca el círculo para seleccionar",
+    "circleHintHold": "Toca el círculo o mantén pulsado para seleccionar",
+    "circleHintHide": "Ocultar el consejo"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {¿Eliminar este mensaje definitivamente? No se puede deshacer.} other {¿Eliminar estos # mensajes definitivamente? No se puede deshacer.}}",
@@ -3870,7 +4072,11 @@
     "noteWaiting": "Recibirás un recordatorio {time} si nadie responde."
   },
   "tags": {
+    "createNamed": "Crear la etiqueta «{name}»",
+    "filterLabel": "Buscar o crear una etiqueta",
+    "filterPlaceholder": "Buscar o crear una etiqueta…",
     "localOnly": "Este servidor de correo no permite etiquetas (palabras clave IMAP) en esta carpeta. La etiqueta solo se guarda en Rave; otros programas de correo no la verán.",
+    "noMatches": "Ninguna etiqueta coincide",
     "noTagsYet": "Aún no hay etiquetas",
     "tags": "Etiquetas"
   },
@@ -3889,6 +4095,7 @@
       "cc": "CC:",
       "via": "vía <name>{account}</name>",
       "undisclosed": "destinatarios ocultos",
+      "received": "Recibido {date}",
       "date": "Fecha:",
       "subject": "Asunto:"
     },
@@ -4808,7 +5015,12 @@
       "mailImportGone": "El archivo ya no está. Vuelve a elegirlo.",
       "mailImportNoRoom": "No hay espacio suficiente: en el disco del servidor para el archivo, o en tu buzón para su correo.",
       "mailImportBusy": "Ya hay otra importación de correo en curso. Solo se ejecuta una a la vez; detenla o espera a que termine.",
-      "mailImportUpload": "La subida no se completó. Vuelve a elegir el archivo para seguir donde se quedó."
+      "mailImportUpload": "La subida no se completó. Vuelve a elegir el archivo para seguir donde se quedó.",
+      "filesDuplicate": "Ya está en Archivos: {detail}",
+      "filesRetained": "Un bloqueo de conservación lo guarda hasta el {detail}: no se puede eliminar ni sacar de su carpeta antes.",
+      "filesRetentionFolderOnly": "Solo una carpeta puede conservar sus archivos unos años.",
+      "docNameTaken": "«{detail}» ya está en la lista.",
+      "docAsnTaken": "Ese ASN ya lo tiene «{detail}»."
     }
   },
   "compose": {
@@ -6915,7 +7127,11 @@
       "busy": "Ya hay un escaneo abierto.",
       "unsupported": "Este teléfono no puede escanear (no hay app de cámara).",
       "tooLarge": "El escaneo es demasiado grande (máximo 50 MB).",
-      "failed": "No se pudo leer el escaneo. Inténtalo de nuevo."
+      "failed": "No se pudo leer el escaneo. Inténtalo de nuevo.",
+      "presets": "Carpetas de escaneo",
+      "anotherFolder": "Otra carpeta",
+      "saveTo": "Guardar en {name}",
+      "taggedWith": "Se etiqueta con {tag}"
     },
     "searchable": {
       "make": "Hacer buscable",
@@ -6973,7 +7189,10 @@
       "modified": "Modificado",
       "size": "Tamaño",
       "type": "Tipo",
-      "actions": "Acciones"
+      "actions": "Acciones",
+      "docDate": "Fecha",
+      "correspondent": "Corresponsal",
+      "docType": "Tipo de documento"
     },
     "types": {
       "folder": "Carpeta",
@@ -7123,7 +7342,11 @@
       "conflictMessage": "«{name}» ya existe. ¿Qué hacemos con él y con otros nombres ya ocupados en esta subida?",
       "conflictSkip": "Omitirlos",
       "conflictVersion": "Nueva versión",
-      "conflictRename": "Conservar ambos"
+      "conflictRename": "Conservar ambos",
+      "alreadyIn": "Ya está en Archivos: {path}",
+      "openExisting": "Abrir",
+      "uploadAnyway": "Subir de todos modos",
+      "someDuplicates": "{count, plural, one {# archivo ya está en Archivos} other {# archivos ya están en Archivos}}"
     },
     "search": {
       "placeholder": "Buscar archivos",
@@ -7136,7 +7359,8 @@
         "content": "Una palabra en el texto del archivo",
         "in": "En una carpeta (su ruta) o en la papelera",
         "size": "Mayor o menor que un tamaño (k, M, G)",
-        "date": "Modificado después o antes de una fecha"
+        "date": "Modificado después o antes de una fecha",
+        "sort": "El orden de los resultados (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} de {total}",
@@ -7250,7 +7474,8 @@
         "unsafePath": "una ruta fuera del archivo (rechazada)",
         "encrypted": "cifrado",
         "link": "un enlace",
-        "failed": "falló"
+        "failed": "falló",
+        "duplicate": "ya está en Archivos (el mismo contenido)"
       },
       "connectedDrive": "Google Drive está conectado para {email}. Ya puedes importarlo.",
       "noDriveGranted": "Google no concedió acceso a Drive. Vuelve a conectar y marca la casilla de tus archivos de Google Drive.",
@@ -7382,7 +7607,82 @@
     "linkToFile": "{count, plural, =0 {Enlazar al archivo} one {Enlazar al archivo} other {Enlazar a los archivos}}",
     "linkToFileHint": "Un enlace al archivo en Archivos lo abre tal como esté entonces, también tras cambios posteriores; Adjuntar guarda el archivo en la nota tal como está ahora",
     "pickFile": "Elige un archivo en Archivos",
-    "pickConfirm": "Elegir"
+    "pickConfirm": "Elegir",
+    "tagFailed": "Subido, pero no se pudo añadir la etiqueta: {error}",
+    "saveAnyway": "Guardar de todos modos",
+    "keptByRetention": "{count, plural, one {# elemento se queda en la papelera: un bloqueo de conservación lo guarda} other {# elementos se quedan en la papelera: un bloqueo de conservación los guarda}}",
+    "retention": {
+      "title": "Bloqueo de conservación",
+      "none": "Sin bloqueo de conservación",
+      "keptYears": "{years, plural, one {Conserva los archivos # año} other {Conserva los archivos # años}}",
+      "set": "Conservar archivos…",
+      "change": "Cambiar",
+      "lockedHint": "Los archivos de aquí no se pueden eliminar ni sacar de la carpeta hasta el final del año en que se añadieron, más estos años. Cambiar el nombre y las versiones nuevas sí se permiten.",
+      "heldUntil": "Conservado por un bloqueo de conservación hasta el {date}",
+      "dialogTitle": "Bloqueo de conservación de {name}",
+      "dialogDescription": "Conserva lo que hay en esta carpeta, subcarpetas incluidas, durante unos años, como exigen las normas contables.",
+      "off": "Sin bloqueo de conservación",
+      "keepFor": "Conservar los archivos unos años",
+      "years": "Años (1 a 30)",
+      "rules": "Cada archivo se conserva hasta el final del año en que se añadió, más estos años: un recibo añadido en marzo de 2026 con 7 años se conserva hasta finales de 2033. Hasta entonces no se puede eliminar, sacar de la carpeta ni quitarle versiones anteriores. Cambiar el nombre y las versiones nuevas sí se permiten.",
+      "shorterNeedsPassword": "Un plazo más corto o quitar el bloqueo pide de nuevo tu contraseña, y el cambio aparece en tu registro de actividad.",
+      "setToast": "{name} conserva sus archivos {years, plural, one {# año} other {# años}}",
+      "offToast": "Bloqueo de conservación de {name} desactivado",
+      "reauthTitle": "Confirma que eres tú",
+      "reauthDescription": "Vuelve a introducir tu contraseña, y tu segundo paso si tienes uno, para conservar archivos menos tiempo. No se te volverá a pedir durante diez minutos."
+    },
+    "views": {
+      "title": "Vistas guardadas",
+      "save": "Guardar como vista",
+      "saveTitle": "Guardar esta búsqueda como vista",
+      "saveDescription": "La vista aparece en la barra lateral de Archivos en todos tus dispositivos y muestra lo que coincide con la búsqueda al abrirla.",
+      "name": "Nombre",
+      "namePlaceholder": "Recibos 2026",
+      "sort": "Orden",
+      "sorts": {
+        "relevance": "Mejor coincidencia primero",
+        "name": "Nombre (A a Z)",
+        "newest": "Más recientes primero",
+        "oldest": "Más antiguos primero",
+        "largest": "Más grandes primero",
+        "smallest": "Más pequeños primero",
+        "type": "Por tipo"
+      },
+      "search": "Búsqueda:",
+      "folderHint": "Para limitar la vista a una carpeta, pon in:Carpeta/Subcarpeta en la búsqueda.",
+      "saved": "Vista «{name}» guardada",
+      "remove": "Quitar {name}"
+    },
+    "document": {
+      "title": "Documento",
+      "date": "Fecha",
+      "dateHint": "Sin fecha: las listas muestran cuándo se añadió.",
+      "dateAuto": "Leída del texto.",
+      "readDate": "Leer la fecha del texto",
+      "noDateFound": "No se encontró ninguna fecha en el texto del archivo.",
+      "correspondent": "Corresponsal",
+      "type": "Tipo de documento",
+      "none": "Ninguno",
+      "asn": "ASN",
+      "asnHint": "Número de serie de archivo: el número de la copia en papel",
+      "asnInvalid": "El ASN es un número entero a partir de 1.",
+      "nextAsn": "Siguiente número libre",
+      "addField": "Añadir campo",
+      "removeField": "Quitar {name}",
+      "notes": "Notas",
+      "notePlaceholder": "Escribe una nota…",
+      "addNote": "Añadir nota",
+      "deleteNote": "Eliminar la nota",
+      "noteBy": "{author}, {date}",
+      "agent": "un agente",
+      "bulk": "Documento",
+      "bulkHint": "Poner el tipo de documento, el corresponsal o la fecha de los archivos seleccionados",
+      "bulkTitle": "Campos de documento de {count, plural, one {# archivo} other {# archivos}}",
+      "bulkDone": "{count, plural, one {# archivo actualizado} other {# archivos actualizados}}",
+      "keep": "Dejar como está",
+      "clear": "Borrar",
+      "apply": "Aplicar"
+    }
   },
   "imageMenu": {
     "label": "Imagen",

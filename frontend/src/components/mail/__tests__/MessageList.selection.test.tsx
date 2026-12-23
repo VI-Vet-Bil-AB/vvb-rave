@@ -64,6 +64,9 @@ const { mockUiState, mockUseMessages, mockUseTagMessages } = vi.hoisted(() => ({
     effectiveAnimationMode: "medium" as "rich" | "medium" | "subtle" | "off",
     listAvatarsPhone: true,
     listAvatarsWide: false,
+    selectHintSeen: null as boolean | null,
+    longPress: "menu" as "menu" | "select",
+    setSelectHintSeen: vi.fn(),
     selectMessage: vi.fn(),
     toggleBulkSelect: vi.fn(),
     selectAllMessages: vi.fn(),
@@ -214,18 +217,17 @@ beforeEach(() => {
   mockUiState.selectedMessageUid = null;
   mockUiState.selectedMessageUids = [];
   mockUiState.bulkSelectMode = false;
+  mockUiState.selectHintSeen = null;
+  mockUiState.listAvatarsPhone = true;
   mockUiState.selectMessage.mockReset();
   mockUiState.toggleBulkSelect.mockReset();
   mockUiState.clearBulkSelection.mockReset();
   setMessages([1, 2, 3]);
 });
 
-describe("opening a message while messages are selected", () => {
-  it.each([
-    ["a phone", true],
-    ["a wide screen", false],
-  ])("on %s a tap opens it and keeps the selection", (_, phone) => {
-    mobile.value = phone;
+describe("a tap on a row while messages are selected", () => {
+  it("on a wide screen a click opens it and keeps the selection", () => {
+    mobile.value = false;
     mockUiState.selectedMessageUids = [1];
     mockUiState.bulkSelectMode = true;
     render(<MessageList />);
@@ -236,12 +238,84 @@ describe("opening a message while messages are selected", () => {
     expect(mockUiState.toggleBulkSelect).not.toHaveBeenCalled();
   });
 
+  it("on a phone a tap adds the row to the selection instead of opening it (#166)", () => {
+    mobile.value = true;
+    mockUiState.selectedMessageUids = [1];
+    mockUiState.bulkSelectMode = true;
+    render(<MessageList />);
+
+    fireEvent.click(screen.getByText("Subject 2"));
+    expect(mockUiState.toggleBulkSelect).toHaveBeenCalledWith(2);
+    expect(mockUiState.selectMessage).not.toHaveBeenCalled();
+  });
+
+  it("on a phone with nothing selected a tap opens the message", () => {
+    mobile.value = true;
+    render(<MessageList />);
+    fireEvent.click(screen.getByText("Subject 2"));
+    expect(mockUiState.selectMessage).toHaveBeenCalledWith(2);
+    expect(mockUiState.toggleBulkSelect).not.toHaveBeenCalled();
+  });
+
   it("on a phone the circle selects without opening the message", () => {
     mobile.value = true;
     render(<MessageList />);
     fireEvent.click(screen.getAllByRole("button", { name: "Select" })[1]);
     expect(mockUiState.toggleBulkSelect).toHaveBeenCalledWith(2);
     expect(mockUiState.selectMessage).not.toHaveBeenCalled();
+  });
+});
+
+describe("the one-time hint to tap the circle (#166)", () => {
+  beforeEach(() => {
+    mockUiState.selectHintSeen = false;
+    mockUiState.setSelectHintSeen.mockReset();
+  });
+
+  it("shows on a phone right above the rows, and × hides it for good", () => {
+    mobile.value = true;
+    render(<MessageList />);
+    const hint = screen.getByTestId("select-hint");
+    expect(hint.textContent).toContain("Tap the circle to select");
+    const scroller = screen.getByText("Subject 1").closest(".overflow-y-auto")!;
+    expect(hint.compareDocumentPosition(scroller) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Hide this tip" }));
+    expect(mockUiState.setSelectHintSeen).toHaveBeenCalledWith(true);
+    expect(mockUiState.selectMessage).not.toHaveBeenCalled();
+  });
+
+  it("is not shown on a wide screen, in an empty folder, without circles or once seen", () => {
+    mobile.value = false;
+    const { unmount } = render(<MessageList />);
+    expect(screen.queryByTestId("select-hint")).toBeNull();
+    unmount();
+
+    mobile.value = true;
+    setMessages([]);
+    const empty = render(<MessageList />);
+    expect(screen.queryByTestId("select-hint")).toBeNull();
+    empty.unmount();
+
+    setMessages([1, 2]);
+    mockUiState.listAvatarsPhone = false;
+    const noCircles = render(<MessageList />);
+    expect(screen.queryByTestId("select-hint")).toBeNull();
+    noCircles.unmount();
+
+    mockUiState.listAvatarsPhone = true;
+    mockUiState.selectHintSeen = true;
+    render(<MessageList />);
+    expect(screen.queryByTestId("select-hint")).toBeNull();
+  });
+
+  it("a selection on a phone counts as seen", () => {
+    mobile.value = true;
+    mockUiState.selectedMessageUids = [1];
+    mockUiState.bulkSelectMode = true;
+    render(<MessageList />);
+    expect(screen.queryByTestId("select-hint")).toBeNull();
+    expect(mockUiState.setSelectHintSeen).toHaveBeenCalledWith(true);
   });
 });
 

@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Hva leseruten viser når du sletter den åpne meldingen eller merker den som søppelpost, også med en hurtigtast.",
       "afterDeleteNext": "Åpne neste melding",
       "afterDeleteList": "Tilbake til meldingslisten",
+      "navNextUnread": "Klikk igjen for neste uleste",
+      "navNextUnreadDescription": "Når E-post, Chat eller Oppgaver allerede vises, åpner et nytt klikk på ikonet den eldste uleste meldingen, chatten som har ventet lengst eller neste tavle med endringer, og flere klikk går gjennom dem. Et dobbeltklikk teller som ett klikk. Slått av viser ikonet bare sin visning.",
       "snooze": "Utsett e-post",
       "snoozeDescription": "Utsett skjuler e-post til senere; den kommer tilbake som ulest med et varsel.",
       "snoozeOpen": "Åpne Utsatt",
@@ -279,6 +281,10 @@
       "swipeActionsDescription": "Sveip på en melding i listen. Arkiver sletter i stedet når kontoen ikke har noen arkivmappe.",
       "swipeRight": "Sveip mot høyre",
       "swipeLeft": "Sveip mot venstre",
+      "pressAndHold": "Trykk og hold",
+      "pressAndHoldDescription": "Når du trykker og holder på en melding i listen. Med Velg åpner en sveip satt til Meny fortsatt menyen.",
+      "pressAndHoldMenu": "Meny (flere handlinger)",
+      "pressAndHoldSelect": "Velg",
       "swipeReader": "Sveip i en åpen melding",
       "swipeReaderDescription": "Forrige og neste følger rekkefølgen i listen meldingen ble åpnet fra.",
       "swipeRightReader": "Sveip mot høyre i en åpen melding",
@@ -812,7 +818,33 @@
       "signInNotHttps": "{name} er ikke https (http bare til localhost)",
       "signInNoHost": "{name} mangler vert (er RAVE_DOMAIN tom?)",
       "files": "Filer",
-      "filesDescription": "{files} filer med {versions} versjoner; {trash} i papirkurven. Versjoner og papirkurven teller med i kvoten."
+      "filesDescription": "{files} filer med {versions} versjoner; {trash} i papirkurven. Versjoner og papirkurven teller med i kvoten.",
+      "editors": "Dokumentredigering",
+      "editorsSetup": "Rediger i Filer",
+      "editorsBadgeOn": "Virker",
+      "editorsBadgeOff": "Av",
+      "editorsBadgeProblem": "Sjekk oppsettet",
+      "editorsBadgeRefused": "Avvist",
+      "editorsOffDetail": "Filer tilbyr ikke Rediger. Gi redigeringsprogrammene en egen adresse (OFFICE_EDITOR_URL) for å slå dem på: RAVE_EDITORS=on i alt-i-ett-bildet, rave-admin editors enable på LXC-installasjonen eller rave-office-bildet ved siden av Rave.",
+      "editorsNoFilesDetail": "OFFICE_EDITOR_URL er satt ({url}), men Filer er slått av (FILES_ENABLED), så det er ingenting å redigere.",
+      "editorsRefusedDetail": "OFFICE_EDITOR_URL brukes ikke: {reason}.",
+      "editorsOnDetail": "Filer tilbyr Rediger og åpner redigeringsprogrammene fra {url}, en egen adresse.",
+      "editorsServer": "Fra Raves server",
+      "editorsServerOk": "Redigeringsprogrammene svarer der. Bare disse sidene får vise dem: {origins}.",
+      "editorsServerOkNoFrame": "Redigeringsprogrammene svarer der.",
+      "editorsServerStatus": "Adressen svarer HTTP {status}, ikke redigeringsprogrammene: fører den til porten deres?",
+      "editorsServerFailed": "Ikke noe svar ({error}). Det kan være i orden når bare nettleserne dine når adressen (en proxy eller DNS som Raves server ikke bruker): det er sjekken fra denne nettleseren som teller.",
+      "editorsBrowser": "Fra denne nettleseren",
+      "editorsBrowserChecking": "Sjekker…",
+      "editorsBrowserOk": "Denne nettleseren når redigeringsprogrammene, og de lar denne siden vise dem.",
+      "editorsBrowserFailed": "Ikke noe svar innen 10 sekunder. Enten når ikke denne nettleseren {url} (DNS, proxyen, en port som ikke er publisert eller er blokkert), eller så lar ikke redigeringsprogrammene denne siden ({origin}) vise dem (RAVE_ORIGIN der de kjører).",
+      "editorsBrowserMixed": "Rave bruker https og redigeringsprogrammene vanlig http: nettlesere blokkerer en http-side inni en https-side. Gi redigeringsprogrammene en https-adresse også.",
+      "editorsBrowserNotAllowed": "Ikke noe svar: redigeringsprogrammene lar bare {origins} vise dem, ikke denne siden ({origin}). Legg til denne adressen i RAVE_ORIGIN der de kjører.",
+      "editorsBrowserNoProbe": "Bildet til redigeringsprogrammene er eldre og har ingen sjekkside: åpne et dokument i Filer for å prøve dem.",
+      "editorsCheckAgain": "Sjekk igjen",
+      "editorsAnswers": "Svarer",
+      "editorsNoAnswer": "Ikke noe svar",
+      "editorsNotChecked": "Ikke sjekket"
     },
     "sessions": {
       "title": "Økter",
@@ -1411,6 +1443,11 @@
         "description": "Åpne neste melding eller gå tilbake til listen",
         "keywords": "slett, søppelpost, spam, neste, liste, lukk"
       },
+      "navNextUnread": {
+        "label": "Klikk igjen for neste uleste",
+        "description": "Et nytt klikk på E-post, Chat eller Oppgaver åpner neste uleste",
+        "keywords": "neste uleste, e-postikon, åpne eldste uleste, trykk igjen, klikk igjen, chatikon, oppgaveikon, dobbeltklikk"
+      },
       "quickFilters": {
         "label": "Hurtigfiltre",
         "description": "Knapper over meldingslisten: uleste, stjernemerket, vedlegg",
@@ -1435,6 +1472,11 @@
         "label": "Sveipehandlinger",
         "description": "Sveip på en melding i listen",
         "keywords": "sveip, bevegelse, arkiver, telefon, meny, langt trykk, flere handlinger, høyreklikk"
+      },
+      "pressAndHold": {
+        "label": "Trykk og hold",
+        "description": "Når du trykker og holder på en melding i listen",
+        "keywords": "langt trykk, trykk og hold, velg, merk, markeringsmodus, flere, telefon, mobil, meny, long press, select"
       },
       "swipeReader": {
         "label": "Sveip i en åpen melding",
@@ -1881,6 +1923,11 @@
         "description": "Søkbare PDF-er av skanningene som allerede er i Filer",
         "keywords": "make existing scans searchable, eksisterende skanninger, gamle skanninger, søkbar pdf, ocr, tekstlag"
       },
+      "scanFolders": {
+        "label": "Skannemapper",
+        "description": "Mapper og etiketter for skanninger, og snarveier på appikonet",
+        "keywords": "skannemapper, skann, skanning, forhåndsvalg, snarvei, snarveier, privat, firma, etikett, startskjerm"
+      },
       "activityLog": {
         "label": "Aktivitetslogg",
         "description": "Hva Rave har gjort for deg: hentinger, opprydding og flyttinger i de andre kontoene dine",
@@ -2150,6 +2197,31 @@
         "label": "Legg til en utgående server (SMTP)",
         "description": "En adresse som sender via Mailgun, leverandøren din eller en annen SMTP-server",
         "keywords": "smtp, utgående server, send via, send som, ekstern smtp, legg til server"
+      },
+      "filesRetention": {
+        "label": "Oppbevaringslåser",
+        "description": "Mapper som beholder filene sine i årevis",
+        "keywords": "oppbevaring, behold i år, regnskap, bokføring, arkiv, kvitteringer, lås, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Duplikater",
+        "description": "Den samme filen lagt til to ganger",
+        "keywords": "duplikat, samme fil, kopi, finnes allerede, duplicate"
+      },
+      "filesViews": {
+        "label": "Lagrede visninger",
+        "description": "Søk i Filer lagret under et navn",
+        "keywords": "lagret visning, lagret søk, smartmappe, virtuell mappe, filter, saved view"
+      },
+      "documentFields": {
+        "label": "Dokumentfelt",
+        "description": "Dokumenttyper, korrespondenter og egne felt",
+        "keywords": "paperless, dokumenttype, korrespondent, egne felt, asn, arkivnummer, faktura, kvittering, beløp, dato"
+      },
+      "documentRules": {
+        "label": "Dokumentregler",
+        "description": "Sett felt, etiketter eller flytt nye filer automatisk",
+        "keywords": "paperless, regler, automatisk, samsvar, arbeidsflyt, faktura, kvittering"
       }
     },
     "mailbox": {
@@ -2768,7 +2840,14 @@
       "revokeAndRemoveUser": "Tilbakekall og fjern bruker",
       "invitationRevokedUserRemoved": "Invitasjonen til {login} er tilbakekalt og brukerkontoen fjernet.",
       "invitationRevokedUserKept": "Invitasjon for {login} tilbakekalt. Brukerkontoen ble beholdt fordi den har vært i bruk (logget inn eller har data).",
-      "invitationRevokedUserKeptUnchecked": "Invitasjon for {login} tilbakekalt. Brukerkontoen ble beholdt fordi Rave ikke kunne sjekke om den har vært i bruk."
+      "invitationRevokedUserKeptUnchecked": "Invitasjon for {login} tilbakekalt. Brukerkontoen ble beholdt fordi Rave ikke kunne sjekke om den har vært i bruk.",
+      "retentionLocks": "Oppbevaringslåser",
+      "retentionLocksTitle": "Oppbevaringslåser for {login}",
+      "retentionLocksDescription": "Mapper som beholder filene sine i et antall år. Når en lås oppheves, kan brukeren slette filene igjen; det vises i aktivitetsloggen deres.",
+      "retentionLocksEmpty": "Ingen mappe har en oppbevaringslås.",
+      "liftRetention": "Opphev",
+      "confirmLiftRetention": "Oppheve oppbevaringslåsen på {path} for {login}? Filene kan da slettes.",
+      "retentionLiftedToast": "Oppbevaringslåsen på {path} er opphevet"
     },
     "appTokens": {
       "title": "App-tokener",
@@ -3507,6 +3586,120 @@
       "searchablePdf": "Gjør skanninger søkbare",
       "searchablePdfHint": "Når Rave leser teksten i en skanning eller et bilde av et dokument, lagres den som en PDF du kan søke i og kopiere tekst fra, som en ny versjon: sidene ser like ut, med teksten på. Et bilde blir en PDF (kvittering.jpg blir kvittering.pdf). Originalen blir værende som versjonen før og beholdes for godt; gjenopprett den for å få den tilbake. Gjelder filer som legges til eller endres etter at dette er slått på.",
       "searchablePdfNoOcr": "Krever tekstgjenkjenning (OCR), som er slått av på denne serveren: ingenting lages før en administrator slår den på.",
+      "scanFolders": {
+        "title": "Skannemapper",
+        "description": "Hvor en skanning havner med ett trykk, for eksempel Privat og Firma: en mappe i Mine filer og, om du vil, en etikett på hver fil i skanningen.",
+        "add": "Legg til skannemappe",
+        "empty": "Ingen skannemapper ennå. Legg til en for å lagre skanninger i en mappe med ett trykk.",
+        "full": "Høyst {max} skannemapper",
+        "moveUp": "Flytt {name} opp",
+        "moveDown": "Flytt {name} ned",
+        "edit": "Rediger {name}",
+        "remove": "Fjern {name}",
+        "folderGone": "Mappen er slettet: velg en annen",
+        "appHint": "I Android-appen er hver skannemappe også en snarvei på appikonet (langt trykk): den skanner rett til mappen, og du kan dra den til startskjermen.",
+        "addTitle": "Legg til skannemappe",
+        "editTitle": "Rediger skannemappe",
+        "name": "Navn",
+        "namePlaceholder": "Privat",
+        "folder": "Mappe",
+        "tag": "Etikett",
+        "noTag": "Ingen etikett",
+        "newTag": "Ny etikett…",
+        "newTagName": "Navn på den nye etiketten",
+        "createTag": "Opprett",
+        "tagHint": "Settes på hver fil i en skanning som lagres her.",
+        "chooseFolder": "Mappe for skanninger",
+        "useFolder": "Bruk denne mappen"
+      },
+      "archive": "Regnskap og arkiver",
+      "retention": "Oppbevaringslåser",
+      "retentionHint": "Mapper som beholder filene sine i et antall år. Still det inn i detaljene til en mappe (Behold filer…).",
+      "retentionNone": "Ingen mappe har en oppbevaringslås.",
+      "retentionSince": "siden {date}",
+      "retentionInTrash": "i papirkurven",
+      "duplicates": "Duplikater",
+      "duplicatesHint": "Når du laster opp eller lagrer en fil som Filer allerede har (samme innhold), sier Rave hvor den ligger og spør før en kopi til legges til. Filterregler og importer hopper over slike filer og teller dem. Via WebDAV lagres en kopi som bedt om, som på en hvilken som helst disk.",
+      "views": "Lagrede visninger",
+      "viewsHint": "Søk i Filer lagret under et navn, i sidefeltet i Filer. Lagre et med bokmerket ved siden av søkefeltet i Filer.",
+      "viewsNone": "Ingen lagrede visninger ennå.",
+      "docFields": {
+        "title": "Dokumentfelt",
+        "description": "Dokumenttyper, korrespondenter og egne felt som beskriver dokumentene dine, som i Paperless. Sett dem i en fils detaljer, eller på flere filer fra markeringen. Søk med type:, correspondent:, field:, asn:, amount> og date:.",
+        "types": "Dokumenttyper",
+        "correspondents": "Korrespondenter",
+        "fields": "Egne felt",
+        "fieldsHint": "Felt du bestemmer selv, som fakturanummer, beløp eller forfallsdato.",
+        "rules": "Dokumentregler",
+        "rulesHint": "Når en fil legges til og teksten er lest, setter hver regel der vilkårene er oppfylt sine felt, etiketter eller flytter filen, i denne rekkefølgen. Filer som allerede finnes, endres ikke.",
+        "noTypes": "Ingen dokumenttyper ennå.",
+        "noCorrespondents": "Ingen korrespondenter ennå. De legges også til når du skriver en ny på en fil.",
+        "noFields": "Ingen egne felt ennå.",
+        "noRules": "Ingen regler ennå.",
+        "newType": "Ny dokumenttype",
+        "newCorrespondent": "Ny korrespondent",
+        "newField": "Nytt felt",
+        "add": "Legg til",
+        "rename": "Nytt navn",
+        "renameItem": "Gi {name} nytt navn",
+        "deleteItem": "Slett {name}",
+        "count": "{count, plural, one {# fil} other {# filer}}",
+        "confirmDelete": "Slette {name}? {count, plural, one {# fil beholder} other {# filer beholder}} de andre feltene sine.",
+        "confirmDeleteField": "Slette feltet {name} og verdiene på {count, plural, one {# fil} other {# filer}}?",
+        "confirmDeleteRule": "Slette regelen {name}?",
+        "kind": "Type",
+        "currency": "Valuta",
+        "options": "Alternativer, ett per linje",
+        "optionsOf": "Alternativer for {name}, ett per linje",
+        "newRule": "Ny regel",
+        "editRule": "Rediger regel",
+        "saveRule": "Lagre regelen",
+        "ruleOn": "{name} på",
+        "moveUp": "Flytt opp",
+        "moveDown": "Flytt ned",
+        "conditions": "Vilkår",
+        "actions": "Handlinger",
+        "matchMode": "Hvilke vilkår",
+        "matchAll": "alle må gjelde",
+        "matchAny": "ett gjelder",
+        "addCondition": "Legg til vilkår",
+        "addAction": "Legg til handling",
+        "removeCondition": "Fjern vilkåret",
+        "removeAction": "Fjern handlingen",
+        "condition": "Vilkår",
+        "action": "Handling",
+        "value": "Verdi",
+        "fieldValue": "Feltets verdi",
+        "choose": "Velg…",
+        "chooseFolder": "Velg mappe",
+        "useFolder": "Bruk denne mappen",
+        "yes": "Ja",
+        "no": "Nei",
+        "stop": "Stopp her: senere regler kjøres ikke på en fil denne regelen traff",
+        "kinds": {
+          "string": "Tekst",
+          "number": "Tall",
+          "monetary": "Beløp",
+          "date": "Dato",
+          "boolean": "Ja/nei",
+          "url": "Nettadresse",
+          "select": "Valg"
+        },
+        "cond": {
+          "text": "Teksten inneholder",
+          "name": "Navnet inneholder",
+          "regex": "Teksten samsvarer med (regulært uttrykk)",
+          "sender": "E-postens avsender inneholder",
+          "folder": "Lagt i mappen"
+        },
+        "act": {
+          "type": "Sett dokumenttype",
+          "correspondent": "Sett korrespondent",
+          "tag": "Legg til etikett",
+          "move": "Flytt til mappe",
+          "field": "Sett felt"
+        }
+      },
       "existing": "Gjør eksisterende skanninger søkbare",
       "existingHint": "Skanninger og bilder av dokumenter som allerede er i Filer: hver får en søkbar PDF som ny versjon, i bakgrunnen.",
       "existingButton": "Start",
@@ -3556,7 +3749,8 @@
         "quiet": "Stille sjekker",
         "invitations": "Invitasjoner",
         "calendarMail": "Kalendersvar",
-        "newAccess": "Ny tilgang"
+        "newAccess": "Ny tilgang",
+        "fileRetention": "Oppbevaringslås"
       },
       "triggers": {
         "auto": "automatisk",
@@ -3565,7 +3759,8 @@
         "retry": "nytt forsøk",
         "resume": "gjenopptatt",
         "localMove": "du flyttet den her",
-        "settings": "kontoinnstillinger"
+        "settings": "kontoinnstillinger",
+        "admin": "en administrator"
       },
       "outcomes": {
         "ok": "Ferdig",
@@ -3617,7 +3812,11 @@
         "calendarRefused": "{method} ikke fra riktig avsender, ignorert",
         "calendarStale": "{method} eldre enn kalenderen, ignorert",
         "calendarIgnored": "{method} ignorert",
-        "newAccess": "Type: {kind}"
+        "newAccess": "Type: {kind}",
+        "retentionSet": "Behold filer i {years, plural, one {# år} other {# år}}",
+        "retentionChanged": "Fra {from} til {to} år",
+        "retentionOff": "Slått av (var {from} år)",
+        "retentionLifted": "Opphevet av en administrator (var {from} år)"
       },
       "retention": {
         "title": "Historikk",
@@ -3763,7 +3962,10 @@
     "noReplyIn": "Ikke svar på {days, plural, one {# dag} other {# dager}}",
     "muted": "Dempet",
     "mutedHint": "Dempet: nye svar hopper over innboksen",
-    "followUpWaiting": "Påminnelse {time} hvis ikke svar"
+    "followUpWaiting": "Påminnelse {time} hvis ikke svar",
+    "circleHint": "Trykk på sirkelen for å velge",
+    "circleHintHold": "Trykk på sirkelen eller hold inne for å velge",
+    "circleHintHide": "Skjul tipset"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Slette denne meldingen permanent? Det kan ikke angres.} other {Slette disse # meldingene permanent? Det kan ikke angres.}}",
@@ -3870,7 +4072,11 @@
     "noteWaiting": "Du får en påminnelse {time} hvis ingen svarer."
   },
   "tags": {
+    "createNamed": "Opprett etiketten «{name}»",
+    "filterLabel": "Finn eller opprett en etikett",
+    "filterPlaceholder": "Finn eller opprett en etikett…",
     "localOnly": "Denne e-postserveren tillater ikke etiketter (IMAP-nøkkelord) i denne mappen. Etiketten lagres bare i Rave; andre e-postprogrammer ser den ikke.",
+    "noMatches": "Ingen etiketter passer",
     "noTagsYet": "Ingen etiketter ennå",
     "tags": "Etiketter"
   },
@@ -3889,6 +4095,7 @@
       "cc": "Kopi:",
       "via": "via <name>{account}</name>",
       "undisclosed": "skjulte mottakere",
+      "received": "Mottatt {date}",
       "date": "Dato:",
       "subject": "Emne:"
     },
@@ -4808,7 +5015,12 @@
       "mailImportGone": "Filen finnes ikke lenger. Velg den på nytt.",
       "mailImportNoRoom": "Det er ikke nok plass til dette: på serverens disk for filen, eller i postkassen din for e-posten i den.",
       "mailImportBusy": "En annen e-postimport pågår. Bare én kjører om gangen; stopp den eller vent til den er ferdig.",
-      "mailImportUpload": "Opplastingen gikk ikke gjennom. Velg filen på nytt for å fortsette der den stoppet."
+      "mailImportUpload": "Opplastingen gikk ikke gjennom. Velg filen på nytt for å fortsette der den stoppet.",
+      "filesDuplicate": "Finnes allerede i Filer: {detail}",
+      "filesRetained": "En oppbevaringslås beholder dette til {detail}: det kan ikke slettes eller flyttes ut av mappen før da.",
+      "filesRetentionFolderOnly": "Bare en mappe kan beholde filene sine i et antall år.",
+      "docNameTaken": "«{detail}» er allerede i listen.",
+      "docAsnTaken": "Det ASN-et er allerede på «{detail}»."
     }
   },
   "compose": {
@@ -6915,7 +7127,11 @@
       "busy": "En skanning er allerede åpen.",
       "unsupported": "Denne telefonen kan ikke skanne (ingen kameraapp).",
       "tooLarge": "Skanningen er for stor (maks 50 MB).",
-      "failed": "Skanningen kunne ikke leses. Prøv igjen."
+      "failed": "Skanningen kunne ikke leses. Prøv igjen.",
+      "presets": "Skannemapper",
+      "anotherFolder": "En annen mappe",
+      "saveTo": "Lagre i {name}",
+      "taggedWith": "Får etiketten {tag}"
     },
     "searchable": {
       "make": "Gjør søkbar",
@@ -6973,7 +7189,10 @@
       "modified": "Endret",
       "size": "Størrelse",
       "type": "Type",
-      "actions": "Handlinger"
+      "actions": "Handlinger",
+      "docDate": "Dato",
+      "correspondent": "Korrespondent",
+      "docType": "Dokumenttype"
     },
     "types": {
       "folder": "Mappe",
@@ -7123,7 +7342,11 @@
       "conflictMessage": "«{name}» finnes allerede. Hva skal skje med den, og med andre navn som allerede er opptatt i denne opplastingen?",
       "conflictSkip": "Hopp over dem",
       "conflictVersion": "Ny versjon",
-      "conflictRename": "Behold begge"
+      "conflictRename": "Behold begge",
+      "alreadyIn": "Finnes allerede i Filer: {path}",
+      "openExisting": "Åpne",
+      "uploadAnyway": "Last opp likevel",
+      "someDuplicates": "{count, plural, one {# fil finnes allerede i Filer} other {# filer finnes allerede i Filer}}"
     },
     "search": {
       "placeholder": "Søk i filer",
@@ -7136,7 +7359,8 @@
         "content": "Et ord i filens tekst",
         "in": "I en mappe (banen dens), eller i papirkurven",
         "size": "Større eller mindre enn en størrelse (k, M, G)",
-        "date": "Endret etter eller før en dato"
+        "date": "Endret etter eller før en dato",
+        "sort": "Rekkefølgen på resultatene (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} av {total}",
@@ -7250,7 +7474,8 @@
         "unsafePath": "en bane utenfor arkivet (avvist)",
         "encrypted": "kryptert",
         "link": "en lenke",
-        "failed": "mislyktes"
+        "failed": "mislyktes",
+        "duplicate": "finnes allerede i Filer (samme innhold)"
       },
       "connectedDrive": "Google Disk er koblet til for {email}. Du kan importere nå.",
       "noDriveGranted": "Google ga ikke tilgang til Disk. Koble til igjen og huk av for Google Disk-filene dine.",
@@ -7382,7 +7607,82 @@
     "linkToFile": "{count, plural, =0 {Lenke til filen} one {Lenke til filen} other {Lenke til filene}}",
     "linkToFileHint": "En lenke til filen i Filer åpner den slik den er da, også etter senere endringer; Legg ved lagrer filen i notatet slik den er nå",
     "pickFile": "Velg en fil i Filer",
-    "pickConfirm": "Velg"
+    "pickConfirm": "Velg",
+    "tagFailed": "Lastet opp, men etiketten kunne ikke legges til: {error}",
+    "saveAnyway": "Lagre likevel",
+    "keptByRetention": "{count, plural, one {# element blir liggende i papirkurven: en oppbevaringslås beholder det} other {# elementer blir liggende i papirkurven: en oppbevaringslås beholder dem}}",
+    "retention": {
+      "title": "Oppbevaringslås",
+      "none": "Ingen oppbevaringslås",
+      "keptYears": "{years, plural, one {Beholder filer i # år} other {Beholder filer i # år}}",
+      "set": "Behold filer…",
+      "change": "Endre",
+      "lockedHint": "Filer her kan ikke slettes eller flyttes ut av mappen før slutten av året de ble lagt til, pluss disse årene. Å gi nytt navn og nye versjoner går fint.",
+      "heldUntil": "Beholdes av en oppbevaringslås til {date}",
+      "dialogTitle": "Oppbevaringslås for {name}",
+      "dialogDescription": "Behold innholdet i mappen, undermapper også, i et antall år, slik regnskapsregler krever.",
+      "off": "Ingen oppbevaringslås",
+      "keepFor": "Behold filer i et antall år",
+      "years": "År (1 til 30)",
+      "rules": "Hver fil beholdes til slutten av året den ble lagt til, pluss disse årene: en kvittering lagt til i mars 2026 med 7 år beholdes til og med 2033. Frem til da kan den ikke slettes, flyttes ut av mappen eller få eldre versjoner fjernet. Å gi nytt navn og nye versjoner går fint.",
+      "shorterNeedsPassword": "Kortere tid eller ingen lås ber om passordet ditt igjen, og endringen vises i aktivitetsloggen din.",
+      "setToast": "{name} beholder filene sine i {years, plural, one {# år} other {# år}}",
+      "offToast": "Oppbevaringslåsen på {name} er slått av",
+      "reauthTitle": "Bekreft at det er deg",
+      "reauthDescription": "Skriv inn passordet ditt igjen, og det andre trinnet hvis du har et, for å beholde filer kortere tid. Du blir ikke spurt igjen på ti minutter."
+    },
+    "views": {
+      "title": "Lagrede visninger",
+      "save": "Lagre som visning",
+      "saveTitle": "Lagre søket som visning",
+      "saveDescription": "Visningen står i sidefeltet i Filer på alle enhetene dine og viser det som passer til søket når du åpner den.",
+      "name": "Navn",
+      "namePlaceholder": "Kvitteringer 2026",
+      "sort": "Rekkefølge",
+      "sorts": {
+        "relevance": "Beste treff først",
+        "name": "Navn (A til Å)",
+        "newest": "Nyeste først",
+        "oldest": "Eldste først",
+        "largest": "Største først",
+        "smallest": "Minste først",
+        "type": "Etter type"
+      },
+      "search": "Søk:",
+      "folderHint": "Skriv in:Mappe/Undermappe i søket for å holde visningen til én mappe.",
+      "saved": "Visningen «{name}» er lagret",
+      "remove": "Fjern {name}"
+    },
+    "document": {
+      "title": "Dokument",
+      "date": "Dato",
+      "dateHint": "Ikke satt: lister viser når den ble lagt til.",
+      "dateAuto": "Lest fra teksten.",
+      "readDate": "Les datoen fra teksten",
+      "noDateFound": "Fant ingen dato i filens tekst.",
+      "correspondent": "Korrespondent",
+      "type": "Dokumenttype",
+      "none": "Ingen",
+      "asn": "ASN",
+      "asnHint": "Arkivnummer: nummeret på papirkopien",
+      "asnInvalid": "ASN er et heltall fra 1.",
+      "nextAsn": "Neste ledige nummer",
+      "addField": "Legg til felt",
+      "removeField": "Fjern {name}",
+      "notes": "Notater",
+      "notePlaceholder": "Skriv et notat…",
+      "addNote": "Legg til notat",
+      "deleteNote": "Slett notatet",
+      "noteBy": "{author}, {date}",
+      "agent": "en agent",
+      "bulk": "Dokument",
+      "bulkHint": "Sett dokumenttype, korrespondent eller dato for de valgte filene",
+      "bulkTitle": "Dokumentfelt for {count, plural, one {# fil} other {# filer}}",
+      "bulkDone": "{count, plural, one {# fil} other {# filer}} oppdatert",
+      "keep": "Behold",
+      "clear": "Tøm",
+      "apply": "Bruk"
+    }
   },
   "imageMenu": {
     "label": "Bilde",

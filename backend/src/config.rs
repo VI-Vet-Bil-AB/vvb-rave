@@ -622,6 +622,11 @@ pub struct AppConfig {
     #[serde(default)]
     pub office_editor_url: Option<String>,
 
+    /// Why the `OFFICE_EDITOR_URL` set was refused at start (and dropped),
+    /// for the administrators' check in Settings → Status. Not a setting.
+    #[serde(skip)]
+    pub office_editor_refused: Option<&'static str>,
+
     /// `FILES_ENABLED`: Files, each user's own files and folders with
     /// versions and a trash (`crate::files`, `/api/files`). Off by default;
     /// the administrator turns it on.
@@ -1190,6 +1195,7 @@ impl AppConfig {
         if let Err(why) = self.check_office_editor() {
             tracing::error!("{why}");
             self.office_editor_url = None;
+            self.office_editor_refused = Some(why);
         }
     }
 }
@@ -2024,6 +2030,7 @@ mod tests {
             assert_eq!(config.office_editor(), None, "{same}");
             config.settle_office_editor();
             assert_eq!(config.office_editor_url, None, "dropped at start: {same}");
+            assert!(config.office_editor_refused.is_some_and(|why| why.contains("own origin")), "and why kept: {same}");
         }
         config.office_editor_url = Some("https://mail.example.com:8443".into());
         assert!(config.office_editor().is_some(), "another port is another origin");

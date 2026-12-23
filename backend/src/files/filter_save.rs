@@ -24,6 +24,11 @@
 //!   saved before (the file still in Files or its trash) is not saved again:
 //!   not by the other hook, a sync of the folder again, a restart, or the
 //!   same invoice sent again. No table of its own (no migration).
+//! - **Not twice in Files**: an attachment whose exact bytes are the current
+//!   version of a live file (saved by hand, uploaded, or by another rule) is
+//!   skipped too and counted as a duplicate (`Outcome::duplicates`), as
+//!   every intake does (`fdb::live_with_content`). One in the trash only
+//!   does not count: deleting the file asks for it again.
 //! - **Files' own rules**: the user's quota and upload limit (a full quota
 //!   skips the rest and logs it; the mail is not held up), an upload slot,
 //!   the text inside read for search and OCR as any new file.
@@ -153,6 +158,9 @@ pub struct Outcome {
     pub saved: usize,
     /// Attachments this rule had saved before.
     pub already: usize,
+    /// Attachments whose bytes are a live file in Files already (saved
+    /// another way): skipped.
+    pub duplicates: usize,
     /// The quota was full: the rest was not saved.
     pub quota_full: bool,
 }
@@ -202,6 +210,22 @@ fn saved_before(c: &Connection, sha: &str, by: &str) -> rusqlite::Result<bool> {
     c.query_row("SELECT EXISTS (SELECT 1 FROM file_versions WHERE sha256 = ?1 AND created_by = ?2)", [sha, by], |r| r.get(0))
 }
 
+/// Why an attachment is not saved again.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Skip {
+    /// This rule saved it before.
+    Already,
+    /// A live file has the same bytes.
+    Duplicate,
+}
+
+fn skip_reason(c: &Connection, sha: &str, by: &str) -> fdb::R<Option<Skip>> {
+    if saved_before(c, sha, by)? {
+        return Ok(Some(Skip::Already));
+    }
+    Ok(fdb::live_with_content(c, sha)?.map(|_| Skip::Duplicate))
+}
+
 /// One attachment to save.
 struct Part {
     index: usize,
@@ -227,6 +251,7 @@ impl FilterSaver {
             let o = self.save(mb, folder, uid, &rule.id, &opts).await;
             total.saved += o.saved;
             total.already += o.already;
+            total.duplicates += o.duplicates;
             total.quota_full |= o.quota_full;
         }
         total
@@ -275,20 +300,23 @@ impl FilterSaver {
             return out;
         }
 
-        // What this rule saved before is not fetched into the store again.
+        // What this rule saved before, or Files has, is not fetched into the store again.
         let (shas, by_q) = (parts.iter().map(|p| p.sha.clone()).collect::<Vec<_>>(), by.clone());
         let before = db::pool::with_user_db(&self.pools, user, move |c| {
-            shas.iter().map(|s| saved_before(c, s, &by_q)).collect::<Result<Vec<bool>, _>>().map_err(|e| e.to_string())
+            shas.iter().map(|s| skip_reason(c, s, &by_q)).collect::<Result<Vec<_>, _>>().map_err(|e| format!("{e:?}"))
         })
         .await
         .unwrap_or_default();
         let mut todo = Vec::new();
         for (i, p) in parts.into_iter().enumerate() {
-            if before.get(i).copied().unwrap_or(false) {
-                out.already += 1;
-            } else {
-                todo.push(p);
+            match before.get(i).copied().flatten() {
+                Some(Skip::Already) => out.already += 1,
+                Some(Skip::Duplicate) => out.duplicates += 1,
+                None => todo.push(p),
             }
+        }
+        if out.duplicates > 0 {
+            tracing::info!(user, folder, uid, rule = rule_id, skipped = out.duplicates, "filter save_files: attachments already in Files (same content); not saved again");
         }
         if todo.is_empty() {
             return out;
@@ -351,8 +379,8 @@ impl FilterSaver {
             let written = ingest
                 .commit(staged, move |c| {
                     // Under the user's lock: the other hook may have just saved it.
-                    if saved_before(c, &sha, &by_tx)? {
-                        return Ok(None);
+                    if let Some(skip) = skip_reason(c, &sha, &by_tx)? {
+                        return Ok(Err(skip));
                     }
                     let parent = parent_for(c, target, now)?;
                     let (f, _) = fdb::add_file(c, parent, &name, &content, OnExisting::Rename, quota, now)?;
@@ -365,16 +393,17 @@ impl FilterSaver {
                     for t in tags {
                         fdb::set_tag(c, f.id, &t, true)?;
                     }
-                    Ok(Some((f.id, f.parent_id.unwrap_or(0))))
+                    Ok(Ok((f.id, f.parent_id.unwrap_or(0))))
                 })
                 .await;
             match written {
-                Ok(Some((id, parent))) => {
+                Ok(Ok((id, parent))) => {
                     out.saved += 1;
                     ids.push(id);
                     folders.push(parent);
                 }
-                Ok(None) => out.already += 1,
+                Ok(Err(Skip::Already)) => out.already += 1,
+                Ok(Err(Skip::Duplicate)) => out.duplicates += 1,
                 Err(IngestError::Refused(FilesError::OverQuota)) => {
                     tracing::info!(user, folder, uid, "filter save_files: Files is at its quota; the attachments were not saved");
                     out.quota_full = true;

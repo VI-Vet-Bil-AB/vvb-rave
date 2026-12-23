@@ -11,8 +11,9 @@
 #
 # Office previews of Word, Excel, PowerPoint, OpenDocument and RTF files are
 # built in (RAVE_OFFICE_PREVIEWS=off in .env turns them off). The
-# rave-aio:full image instead of :latest has every chat bridge: change the
-# image line.
+# rave-aio:full image instead of :latest has every chat bridge and the
+# document editors for Files (RAVE_EDITORS=on in .env): change the image
+# line.
 #
 # Before you create the project: make the folders /docker/rave and
 # /docker/rave/data in File Station (Container Manager does not create a
@@ -24,7 +25,7 @@
 
 services:
   rave:
-    # :full for every chat bridge (above).
+    # :full for every chat bridge and the document editors (above).
     image: ghcr.io/henrikekblad/rave-aio:latest
     container_name: rave
     restart: unless-stopped
@@ -48,6 +49,11 @@ services:
       # Server runs on the NAS, 993 is theirs: use e.g. "9993:993".
       # Plain IMAP (143) is never published.
       #- "993:993"
+      # The document editors (:full, RAVE_EDITORS=on), when the browser
+      # opens them at this port (OFFICE_EDITOR_URL=http://<NAS address>:3104):
+      # remove the #. Behind DSM's reverse proxy (a second host name for
+      # them), "127.0.0.1:3104:3104" instead.
+      #- "3104:3104"
     # The Office converter's documents in memory while it works on them
     # (rave-aio uses this tmpfs when it is there, else the container's disk).
     # It holds only the files being converted, at most a few hundred MB, and
@@ -121,6 +127,12 @@ services:
       RAVE_OFFICE_CONVERT_MEMORY: ${RAVE_OFFICE_CONVERT_MEMORY:-}
       OFFICE_CONVERTER_URL: ${OFFICE_CONVERTER_URL:-}
       OFFICE_PREVIEW_TIMEOUT_SECS: ${OFFICE_PREVIEW_TIMEOUT_SECS:-}
+      # Document editors (:full): on serves them on 3104; OFFICE_EDITOR_URL
+      # is their own address (never a path under Rave's), RAVE_ORIGIN
+      # Rave's (empty: WEBAUTHN_RP_ORIGIN). See .env.example.
+      RAVE_EDITORS: ${RAVE_EDITORS:-}
+      OFFICE_EDITOR_URL: ${OFFICE_EDITOR_URL:-}
+      RAVE_ORIGIN: ${RAVE_ORIGIN:-}
       FETCH_ACCOUNTS_ENABLED: ${FETCH_ACCOUNTS_ENABLED:-}
       # Messages fetched at once from your other accounts (default 4); 2
       # lowers the peak memory of a first import.

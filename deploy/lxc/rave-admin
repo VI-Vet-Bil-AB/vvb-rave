@@ -43,6 +43,11 @@
 #   rave-admin office status               the Office converter (Word, Excel, PowerPoint previews)
 #   rave-admin office install              set it up: ArtCraft's tools and rave-office-convert
 #   rave-admin office remove               stop and remove it
+#   rave-admin editors enable <address>    the document editors of Files on an address
+#                                          of their own (https://office.example.com):
+#                                          ArtCraft's web apps behind nginx on port 3104
+#   rave-admin editors disable             stop and remove them
+#   rave-admin editors status              the editors and their address
 #
 # With an external mail server (install.sh RAVE_MAIL_SERVER=external) the users
 # and their mail are that server's: adduser, passwd, deluser, list, exists,
@@ -80,7 +85,7 @@ die() {
 note() { echo "rave-admin: $*" >&2; }
 
 usage() {
-  sed -n '6,56p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
+  sed -n '6,61p' "${BASH_SOURCE[0]}" | sed 's/^# \{0,1\}//'
   exit "${1:-0}"
 }
 
@@ -2237,6 +2242,7 @@ cmd_update() {
     ((INSTALL_ONLY)) || run_config_migrations || die "a configuration change failed (above); fix it and run: rave-admin migrate"
     ((INSTALL_ONLY)) || chat_after_update
     ((INSTALL_ONLY)) || office_after_update
+    ((INSTALL_ONLY)) || editors_after_update
     return 0
   fi
   # Older than what runs: its database migrations are behind, so only on purpose.
@@ -2302,6 +2308,7 @@ cmd_update() {
     die "Rave $ver runs, but a configuration change failed (above); fix it and run: rave-admin migrate"
   chat_after_update
   office_after_update
+  editors_after_update
   tika_update_hint
 }
 
@@ -2331,13 +2338,14 @@ cmd_rollback() {
   systemctl start rave
   wait_healthy 90 || die "Rave $prev does not answer (journalctl -u rave)"
   office_installed && office_after_update
+  editors_after_update
   echo "Rave $prev is running ($cur kept as the previous version: rave-admin update $cur goes forward again)."
 }
 
 cmd_status() {
   local u
   printf 'Rave:      %s (previous: %s)\n' "$(current_version)" "$(previous_version || true)"
-  for u in rave dovecot rave-office tika caddy rave-mailhomes.path; do
+  for u in rave dovecot rave-office rave-editors tika caddy rave-mailhomes.path; do
     # A Dovecot here with an external mail server is not Rave's.
     [[ $u == dovecot ]] && external_mail && continue
     systemctl cat "$u" >/dev/null 2>&1 || continue
@@ -3099,6 +3107,597 @@ cmd_office() {
   esac
 }
 
+# --- Document editors: ArtCraft's web apps for Files --------------------------
+# The rave-office image's editors without Docker: the same pinned web apps,
+# Rave's bridge page and the same nginx configuration (Content-Security-Policy,
+# frame-ancestors, the link guard, the bundled fonts), served by Debian's nginx
+# as a service of its own on a port of its own. They need an origin of their
+# own (a host name, or another port): they run third-party WebAssembly on
+# untrusted documents, so never a path under Rave's address.
+#
+#   /opt/rave-editors/builds/<id>/html   one assembled build (the pins below,
+#                                        the release's bridge files, the fonts)
+#   /opt/rave-editors/current            link to the build in use
+#   /opt/rave-editors/noto               Noto Sans and Serif (8 files of
+#                                        Debian's fonts-noto-core, as the image)
+#   /etc/rave/editors/nginx.conf         from the release's
+#   /etc/rave/editors/site.conf          share/rave/office/ (the image's files),
+#                                        with Rave's origin and this port
+#   /etc/systemd/system/rave-editors.service   nginx as the user rave-editors
+#
+# The bridge page and its modules come with the release (share/rave/office/,
+# 0.26 and later), so they follow rave-admin update and rollback; the web
+# apps follow the pins of this rave-admin, as the converter's tools do.
+EDITORS_OPT=$ROOT/opt/rave-editors
+EDITORS_ETC=$CONF_DIR/editors
+EDITORS_UNIT=$ROOT/etc/systemd/system/rave-editors.service
+EDITORS_PORT_DEFAULT=3104
+# The fonts the bundled-font feed names (fonts.json) and nginx; unzip for the
+# web builds. As the rave-office image (deploy/office/Dockerfile).
+EDITORS_PACKAGES=(nginx unzip fonts-liberation2 fonts-crosextra-carlito fonts-crosextra-caladea)
+# The release's files the editors are made from (deploy/office in the source).
+EDITORS_GLUE=(bridge.html probe.html link-guard.mjs save-plan.mjs font-feed.mjs formats.json fonts.json NOTICE.txt nginx.conf default.conf.template)
+# The line in install.sh's block of rave.env without the editors (install.sh
+# writes the same).
+EDITORS_OFF_LINE="# OFFICE_EDITOR_URL: the document editors are off (rave-admin editors enable <address> turns them on)"
+EDITORS_CADDY_BEGIN='# ---- BEGIN rave-admin editors: rave-admin editors enable|disable changes this ----'
+EDITORS_CADDY_END='# ---- END rave-admin editors ----'
+
+# app|GitHub repository|release tag|version in the zip's name|served as|SHA-256 of <app>-web-<version>.zip
+# The rave-office image's web builds (deploy/office/Dockerfile: WORDCRAFT_WEB,
+# GRIDCRAFT, DECKCRAFT, PDFCRAFT, PHOTOCRAFT; deploy/lxc/test.sh checks they
+# agree). The storytold sums are the ones in each release's SHA256SUMS.txt,
+# which carries ArtCraft's release signature (key
+# 2B76741B414AAD6CD33E631213A005C0B9D7C3ED, checked when the pins were taken);
+# wordcraft is the fork's build with the font box fix (W9 in
+# deploy/office/README.md), checked against its pin only.
+EDITOR_PINS='wordcraft|henrikekblad/wordcraft|rave-0.21.0-fonts1|0.21.0|0.21.0-fonts1|cbd6cd49d1f581b1b829e07bfce5692f20a56192a99d682da574ec4d3fde097d
+gridcraft|storytold/gridcraft|v0.20.0|0.20.0|0.20.0|0ae1cc078775c692fcdb1f034367024d56f41cd143d9e47086f1b63796f07e4e
+deckcraft|storytold/deckcraft|v0.20.0|0.20.0|0.20.0|43df09982a8472b7abf3519b9018c049f3b5024e77f7983ed7fd9644860e0551
+pdfcraft|storytold/pdfcraft|v0.23.2|0.23.2|0.23.2|b5e754838b000e4ad1633cfe9f73b268a3a1dc905ffcfbfdbadd530c9358dedb
+photocraft|storytold/photocraft|v0.24.6|0.24.6|0.24.6|70021a1f6c209a2aed6f408faa65baafe6c84981c2ad9200513ebeefaa9348d8'
+
+editors_installed() {
+  [[ -f $EDITORS_UNIT ]]
+}
+
+# Where the release's bridge files are: share/rave/office of the installed
+# release, or RAVE_OFFICE_SOURCE (a deploy/office directory, for tests and
+# checkouts).
+editors_glue_dir() {
+  echo "${RAVE_OFFICE_SOURCE:-$OPT/current/share/rave/office}"
+}
+
+editors_glue_here() {
+  local d f
+  d=$(editors_glue_dir)
+  for f in "${EDITORS_GLUE[@]}"; do
+    [[ -f $d/$f ]] || return 1
+  done
+}
+
+# An origin as scheme://host[:port] in lower case, no path; empty when it is
+# not one. (Only these characters reach nginx's configuration.)
+editors_origin_of() {
+  local o=${1%/}
+  o=${o,,}
+  if [[ $o =~ ^https?://[a-z0-9.-]+(:[0-9]{1,5})?$ || $o =~ ^https?://\[[0-9a-f:.]+\](:[0-9]{1,5})?$ ]]; then
+    # The default port is no port.
+    [[ $o == https://*:443 ]] && o=${o%:443}
+    [[ $o == http://*:80 ]] && o=${o%:80}
+    echo "$o"
+  fi
+}
+
+# Rave's origin(s) as the browser sees them (frame-ancestors of the editors):
+# the address install.sh set up, and WEBAUTHN_RP_ORIGIN when it differs.
+# Space separated, each at most once.
+editors_rave_origins() {
+  local list=() o
+  case ${RAVE_HTTPS:-proxy} in
+    caddy | proxy) [[ -n ${RAVE_DOMAIN:-} ]] && list+=("https://$RAVE_DOMAIN") ;;
+    none) [[ -n ${RAVE_DOMAIN:-} ]] && list+=("http://$RAVE_DOMAIN:$RAVE_PORT") ;;
+  esac
+  [[ -n $(env_value WEBAUTHN_RP_ORIGIN) ]] && list+=("$(env_value WEBAUTHN_RP_ORIGIN)")
+  for o in "${list[@]}"; do
+    o=$(editors_origin_of "$o")
+    [[ -n $o ]] && echo "$o"
+  done | awk '!seen[$0]++' | paste -sd' ' -
+}
+
+# The port the editors listen on: RAVE_EDITORS_PORT (environment or
+# install.conf), else 3104.
+editors_port() {
+  local p=${RAVE_EDITORS_PORT:-$EDITORS_PORT_DEFAULT}
+  [[ $p =~ ^[0-9]+$ ]] && ((p >= 1024 && p <= 65535)) || die "RAVE_EDITORS_PORT must be a port from 1024 to 65535, not '$p'"
+  [[ $p != "$RAVE_PORT" && $p != 3000 && $p != 3002 && $p != 8080 && $p != "$CHAT_HS_PORT" ]] ||
+    die "RAVE_EDITORS_PORT=$p is taken by Rave or one of its services here: choose another"
+  echo "$p"
+}
+
+# The build's id: the pins, the release's bridge files and the fonts list,
+# so any change makes a new build (the old one goes once the new is in use).
+editors_build_id() {
+  local d f
+  d=$(editors_glue_dir)
+  {
+    echo "$EDITOR_PINS"
+    for f in "${EDITORS_GLUE[@]}"; do sha256sum <"$d/$f"; done
+  } | sha256sum | cut -c1-16
+}
+
+# Debian's packages the editors need, installed when missing. nginx is
+# installed without starting Debian's own nginx.service (it would take port
+# 80, Caddy's here): the editors run their own unit; a nginx.service that was
+# set up before stays as it was.
+editors_packages() {
+  local p missing=() fresh_nginx=0
+  for p in "${EDITORS_PACKAGES[@]}"; do
+    [[ $(dpkg-query -W -f='${Status}' "$p" 2>/dev/null) == *' installed' ]] || missing+=("$p")
+  done
+  ((${#missing[@]})) || return 0
+  [[ " ${missing[*]} " == *" nginx "* ]] && fresh_nginx=1
+  echo "Installing ${missing[*]} (Debian's) for the document editors"
+  apt-get update -qq || true
+  if ((fresh_nginx)) && [[ ! -e $ROOT/usr/sbin/policy-rc.d ]]; then
+    # Debian's way to keep a package's service from starting on install.
+    printf '#!/bin/sh\nexit 101\n' >"$ROOT/usr/sbin/policy-rc.d"
+    chmod 0755 "$ROOT/usr/sbin/policy-rc.d"
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}" >/dev/null || {
+      rm -f "$ROOT/usr/sbin/policy-rc.d"
+      die "could not install ${missing[*]}"
+    }
+    rm -f "$ROOT/usr/sbin/policy-rc.d"
+    systemctl disable -q --now nginx.service 2>/dev/null || true
+  else
+    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}" >/dev/null ||
+      die "could not install ${missing[*]}"
+  fi
+}
+
+# Noto Sans and Serif, four styles each, from Debian's fonts-noto-core
+# without the rest of it (the package is about 90 MB): as the image's noto
+# stage.
+editors_noto() {
+  local tmp f s deb
+  [[ -f $EDITORS_OPT/noto/fonts-noto-core.copyright ]] && return 0
+  tmp=$(mktemp -d)
+  echo "Fetching Noto Sans and Serif (Debian's fonts-noto-core) for the editors' bundled fonts" >&2
+  (cd "$tmp" && apt-get download -q fonts-noto-core >/dev/null 2>&1) || {
+    rm -rf "$tmp"
+    die "could not download fonts-noto-core (apt-get download)"
+  }
+  deb=$(find "$tmp" -maxdepth 1 -name 'fonts-noto-core_*.deb' | head -n 1)
+  [[ -n $deb ]] && dpkg-deb -x "$deb" "$tmp/x" || {
+    rm -rf "$tmp"
+    die "could not unpack fonts-noto-core"
+  }
+  install -d -m 0755 "$EDITORS_OPT/noto.new"
+  for f in NotoSans NotoSerif; do
+    for s in Regular Bold Italic BoldItalic; do
+      install -m 0644 "$tmp/x/usr/share/fonts/truetype/noto/$f-$s.ttf" "$EDITORS_OPT/noto.new/" || {
+        rm -rf "$tmp" "$EDITORS_OPT/noto.new"
+        die "fonts-noto-core has no $f-$s.ttf"
+      }
+    done
+  done
+  install -m 0644 "$tmp/x/usr/share/doc/fonts-noto-core/copyright" "$EDITORS_OPT/noto.new/fonts-noto-core.copyright"
+  rm -rf "$tmp" "$EDITORS_OPT/noto"
+  mv "$EDITORS_OPT/noto.new" "$EDITORS_OPT/noto"
+}
+
+# Download one web build (pinned) into $2 and unpack it as $3/<app>/<served>.
+# Prints "<app>": "<served>", for the bridge page's version list.
+editors_fetch_app() {
+  local line=$1 dl=$2 html=$3 app repo tag ver served sum zip url
+  IFS='|' read -r app repo tag ver served sum <<<"$line"
+  zip=$app-web-$ver.zip
+  url=https://github.com/$repo/releases/download/$tag/$zip
+  echo "Downloading $app $served ($zip)" >&2
+  mkdir -p "$dl/$app" "$html/$app"
+  curl -fsSL --retry 3 -o "$dl/$app/$zip" "$url" || die "could not download $url"
+  echo "$sum  $dl/$app/$zip" | sha256sum -c --status || die "$zip ($url) does not match its pinned SHA-256: not installed"
+  unzip -q "$dl/$app/$zip" -d "$dl/$app" || die "could not unpack $zip"
+  [[ -d $dl/$app/$app-web-$ver ]] || die "$zip has no $app-web-$ver/"
+  mv "$dl/$app/$app-web-$ver" "$html/$app/$served"
+  rm -rf "${dl:?}/$app"
+  printf '"%s": "%s", ' "$app" "$served"
+}
+
+# Assemble the editors as the rave-office image does (deploy/office/Dockerfile:
+# the artcraft stage and the bundled fonts), unless this build is there.
+# Prints its directory.
+editors_build() {
+  local id dir tmp html glue versions="" line p f hash fontdir prev app served sum fetched=0
+  editors_glue_here || die "Rave $(current_version) has no editors' files ($(editors_glue_dir)): they come with Rave 0.26 and later (rave-admin update)"
+  glue=$(editors_glue_dir)
+  id=$(editors_build_id)
+  dir=$EDITORS_OPT/builds/$id
+  if [[ -f $dir/.complete ]]; then
+    echo "$dir"
+    return 0
+  fi
+  install -d -m 0755 "$EDITORS_OPT" "$EDITORS_OPT/builds"
+  rm -rf "$EDITORS_OPT"/builds/.new.*
+  tmp=$(mktemp -d "$EDITORS_OPT/builds/.new.XXXXXX")
+  chmod 0755 "$tmp"
+  html=$tmp/html
+  mkdir -p "$html"
+  mkdir -p "$tmp/pins"
+  prev=$(readlink -f "$EDITORS_OPT/current" 2>/dev/null || true)
+  while IFS= read -r line; do
+    [[ -n $line ]] || continue
+    IFS='|' read -r app _ _ _ served sum <<<"$line"
+    # The same pin as the build in use: its files again (hard links, as no
+    # file of a build is ever changed), no download.
+    if [[ -n $prev && $(cat "$prev/pins/$app" 2>/dev/null) == "$served $sum" && -d $prev/html/$app/$served ]]; then
+      mkdir -p "$html/$app"
+      cp -al "$prev/html/$app/$served" "$html/$app/"
+      versions+=$(printf '"%s": "%s", ' "$app" "$served")
+    else
+      versions+=$(editors_fetch_app "$line" "$tmp/dl" "$html") || exit 1
+      fetched=1
+    fi
+    echo "$served $sum" >"$tmp/pins/$app"
+  done <<<"$EDITOR_PINS"
+  rm -rf "$tmp/dl"
+  # W5 (deploy/office/README.md): PhotoCraft's app/ imports ./snippets/, which
+  # its zip ships at the root only.
+  p=$html/photocraft/$(sed -n 's/^photocraft|[^|]*|[^|]*|[^|]*|\([^|]*\)|.*/\1/p' <<<"$EDITOR_PINS")
+  if [[ -d $p && ! -d $p/app/snippets && -d $p/snippets ]]; then cp -R "$p/snippets" "$p/app/"; fi
+  # Stored gzipped only; nginx serves them with gzip_static (and gunzip).
+  ((fetched)) && echo "Compressing the web builds (a minute or two)" >&2
+  find "$html" -type f \( -name '*.wasm' -o -name '*.js' -o -name '*.mjs' \) -print0 | xargs -0 -r gzip -9
+  sed "s#/\* @VERSIONS@ \*/#$versions#" "$glue/bridge.html" >"$html/bridge.html"
+  grep -q '"wordcraft": "' "$html/bridge.html" || die "the bridge page did not take the versions"
+  for f in probe.html link-guard.mjs save-plan.mjs font-feed.mjs formats.json; do install -m 0644 "$glue/$f" "$html/"; done
+  # W8: the fonts fonts.json names, under /fonts/<hash>/ with their licences.
+  editors_noto
+  fontdir=$html/fonts/.new
+  mkdir -p "$fontdir/LICENSES"
+  for f in $(grep -o '"[A-Za-z0-9._-]*\.ttf"' "$glue/fonts.json" | tr -d '"'); do
+    p=$(find "$ROOT/usr/share/fonts" "$EDITORS_OPT/noto" -name "$f" -type f 2>/dev/null | head -n 1)
+    [[ -n $p ]] || die "fonts.json: $f is in no installed package"
+    install -m 0644 "$p" "$fontdir/$f"
+  done
+  for p in fonts-liberation2 fonts-crosextra-carlito fonts-crosextra-caladea; do
+    install -m 0644 "$ROOT/usr/share/doc/$p/copyright" "$fontdir/LICENSES/$p.txt"
+  done
+  install -m 0644 "$EDITORS_OPT/noto/fonts-noto-core.copyright" "$fontdir/LICENSES/fonts-noto-core.txt"
+  install -m 0644 "$glue/fonts.json" "$glue/NOTICE.txt" "$fontdir/"
+  hash=$(cd "$fontdir" && cat fonts.json ./*.ttf | sha256sum | cut -c1-16)
+  mv "$fontdir" "$html/fonts/$hash"
+  sed -i "s#@FONTS_DIR@#./fonts/$hash/#" "$html/bridge.html"
+  grep -q "'./fonts/$hash/'" "$html/bridge.html" || die "the bridge page did not take the fonts' directory"
+  chmod -R a+rX "$tmp"
+  touch "$tmp/.complete"
+  rm -rf "$dir"
+  mv "$tmp" "$dir"
+  echo "$dir"
+}
+
+# nginx's configuration: the image's nginx.conf and default.conf.template
+# from the release, with this machine's paths, port and Rave's origin(s).
+# Caddy here (RAVE_HTTPS=caddy) proxies the editors' address to 127.0.0.1;
+# otherwise your proxy (or the browser on the LAN) comes to this port.
+editors_config() {
+  local origins=$1 port=$2 glue tmp site listen4 listen6
+  glue=$(editors_glue_dir)
+  if [[ ${RAVE_HTTPS:-proxy} == caddy ]]; then
+    listen4="127.0.0.1:$port" listen6="[::1]:$port"
+  else
+    listen4=$port listen6="[::]:$port"
+  fi
+  install -d -m 0755 "$EDITORS_ETC"
+  tmp=$(mktemp "$EDITORS_ETC/.nginx.conf.XXXXXX")
+  # The journal keeps nginx's errors; no access log (the image's goes to
+  # stdout, which under systemd is a socket nginx cannot open).
+  sed -e "s#/tmp/nginx/conf.d/\*\.conf#$EDITORS_ETC/site.conf#" -e 's#/tmp/nginx#/run/rave-editors#g' \
+    -e 's#^\([[:space:]]*\)error_log /dev/stderr#\1error_log stderr#' -e 's#^\([[:space:]]*\)access_log /dev/stdout .*#\1access_log off;#' \
+    -e '1s/^/# Written by rave-admin editors from the release'"'"'s share\/rave\/office\/nginx.conf.\n/' \
+    "$glue/nginx.conf" >"$tmp"
+  grep -qF "include $EDITORS_ETC/site.conf;" "$tmp" && grep -qF 'pid /run/rave-editors/nginx.pid;' "$tmp" &&
+    grep -q 'access_log off;' "$tmp" && ! grep -q '/dev/std' "$tmp" ||
+    die "the release's nginx.conf is not what rave-admin knows (no include of conf.d or pid in /tmp/nginx)"
+  chmod 0644 "$tmp"
+  mv -f "$tmp" "$EDITORS_ETC/nginx.conf"
+  site=$(mktemp "$EDITORS_ETC/.site.conf.XXXXXX")
+  {
+    echo "# Written by rave-admin editors from the release's share/rave/office/default.conf.template;"
+    echo "# rave-admin editors enable writes it again. Rave's origin: $origins"
+    sed -e "s#\${RAVE_ORIGIN}#$origins#g" -e "s#^\([[:space:]]*\)listen 8080;#\1listen $listen4;#" \
+      -e "s#^\([[:space:]]*\)listen \[::\]:8080;#\1listen $listen6;#" \
+      -e "s#^\([[:space:]]*\)root /usr/share/nginx/html;#\1root $EDITORS_OPT/current/html;#" "$glue/default.conf.template"
+  } >"$site"
+  grep -qF "listen $listen4;" "$site" && grep -qF "listen $listen6;" "$site" && grep -qF "root $EDITORS_OPT/current/html;" "$site" &&
+    ! grep -qF '${RAVE_ORIGIN}' "$site" || {
+    rm -f "$site"
+    die "the release's default.conf.template is not what rave-admin knows (listen 8080, root /usr/share/nginx/html, \${RAVE_ORIGIN})"
+  }
+  chmod 0644 "$site"
+  mv -f "$site" "$EDITORS_ETC/site.conf"
+}
+
+editors_unit() {
+  install -d "$(dirname "$EDITORS_UNIT")"
+  cat >"$EDITORS_UNIT" <<EOF
+# Written by Rave's rave-admin (editors enable). The document editors of
+# Files: ArtCraft's web apps and Rave's bridge page, static files served by
+# Debian's nginx with the rave-office image's configuration (deploy/office).
+# The browser loads them from their own origin (OFFICE_EDITOR_URL); nothing
+# is stored. rave-admin editors disable takes it away.
+[Unit]
+Description=Rave document editors (ArtCraft web apps, nginx)
+Documentation=https://github.com/$REPO/blob/main/deploy/lxc/README.md#document-editors
+After=network.target
+
+[Service]
+Type=simple
+User=rave-editors
+Group=rave-editors
+RuntimeDirectory=rave-editors
+RuntimeDirectoryMode=0700
+ExecStartPre=/usr/sbin/nginx -t -q -e stderr -c $EDITORS_ETC/nginx.conf
+ExecStart=/usr/sbin/nginx -e stderr -c $EDITORS_ETC/nginx.conf -g 'daemon off;'
+ExecReload=/bin/kill -HUP \$MAINPID
+Restart=on-failure
+RestartSec=5
+MemoryMax=256M
+TasksMax=64
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+$(office_sandbox)
+
+[Install]
+WantedBy=multi-user.target
+EOF
+}
+
+# rave.env: OFFICE_EDITOR_URL on (the address) or off, in install.sh's block
+# as install.sh writes it.
+editors_env() {
+  local state=$1 url=${2:-} line tmp other
+  [[ -f $RAVE_ENV ]] || die "no $RAVE_ENV (run install.sh)"
+  if [[ $state == on ]]; then line="OFFICE_EDITOR_URL=$url"; else line=$EDITORS_OFF_LINE; fi
+  tmp=$(mktemp "$CONF_DIR/.rave.env.XXXXXX")
+  EDITORS_LINE=$line awk '
+    BEGIN { line = ENVIRON["EDITORS_LINE"] }
+    /^# ---- BEGIN managed by install.sh/ { block = 1 }
+    block && /^(OFFICE_EDITOR_URL=|# OFFICE_EDITOR_URL:)/ {
+      if (!done) { print line; done = 1 }
+      next
+    }
+    block && !done && /^# ---- END managed by install.sh/ { print line; done = 1 }
+    /^# ---- END managed by install.sh/ { block = 0 }
+    { print }
+  ' "$RAVE_ENV" >"$tmp"
+  chmod 0600 "$tmp"
+  mv -f "$tmp" "$RAVE_ENV"
+  # Your own settings come after the block and win.
+  other=$(sed -n '/^# ---- END managed by install.sh/,$p' "$RAVE_ENV" | sed -n 's/^[[:space:]]*OFFICE_EDITOR_URL[[:space:]]*=[[:space:]]*//p' | tail -n 1)
+  [[ -z $other ]] || note "your settings in $RAVE_ENV set OFFICE_EDITOR_URL=$other, which Rave uses instead: remove that line"
+  return 0
+}
+
+# Caddy (RAVE_HTTPS=caddy, its Caddyfile written by install.sh): a site for
+# the editors' address, to this port; off removes it.
+editors_caddy() {
+  local state=$1 origin=${2:-} port=${3:-} file=$ROOT/etc/caddy/Caddyfile tmp
+  [[ ${RAVE_HTTPS:-} == caddy && -f $file ]] || return 0
+  if ! grep -q 'Written by Rave' "$file"; then
+    [[ $state == on ]] && note "/etc/caddy/Caddyfile is your own: add a site for $origin with reverse_proxy 127.0.0.1:$port there"
+    return 0
+  fi
+  tmp=$(mktemp "$(dirname "$file")/.Caddyfile.XXXXXX")
+  awk -v b="$EDITORS_CADDY_BEGIN" -v e="$EDITORS_CADDY_END" '$0 == b { skip = 1 } !skip { print } $0 == e { skip = 0 }' "$file" >"$tmp"
+  if [[ $state == on ]]; then
+    printf '%s\n' "$(editors_caddy_block "$origin" "$port")" >>"$tmp"
+  fi
+  chmod --reference="$file" "$tmp" 2>/dev/null || chmod 0644 "$tmp"
+  mv -f "$tmp" "$file"
+  systemctl reload-or-restart caddy || note "Caddy did not take the new Caddyfile (journalctl -u caddy)"
+}
+
+# The Caddyfile block for the editors (install.sh writes the same).
+editors_caddy_block() {
+  cat <<EOF
+$EDITORS_CADDY_BEGIN
+# The document editors (rave-office's nginx on 127.0.0.1:$2); their own
+# origin, never Rave's. Its DNS must point here too.
+$1 {
+	# The editors come gzipped already (and long-cached).
+	reverse_proxy 127.0.0.1:$2
+}
+$EDITORS_CADDY_END
+EOF
+}
+
+# Start the editors and wait until they answer here.
+editors_start() {
+  local port=$1
+  systemctl daemon-reload
+  systemctl enable -q rave-editors.service
+  chat_start_unit rave-editors.service "rave-admin editors" || {
+    journalctl -u rave-editors -n 30 --no-pager >&2 || true
+    die "rave-editors did not start (journalctl -u rave-editors)"
+  }
+  for _ in $(seq 1 10); do
+    curl -fsS -o /dev/null "http://127.0.0.1:$port/health" 2>/dev/null && return 0
+    sleep 1
+  done
+  die "the editors do not answer on 127.0.0.1:$port (journalctl -u rave-editors)"
+}
+
+# Whether the editors' address answers from here, as the browser would
+# fetch it: one line, said, not a failure (this machine may not reach its
+# own public address).
+editors_check_public() {
+  local url=$1 code
+  code=$(curl -sS -o /dev/null -w '%{http_code}' -m 10 "$url/probe.html" 2>/dev/null || true)
+  case $code in
+    200) echo "$url answers from this machine." ;;
+    000 | "") echo "$url does not answer from this machine (DNS, the proxy or a firewall; fine if only the browsers' network reaches it). Settings → Status in Rave checks it from the browser." ;;
+    *) echo "$url answers $code from this machine, not the editors (is the proxy pointing at port $(editors_port) here?)." ;;
+  esac
+}
+
+# Old builds go once a new one is in use.
+editors_prune() {
+  local keep b
+  keep=$(readlink "$EDITORS_OPT/current" 2>/dev/null || true)
+  for b in "$EDITORS_OPT"/builds/*; do
+    [[ -d $b && builds/$(basename "$b") != "$keep" ]] && rm -rf "$b"
+  done
+  return 0
+}
+
+cmd_editors_enable() {
+  local arg=${1:-} origin port rave dir files
+  [[ -f $RAVE_ENV ]] || die "no $RAVE_ENV (run install.sh)"
+  [[ -n $arg ]] || arg=${RAVE_EDITORS_URL:-}
+  [[ -n $arg ]] || die "usage: rave-admin editors enable <the editors' address, e.g. https://office.example.com>"
+  origin=$(editors_origin_of "$arg")
+  [[ -n $origin ]] || die "'$arg' is not an address of its own (scheme://host[:port], no path): the editors need an origin of their own, such as https://office.example.com"
+  rave=$(editors_rave_origins)
+  [[ -n $rave ]] || die "Rave's own address is not known (RAVE_DOMAIN in $INSTALL_CONF, or WEBAUTHN_RP_ORIGIN in $RAVE_ENV): run install.sh with RAVE_DOMAIN"
+  if grep -qxF -- "$origin" <(tr ' ' '\n' <<<"$rave"); then
+    die "$origin is Rave's own address: the editors run third-party code on untrusted documents and need an origin of their own (another host name, such as office.example.com, or another port)"
+  fi
+  if [[ $origin == http://* && $rave == *https://* ]]; then
+    note "$origin is plain http while Rave is on https: browsers refuse to show http pages inside an https page (use https for the editors too)"
+  fi
+  port=$(editors_port)
+  files=$(env_value FILES_ENABLED)
+  [[ ${files,,} == true ]] || note "Files is off (FILES_ENABLED=${files:-unset} in $RAVE_ENV): the editors open files from Files, so set FILES_ENABLED=true there too"
+  editors_packages
+  getent group rave-editors >/dev/null || groupadd --system rave-editors
+  getent passwd rave-editors >/dev/null || useradd --system --gid rave-editors --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin rave-editors
+  dir=$(editors_build) || exit 1
+  relink "$EDITORS_OPT/current" "builds/$(basename "$dir")"
+  editors_config "$rave" "$port"
+  editors_unit
+  set_install_conf RAVE_EDITORS_URL "$origin"
+  [[ $port == "$EDITORS_PORT_DEFAULT" ]] || set_install_conf RAVE_EDITORS_PORT "$port"
+  editors_start "$port"
+  editors_prune
+  editors_caddy on "$origin" "$port"
+  editors_env on "$origin"
+  restart_rave
+  echo "The document editors run on port $port ($(editor_versions)), only Rave ($rave) may frame them."
+  echo "Rave opens them at OFFICE_EDITOR_URL=$origin."
+  case ${RAVE_HTTPS:-proxy} in
+    caddy) echo "Caddy serves $origin (its DNS must point here, like Rave's)." ;;
+    proxy) echo "Your reverse proxy: forward $origin to this machine's port $port (http), as Rave's to $RAVE_PORT." ;;
+    none) echo "On the LAN without a proxy, $origin must be this machine's address with port $port." ;;
+  esac
+  editors_check_public "$origin"
+  echo "Off again: rave-admin editors disable"
+}
+
+cmd_editors_disable() {
+  [[ -f $RAVE_ENV ]] || die "no $RAVE_ENV (run install.sh)"
+  if ! editors_installed && [[ ! -d $EDITORS_OPT ]]; then
+    editors_env off
+    set_install_conf RAVE_EDITORS_URL ""
+    echo "The document editors are not installed."
+    return 0
+  fi
+  editors_env off
+  set_install_conf RAVE_EDITORS_URL ""
+  systemctl disable -q --now rave-editors.service 2>/dev/null || true
+  rm -rf "$EDITORS_UNIT" "$EDITORS_UNIT.d" "$EDITORS_ETC"
+  systemctl daemon-reload || true
+  editors_caddy off
+  rm -rf "$EDITORS_OPT"
+  if getent passwd rave-editors >/dev/null 2>&1; then userdel rave-editors 2>/dev/null || note "could not remove the user rave-editors"; fi
+  if getent group rave-editors >/dev/null 2>&1; then groupdel rave-editors 2>/dev/null || true; fi
+  restart_rave
+  echo "The document editors are removed (Debian's nginx package stays). Back: rave-admin editors enable <address>"
+}
+
+# The apps and versions of the build in use.
+editor_versions() {
+  local d=$EDITORS_OPT/current/html a out=()
+  for a in "$d"/*/; do
+    a=${a%/}
+    [[ -d $a && ${a##*/} != fonts ]] || continue
+    out+=("${a##*/} $(find "$a" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | head -n 1)")
+  done
+  local IFS=,
+  printf '%s' "${out[*]}" | sed 's/,/, /g'
+}
+
+cmd_editors_status() {
+  local url port
+  port=${RAVE_EDITORS_PORT:-$EDITORS_PORT_DEFAULT}
+  if editors_installed; then
+    printf 'Editors:   installed, %s, port %s\n' "$(systemctl is-active rave-editors 2>/dev/null || true)" "$port"
+    printf 'Apps:      %s\n' "$(editor_versions)"
+    printf 'Framed by: %s\n' "$(sed -n 's/^# rave-admin editors enable writes it again. Rave.s origin: //p' "$EDITORS_ETC/site.conf" 2>/dev/null)"
+    if curl -fsS -o /dev/null "http://127.0.0.1:$port/health" 2>/dev/null; then
+      echo "Here:      http://127.0.0.1:$port answers"
+    else
+      echo "Here:      http://127.0.0.1:$port does not answer (journalctl -u rave-editors)"
+    fi
+  else
+    echo "Editors:   not installed"
+  fi
+  url=$(env_value OFFICE_EDITOR_URL)
+  if [[ -n $url ]]; then
+    echo "Rave:      OFFICE_EDITOR_URL=$url"
+    editors_installed && echo "Address:   $(editors_check_public "$url")"
+  else
+    echo "Rave:      no OFFICE_EDITOR_URL (Files offers no Edit)"
+  fi
+  echo
+  if editors_installed; then
+    echo "rave-admin editors disable takes them away."
+  else
+    echo "rave-admin editors enable https://office.example.com adds them (an address of their own)."
+  fi
+}
+
+# After an update or a rollback: the bridge files are the release's and the
+# web apps this rave-admin's pins, so a change makes a new build and restarts
+# the editors. A release without the bridge files (a rollback before 0.26)
+# keeps the build in use.
+editors_after_update() {
+  local dir before after old
+  editors_installed || return 0
+  if ! editors_glue_here; then
+    note "Rave $(current_version) has no editors' files: the editors keep the build they have"
+    return 0
+  fi
+  if ! dir=$(editors_build); then
+    note "editors: could not make the new build (above); they keep the one they have, rave-admin editors enable tries again"
+    return 0
+  fi
+  old=$(readlink "$EDITORS_OPT/current" 2>/dev/null || true)
+  before=$(cat "$EDITORS_ETC/nginx.conf" "$EDITORS_ETC/site.conf" 2>/dev/null | sha256sum)
+  relink "$EDITORS_OPT/current" "builds/$(basename "$dir")"
+  if ! (editors_config "$(editors_rave_origins)" "${RAVE_EDITORS_PORT:-$EDITORS_PORT_DEFAULT}"); then
+    note "editors: the new configuration failed (above); rave-admin editors enable tries again"
+    return 0
+  fi
+  after=$(cat "$EDITORS_ETC/nginx.conf" "$EDITORS_ETC/site.conf" | sha256sum)
+  if [[ $old != "builds/$(basename "$dir")" || $before != "$after" ]]; then
+    systemctl restart rave-editors.service 2>/dev/null || note "rave-editors did not restart (journalctl -u rave-editors)"
+    editors_prune
+    echo "Document editors: updated ($(editor_versions))."
+  fi
+  return 0
+}
+
+cmd_editors() {
+  local sub=${1:-status}
+  [[ $# -gt 0 ]] && shift
+  case $sub in
+    enable) cmd_editors_enable "$@" ;;
+    disable) cmd_editors_disable ;;
+    status) cmd_editors_status ;;
+    *) die "rave-admin editors enable <address> | disable | status" ;;
+  esac
+}
+
 # --- Chat: the internal homeserver and bridges ------------------------------
 # The Docker stack's `chat` profile without Docker: Continuwuity and the chosen
 # mautrix bridges as release binaries with systemd units, each under its own
@@ -3842,6 +4441,7 @@ case $cmd in
   chat) cmd_chat "$@" ;;
   tika) cmd_tika "$@" ;;
   office) cmd_office "$@" ;;
+  editors) cmd_editors "$@" ;;
   "" | help) usage ;;
   *)
     echo "rave-admin: unknown command $cmd" >&2

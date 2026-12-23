@@ -9,7 +9,7 @@ configuration as the [Docker stack](../stack/README.md), in two variants:
 | Tag | Inside | Size (amd64; download) |
 |---|---|---|
 | `latest`, `<version>` | Rave, Dovecot, Office previews (ArtCraft's converter), the chat: the internal Matrix homeserver (Continuwuity) and the WhatsApp, Signal, Telegram and Google Messages bridges, and ffmpeg for them | 1.0 GB; 400 MB |
-| `full`, `<version>-full` | All of that with every bridge (also Messenger, Instagram, Slack, LinkedIn, Bluesky, X) | 1.2 GB; 470 MB |
+| `full`, `<version>-full` | All of that with every bridge (also Messenger, Instagram, Slack, LinkedIn, Bluesky, X), and the [document editors](#document-editors-beta) for Files (off until `RAVE_EDITORS=on`) | 1.4 GB; 630 MB |
 
 Coming from 0.18's `full`: see [Upgrading from 0.18's `full`](#upgrading-from-018s-full).
 
@@ -27,6 +27,8 @@ Coming from 0.18's `full`: see [Upgrading from 0.18's `full`](#upgrading-from-01
   and RTF attachments open as a PDF, converted inside the container
   ([Office previews](#office-previews));
   `RAVE_OFFICE_PREVIEWS=off` turns that off.
+- **Document editors** for Files are in the `full` image, off until `RAVE_EDITORS=on`; they need
+  an address of their own ([Document editors](#document-editors-beta)).
 - **Search reads inside attachments and files**: Rave reads the text of PDF, Office and
   OpenDocument attachments and files itself, with OCR for scans and photos
   ([Attachment search](#attachment-search)).
@@ -163,10 +165,37 @@ is back.
 
 ### Document editors (beta)
 
-The editors for Files (`OFFICE_EDITOR_URL`) are not in either image yet, so not in the Synology, TrueNAS and Unraid apps either: they need an origin of
-their own (a second host name or port behind your proxy). Run the
-[`rave-office`](../office/README.md#running-it) image beside this one and set
-`OFFICE_EDITOR_URL` on Rave; the previews already come from the converter inside.
+The editors for Files (WordCraft, GridCraft, DeckCraft, PdfCraft and PhotoCraft: Word, Excel,
+PowerPoint, PDF and images in the browser, [docs/files.md](../../docs/files.md#editing-beta))
+are in the `full` image only: they add about 160 MB to the download (ArtCraft's web apps and
+their fonts do not compress), so the default image leaves them out. They are off until you set:
+
+| Variable | |
+|---|---|
+| `RAVE_EDITORS=on` | Serve them: nginx, as the user `rave-editors` without capabilities, on port 3104 of the container, with the [`rave-office`](../office/README.md) image's files and configuration |
+| `OFFICE_EDITOR_URL` | Where the browser opens them, `scheme://host[:port]` without a path: this server with 3104 published (`http://192.168.1.10:3104`), or a second host name on your reverse proxy forwarded to port 3104 (`https://office.example.com`) |
+| `RAVE_ORIGIN` | The address you open Rave at (several separated by spaces): only these pages may frame the editors. Empty: `WEBAUTHN_RP_ORIGIN` |
+
+The editors open the documents people upload, so they run on an **origin of their own**: a
+different host name or port from Rave's, never a path under it. `rave-aio` refuses Rave's own
+address (and so does Rave), a path, or a missing `RAVE_ORIGIN`, with a line in the log, and Rave
+keeps running without them. With Rave on https the editors need https too (browsers refuse an
+http frame in an https page; the log warns).
+
+**Behind a reverse proxy** (Nginx Proxy Manager, SWAG, DSM's, Caddy): add a second host name,
+`office.example.com`, forwarded to port 3104 of the container (published as `127.0.0.1:3104:3104`
+on the server alone when the proxy runs there), with its own certificate, and set
+`OFFICE_EDITOR_URL=https://office.example.com` and `RAVE_ORIGIN=https://mail.example.com`.
+
+**On the LAN only**: publish 3104 (`-p 3104:3104`), `OFFICE_EDITOR_URL=http://192.168.1.10:3104`,
+`RAVE_ORIGIN=http://192.168.1.10:3011`.
+
+Settings → Status shows an administrator whether the editors are set up, whether the server
+reaches them, and whether this browser does (it loads the editors' check page, `probe.html`, in
+a hidden frame, which also tells whether `RAVE_ORIGIN` lets Rave frame them). The default image
+with `RAVE_EDITORS=on` says in the log that the editors are not in it. A
+[`rave-office`](../office/README.md#running-it) container beside either image still works:
+leave `RAVE_EDITORS` off and set `OFFICE_EDITOR_URL` to it.
 
 ## The data folder
 
@@ -209,6 +238,9 @@ Rave reads every variable in [docs/configuration.md](../../docs/configuration.md
 | `RAVE_OFFICE_CONVERT_MEMORY` | `2g` | Address space per converter process (`k`, `m`, `g`) |
 | `OFFICE_CLI_URL` | the built-in converter | Another `rave-office` converter (`http://<converter>:3000`) to use instead |
 | `OFFICE_CONVERTER_URL` | none | Only for [older formats](#optional-older-formats): a Gotenberg beside the container |
+| `RAVE_EDITORS` | `off` | The `full` image: `on` serves the [document editors](#document-editors-beta) on port 3104 |
+| `OFFICE_EDITOR_URL` | none | The editors' own address, `scheme://host[:port]` (required with `RAVE_EDITORS=on`); with `RAVE_EDITORS` off, a `rave-office` container's |
+| `RAVE_ORIGIN` | `WEBAUTHN_RP_ORIGIN` | With `RAVE_EDITORS=on`: Rave's address(es), the only pages that may frame the editors. Not passed to Rave |
 | `MAIL_UID`, `MAIL_GID` | `1000` | Owner of the files in `/data/mail` (Unraid's template uses 99:100, TrueNAS 568:568, Synology 1026:100). A new mail folder is handed to them; an existing one keeps its owner |
 | `RAVE_IMAPS_NAME` | `rave` | Host name in the self-signed IMAPS certificate made on the first start |
 | `ENVIRONMENT` | `production` | |
@@ -337,6 +369,7 @@ password there, so publish neither of its ports.
 |---|---|
 | 3001 | The web app, plain http. Put an HTTPS reverse proxy in front for use outside the LAN |
 | 993 | IMAPS for other mail apps, only if you publish it. The certificate is self-signed until you put your own `tls.crt` (full chain) and `tls.key` in `/data/ssl` and restart |
+| 3104 | The [document editors](#document-editors-beta) (`full`, `RAVE_EDITORS=on`), plain http: publish it, or forward a host name of their own to it |
 
 Everything else listens on `127.0.0.1` inside the container only, so it stays private with host or
 macvlan networking (TrueNAS host, an Unraid `br0` address) and from other containers on the same
@@ -365,9 +398,9 @@ host networking it is reachable without being published.
 tini runs `rave-aio`, which prepares `/data`, starts Dovecot (the stack's
 [start script](../stack/dovecot/start.sh) and [dovecot.conf](../stack/dovecot/dovecot.conf),
 unchanged) and waits for its IMAP port, starts the Office converter (unless
-`RAVE_OFFICE_PREVIEWS=off`) and the chat (when on), then Rave. All of them log to the container's output. If Rave or Dovecot ends, `rave-aio` stops
+`RAVE_OFFICE_PREVIEWS=off`), the document editors and the chat (when on), then Rave. All of them log to the container's output. If Rave or Dovecot ends, `rave-aio` stops
 the rest and the container exits, so the restart policy (`unless-stopped` in the templates)
-starts it again. The converter, the homeserver and the bridges are started again by `rave-aio`
+starts it again. The converter, the editors, the homeserver and the bridges are started again by `rave-aio`
 when they end, without touching Rave. `docker stop` stops Rave, the chat and the converter
 together (6 s at most), then Dovecot (2 s), and exits with status 0: within Docker's default 10 s,
 and well within the 20 s the templates give (`--stop-timeout 20`, `stop_grace_period: 20s`). The healthcheck asks Rave's
@@ -473,6 +506,8 @@ Java, Tika, Gotenberg or LibreOffice in the image), a restart and a recreate (th
 attachment stays searchable), the chat (off by default;
 on, the homeserver and the bridges run as their own users on `127.0.0.1`, a user turns chat on
 and every bridge answers with its sign-in methods, a killed bridge comes back without Rave
-restarting, a restart keeps the tokens, off again keeps the data), a killed Dovecot,
+restarting, a restart keeps the tokens, off again keeps the data), the document editors (the
+`full` image: served on their own port as their own user, framed only by Rave, killed and
+started again, Rave's own address refused; the default image says it lacks them), a killed Dovecot,
 `docker stop`, Rave alone in front of another IMAP server, and the old settings for Tika and
 Gotenberg (named in the log, not passed to Rave).

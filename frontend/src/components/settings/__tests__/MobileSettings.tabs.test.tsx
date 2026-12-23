@@ -6,7 +6,7 @@ import { MobileSettings } from "../MobileSettings";
 /** Settings → Mobile, Tabs: any number of tabs, their order, and which go under More. */
 
 const updatePrefs = vi.fn();
-const prefs = vi.hoisted(() => ({ mobile_nav_tabs: null as string | null, mobile_compose: "fab" as string | null }));
+const prefs = vi.hoisted(() => ({ mobile_nav_tabs: null as string | null, mobile_compose: "fab" as string | null, long_press: undefined as string | undefined }));
 vi.mock("@/hooks/useDisplayPreferences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/useDisplayPreferences")>()),
   useDisplayPreferences: () => ({ data: prefs, isLoading: false }),
@@ -27,7 +27,27 @@ beforeEach(() => {
   updatePrefs.mockClear();
   prefs.mobile_nav_tabs = null;
   prefs.mobile_compose = "fab";
+  prefs.long_press = undefined;
   chat.connected = true;
+});
+
+describe("press and hold in Settings → Mobile (#166)", () => {
+  it("is Menu by default and saves Select", () => {
+    renderWithIntl(<MobileSettings />);
+    const select = screen.getByRole("combobox", { name: "Press and hold" }) as HTMLSelectElement;
+    expect(select.value).toBe("menu");
+    expect([...select.options].map((o) => o.textContent)).toEqual(["Menu (more actions)", "Select"]);
+    fireEvent.change(select, { target: { value: "select" } });
+    expect(saved()).toEqual({ long_press: "select" });
+  });
+
+  it("shows the stored choice, and Reset goes back to Menu", () => {
+    prefs.long_press = "select";
+    renderWithIntl(<MobileSettings />);
+    expect((screen.getByRole("combobox", { name: "Press and hold" }) as HTMLSelectElement).value).toBe("select");
+    fireEvent.click(screen.getByRole("button", { name: /reset/i }));
+    expect(saved()).toEqual(expect.objectContaining({ long_press: "menu" }));
+  });
 });
 
 describe("bottom bar tabs in Settings → Mobile", () => {

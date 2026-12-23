@@ -6,6 +6,7 @@ import type { MessageSelectionKey } from "@/lib/messageSelection";
 import type { AnimationMode } from "@/lib/motion/config";
 import { isPhoneLayout } from "@/lib/layout";
 import { QUICK_FILTERS, type QuickFilter } from "@/lib/quickFilters";
+import { DEFAULT_LONG_PRESS, type LongPressAction } from "@/lib/rowMenu";
 import { DEFAULT_SHORTCUT_PRESET, type ShortcutOverridesBySet, type ShortcutPresetId } from "@/lib/shortcuts/presets";
 import type { SharedContacts } from "@/lib/vcardShare";
 
@@ -171,6 +172,10 @@ export interface UiState {
    *  that row. Null while a message is open (the open message is the cursor) or
    *  after another folder is opened. */
   listCursorUid: number | null;
+  /** The list entered next (page load, another folder or tag, a g-jump) puts its
+   *  cursor on its first row once the rows are there, as Gmail does, so x, o and
+   *  e act at once (useFirstRowCursor). Cleared when a list takes it. */
+  listCursorToFirst: boolean;
   /** The selected message was opened automatically (newest on folder open), not by the user. */
   selectedAutoOpened: boolean;
   /** How the open message was reached: "step" by moving through the list with the
@@ -203,6 +208,14 @@ export interface UiState {
   markReadDelay: number;
   /** After Delete or Junk in the reader (account setting): open the next message or go back to the list. */
   afterDelete: AfterDelete;
+  /** Press and hold on a message row (account setting, issue #166): its menu or select it. */
+  longPress: LongPressAction;
+  /**
+   * The one-time phone hint "Tap the circle to select" was dismissed (account
+   * setting, issue #166); null until the settings are loaded. PreferencesLoader
+   * fills it in and saves it when it turns true.
+   */
+  selectHintSeen: boolean | null;
   /** Sender circles in the message list (account setting): phones, wider layouts. */
   listAvatarsPhone: boolean;
   listAvatarsWide: boolean;
@@ -313,6 +326,7 @@ export interface UiState {
   closeMessage: () => void;
   /** Put the list's cursor on a row (a message in `folder`, by default the folder shown) without opening it. */
   setListCursor: (uid: number | null, folder?: string) => void;
+  setListCursorToFirst: (pending: boolean) => void;
   /** Show a message without the user picking it; it is not marked read until they do. */
   autoOpenMessage: (uid: number) => void;
   setSidebarWidth: (width: number) => void;
@@ -335,6 +349,8 @@ export interface UiState {
   setConversationView: (on: boolean) => void;
   setMarkReadDelay: (seconds: number) => void;
   setAfterDelete: (choice: AfterDelete) => void;
+  setLongPress: (action: LongPressAction) => void;
+  setSelectHintSeen: (seen: boolean) => void;
   setListAvatars: (phone: boolean, wide: boolean) => void;
   setDensity: (density: "compact" | "comfortable") => void;
   setTheme: (theme: ThemeMode) => void;
@@ -423,6 +439,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   listFilters: [],
   selectedMessageUid: null,
   listCursorUid: null,
+  listCursorToFirst: true,
   selectedAutoOpened: false,
   openedBy: "open",
   sidebarWidth: initial.sidebarWidth,
@@ -446,6 +463,8 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   conversationView: initial.conversationView,
   markReadDelay: 0,
   afterDelete: "next",
+  longPress: DEFAULT_LONG_PRESS,
+  selectHintSeen: null,
   listAvatarsPhone: true,
   listAvatarsWide: false,
   density: "comfortable",
@@ -480,13 +499,13 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   readingShowHeaders: false,
 
   setActiveTag: (tagId) =>
-    set({ activeTagId: tagId, activeYear: null, activeSource: null, listFilters: [], selectedMessageUid: null, listCursorUid: null, selectedMessageUids: [], bulkSelectMode: false, mobilePanelView: "list" }),
+    set({ activeTagId: tagId, activeYear: null, activeSource: null, listFilters: [], selectedMessageUid: null, listCursorUid: null, listCursorToFirst: true, selectedMessageUids: [], bulkSelectMode: false, mobilePanelView: "list" }),
   setActiveFolder: (folder) =>
-    set({ activeFolder: folder, activeYear: null, activeSource: null, listFilters: [], activeTagId: null, selectedMessageUid: null, listCursorUid: null, selectedMessageUids: [], bulkSelectMode: false, mobilePanelView: "list" }),
+    set({ activeFolder: folder, activeYear: null, activeSource: null, listFilters: [], activeTagId: null, selectedMessageUid: null, listCursorUid: null, listCursorToFirst: true, selectedMessageUids: [], bulkSelectMode: false, mobilePanelView: "list" }),
   setActiveYear: (folder, year) =>
-    set({ activeFolder: folder, activeYear: year, activeSource: null, listFilters: [], activeTagId: null, selectedMessageUid: null, listCursorUid: null, selectedMessageUids: [], bulkSelectMode: false, mobilePanelView: "list" }),
+    set({ activeFolder: folder, activeYear: year, activeSource: null, listFilters: [], activeTagId: null, selectedMessageUid: null, listCursorUid: null, listCursorToFirst: true, selectedMessageUids: [], bulkSelectMode: false, mobilePanelView: "list" }),
   setActiveSource: (folder, source) =>
-    set({ activeFolder: folder, activeYear: null, activeSource: source, listFilters: [], activeTagId: null, selectedMessageUid: null, listCursorUid: null, selectedMessageUids: [], bulkSelectMode: false, mobilePanelView: "list" }),
+    set({ activeFolder: folder, activeYear: null, activeSource: source, listFilters: [], activeTagId: null, selectedMessageUid: null, listCursorUid: null, listCursorToFirst: true, selectedMessageUids: [], bulkSelectMode: false, mobilePanelView: "list" }),
   toggleListFilter: (filter) =>
     set((s) => {
       const on = s.listFilters.includes(filter);
@@ -508,6 +527,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
     })),
   setListCursor: (uid, folder) =>
     set({ ...(folder === undefined ? {} : { activeFolder: folder }), selectedMessageUid: null, listCursorUid: uid, selectedAutoOpened: false }),
+  setListCursorToFirst: (pending) => set({ listCursorToFirst: pending }),
   autoOpenMessage: (uid) => set({ selectedMessageUid: uid, listCursorUid: null, selectedAutoOpened: true, openedBy: "step", readingShowHeaders: false }),
   setSidebarWidth: (width) => {
     saveSettings({ sidebarWidth: width });
@@ -585,6 +605,8 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   },
   setMarkReadDelay: (seconds) => set({ markReadDelay: seconds }),
   setAfterDelete: (choice) => set({ afterDelete: choice }),
+  setLongPress: (action) => set({ longPress: action }),
+  setSelectHintSeen: (seen) => set({ selectHintSeen: seen }),
   setListAvatars: (phone, wide) => set({ listAvatarsPhone: phone, listAvatarsWide: wide }),
   setDensity: (density) => set({ density }),
   setTheme: (theme) => set({ theme }),

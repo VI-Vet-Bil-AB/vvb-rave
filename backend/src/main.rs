@@ -634,6 +634,8 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         server_db: Arc::clone(&server_db),
         events: Arc::clone(&event_bus),
     });
+    // Document fields: what the rules change on new files is published.
+    files::docs::auto::init(Arc::clone(&event_bus));
     // Searchable PDFs of scans (Settings → Files), after the Files search reads them.
     files::searchable::init(files::searchable::Maker {
         config: config.clone(),

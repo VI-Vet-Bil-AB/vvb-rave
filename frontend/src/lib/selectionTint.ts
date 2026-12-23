@@ -9,3 +9,9 @@ export const SELECTED_BG =
 /** As {@link SELECTED_BG}, and it stays on hover; pressed is a little stronger. */
 export const SELECTED_BG_INTERACTIVE =
   "bg-[color-mix(in_oklab,var(--primary)_10%,var(--background))] hover:bg-[color-mix(in_oklab,var(--primary)_10%,var(--background))] active:bg-[color-mix(in_oklab,var(--primary)_15%,var(--background))] dark:bg-[color-mix(in_oklab,var(--primary)_20%,var(--background))] dark:hover:bg-[color-mix(in_oklab,var(--primary)_20%,var(--background))] dark:active:bg-[color-mix(in_oklab,var(--primary)_25%,var(--background))]";
+
+/**
+ * The mail list's keyboard cursor (j/k with no message open): a frame and a bar at the left edge
+ * drawn over the row (app/globals.css), so it shows on unread, read, open and selected rows alike.
+ */
+export const LIST_CURSOR = "list-cursor";

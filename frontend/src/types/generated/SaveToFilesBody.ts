@@ -14,4 +14,9 @@ name?: string,
  * A picture edited first (#107): the copy saved is the edit (as
  * `POST /api/files/{id}/image-edit`; a GIF as `name.png`).
  */
-image_ops?: Array<ImageOp>, };
+image_ops?: Array<ImageOp>, 
+/**
+ * Save even when the same bytes are a file in My files already
+ * (else 409 `FILES_DUPLICATE` with that file as `existing`).
+ */
+allow_duplicate?: boolean, };

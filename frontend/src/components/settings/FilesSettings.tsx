@@ -9,6 +9,10 @@ import { useFilesSettings, useUpdateFilesSettings } from "@/hooks/useFiles";
 import { useSearchableJobs } from "@/hooks/useSearchable";
 import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
+import { ScanFoldersSettings } from "./ScanFoldersSettings";
+import { FilesArchiveSettings } from "./FilesArchiveSettings";
+import { FilesViewsSettings } from "./FilesViewsSettings";
+import { DocumentFieldsSettings } from "./DocumentFieldsSettings";
 import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
 
 /**
@@ -19,7 +23,8 @@ import { SettingsPage, SettingsRow, SettingsSection } from "./SettingsUi";
  * picture back. Off by default: it changes the user's files (a photo becomes
  * a PDF), so only when asked for. The switch is for files read from then
  * on: turning it on asks once whether to make the existing ones searchable
- * too (a background job, also started from its own row).
+ * too (a background job, also started from its own row). Below it the
+ * *Scan folders* (ScanFoldersSettings).
  */
 export function FilesSettings() {
   const t = useTranslations("settings.files");
@@ -71,6 +76,10 @@ export function FilesSettings() {
           <SearchableJobs />
         </div>
       </SettingsSection>
+      <ScanFoldersSettings list={data?.scan_folders} />
+      <FilesArchiveSettings />
+      <FilesViewsSettings />
+      <DocumentFieldsSettings />
     </SettingsPage>
   );
 }

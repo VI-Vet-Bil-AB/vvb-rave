@@ -34,6 +34,7 @@ import { formatNumber } from "@/lib/i18n/format";
 import { formatFolderName } from "./FolderTree";
 import { useMenuKeyboard } from "@/hooks/useMenuKeyboard";
 import { useBulkActions } from "./useBulkActions";
+import { TagFilterMenu } from "./TagFilterMenu";
 import { takeImplicitSelection } from "@/lib/shortcuts/handlers";
 import { PointMenu, type PointMenuItem } from "@/components/shared/PointMenu";
 import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocked";
@@ -136,7 +137,6 @@ export function BulkActionBar() {
   }, [releaseImplicitSelection]);
   useClickOutside(snoozeMenuRef, closeSnoozeMenu, snoozeMenuOpen);
   useMenuKeyboard(moveMenuRef, moveMenuOpen, closeMoveMenu);
-  useMenuKeyboard(tagMenuRef, tagMenuOpen, closeTagMenu);
   useMenuKeyboard(snoozeMenuRef, snoozeMenuOpen, closeSnoozeMenu);
 
   const handleMoveTo = (folder: string) => {
@@ -310,7 +310,7 @@ export function BulkActionBar() {
             initial="initial"
             animate="animate"
             exit="exit"
-            className="absolute left-0 top-full z-50 mt-2 min-w-[160px] rounded-md border border-border bg-popover py-1 shadow-md"
+            className="absolute left-0 top-full z-50 mt-2 w-56 rounded-md border border-border bg-popover py-1 shadow-md"
           >
             {folders
               .filter((f) => f.name !== activeFolder)
@@ -422,26 +422,18 @@ export function BulkActionBar() {
             initial="initial"
             animate="animate"
             exit="exit"
-            className="absolute left-0 top-full z-50 mt-2 min-w-[160px] rounded-md border border-border bg-popover py-1 shadow-md"
+            className="absolute left-0 top-full z-50 mt-2 w-56 rounded-md border border-border bg-popover py-1 shadow-md"
           >
-            {allTags.map((tag) => (
-              <div key={tag.id} className="flex items-center">
+            <TagFilterMenu
+              tags={allTags}
+              onPick={handleBulkTag}
+              onClose={closeTagMenu}
+              closesOnPick
+              emptyLabel={t("noTags")}
+              trailing={(tag) => (
+                // Remove the tag instead
                 <button
                   type="button"
-                  data-menu-item
-                  onClick={() => handleBulkTag(tag.id)}
-                  className="flex min-w-0 flex-1 items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors hover:bg-accent active:bg-accent/70"
-                >
-                  <span
-                    className="size-2.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: tag.color }}
-                  />
-                  {tag.name}
-                </button>
-                {/* Remove the tag instead */}
-                <button
-                  type="button"
-                  data-menu-item
                   aria-label={t("removeTagNamed", { name: tag.name })}
                   title={t("removeTagNamed", { name: tag.name })}
                   onClick={() => handleBulkUntag(tag.id)}
@@ -449,13 +441,8 @@ export function BulkActionBar() {
                 >
                   <Minus className="size-3.5" />
                 </button>
-              </div>
-            ))}
-            {allTags.length === 0 && (
-              <span className="block px-3 py-1.5 text-sm text-muted-foreground">
-                {t("noTags")}
-              </span>
-            )}
+              )}
+            />
           </AnimatedDiv>
           )}
         </AnimatePresence>

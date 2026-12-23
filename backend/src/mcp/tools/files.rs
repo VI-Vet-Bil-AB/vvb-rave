@@ -40,7 +40,7 @@ pub(super) const LIST: ToolDef = ToolDef {
     read_only: true,
     description: "List the user's files (Rave's Files: their own files and folders, saved mail attachments, \
 uploads). place folder (default): a folder's items, folders first (folder_id from an earlier result; none: the top of My \
-files), sorted by name, modified, size or type, paged with offset. place recent: the files changed last, anywhere. place \
+files), sorted by name, modified, size, type or date (the document date), paged with offset. place recent: the files changed last, anywhere. place \
 trash: what the user put in the trash, newest first. Rows: id, name, kind (file or folder), type (docs, sheets, slides, \
 pdf, images, other), size in bytes, mime, modified, path (the folders it is in), tags, source (upload, attachment: saved \
 from mail, chat, editor, import, new). Use get_file for details, read_file_text for a file's text.",
@@ -48,7 +48,7 @@ from mail, chat, editor, import, new). Use get_file for details, read_file_text 
         json!({ "type": "object", "properties": {
             "place": { "type": "string", "enum": ["folder", "recent", "trash"], "default": "folder" },
             "folder_id": { "type": "integer", "minimum": 1, "description": "The folder to list (place folder); none: the top of My files" },
-            "sort": { "type": "string", "enum": ["name", "modified", "size", "type"], "default": "name" },
+            "sort": { "type": "string", "enum": ["name", "modified", "size", "type", "date"], "default": "name" },
             "order": { "type": "string", "enum": ["asc", "desc"], "default": "asc" },
             "limit": { "type": "integer", "minimum": 1, "maximum": MAX_ITEMS, "default": 100 },
             "offset": { "type": "integer", "minimum": 0, "default": 0 }
@@ -68,7 +68,9 @@ the file's name or in the text Rave read from it: PDFs, Office documents, text, 
 name:<words> (the name only), content:<words> (the text only), tag:<name> and -tag:<name>, \
 type:docs|sheets|slides|pdf|images|other (and -type:), in:<folder name or path> (in:trash searches the trash), \
 from:<sender> (files saved from mail), larger:/smaller: (500k, 10M, 1G), after:/before: (2026-12-01, 2026-12, 2026, today, \
-last-week). Name matches come first, newest first, then text matches, best first, with a snippet of the text. An empty \
+last-week). Document fields: correspondent:<name>, type:<document type> (doctype: too), asn:<number>, field:<name> and \
+field:<name>:<value> (>100, <=2026-12 on numbers, amounts and dates), amount>100, date:<day, month or year>; date:, after: \
+and before: use the document date where a file has one. Name matches come first, newest first, then text matches, best first, with a snippet of the text. An empty \
 query lists every file and folder, newest change first. A file's text is read in the background a little after it is \
 added: a new file is found by its name at first. Paged with offset.",
     schema: || {
@@ -150,6 +152,11 @@ fn files_error(e: FilesError) -> ToolError {
         FilesError::NotInTrash => "Not in the trash".into(),
         FilesError::OverQuota => "The user's files are at their quota".into(),
         FilesError::TooLarge => "The file is too large".into(),
+        FilesError::Retained(until) => format!(
+            "Kept by the folder's retention lock until {}: it cannot be deleted, moved out of the locked folder or have versions removed before then (renaming and new versions are fine)",
+            crate::files::retention_lock::day(until)
+        )
+        .into(),
         FilesError::Db(e) => {
             tracing::warn!(error = %e, "MCP files tool: database error");
             "Rave could not read its database".into()
@@ -262,7 +269,7 @@ pub(super) async fn list_files(ctx: &ToolCtx, a: ListArgs) -> Result<ToolOutput,
 }
 
 async fn list_folder(ctx: &ToolCtx, folder: Option<i64>, sort: Option<&str>, order: Option<&str>, offset: u32, limit: u32) -> Result<ToolOutput, ToolError> {
-    let sort = fdb::Sort::parse(sort).ok_or_else(|| ToolError::from("sort is name, modified, size or type"))?;
+    let sort = fdb::Sort::parse(sort).ok_or_else(|| ToolError::from("sort is name, modified, size, type or date"))?;
     let desc = match order {
         None | Some("asc") => false,
         Some("desc") => true,
@@ -357,6 +364,9 @@ pub(super) async fn search_files(ctx: &ToolCtx, a: SearchArgs) -> Result<ToolOut
             }
             if let Some(s) = &i.snippet {
                 v["snippet"] = json!(s);
+            }
+            if let Some(d) = &i.document {
+                v["document"] = json!({ "date": d.date, "correspondent": d.correspondent, "document_type": d.doc_type, "asn": d.asn });
             }
             if let Some(t) = i.trashed_at {
                 v["trashed"] = time(t);

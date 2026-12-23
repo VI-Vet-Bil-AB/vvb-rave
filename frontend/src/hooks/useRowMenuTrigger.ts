@@ -23,8 +23,15 @@ export function isMenuKey(e: { key: string; shiftKey: boolean }): boolean {
  * finger moves (a scroll or a swipe) or lifts first, and the click that may
  * follow it does not open the row (`swallowClick`). Phones that also send a
  * contextmenu event for the long press open the menu once.
+ *
+ * With `hold` (Settings → Mobile → Press and hold: Select, issue #166) the
+ * long press calls it instead, with a short vibration where the device has
+ * one; right-click and the menu keys still open the menu.
  */
-export function useRowMenuTrigger(open: ((at: MenuPoint, row: HTMLElement) => void) | undefined) {
+export function useRowMenuTrigger(
+  open: ((at: MenuPoint, row: HTMLElement) => void) | undefined,
+  hold?: (row: HTMLElement) => void,
+) {
   const row = useRef<HTMLElement | null>(null);
   // A finger is down (a long press may be coming).
   const touching = useRef(false);
@@ -32,11 +39,21 @@ export function useRowMenuTrigger(open: ((at: MenuPoint, row: HTMLElement) => vo
   const pressOpened = useRef(false);
   // The click that may follow that press is not a tap on the row.
   const swallowNext = useRef(false);
+  // A long press: select (with `hold`) or open the menu.
+  const pressed = useCallback(
+    (at: MenuPoint, el: HTMLElement) => {
+      if (hold) {
+        navigator.vibrate?.(10);
+        hold(el);
+      } else open?.(at, el);
+    },
+    [open, hold],
+  );
   const { handlers } = useLongPress((e) => {
     touching.current = false;
     pressOpened.current = true;
     swallowNext.current = true;
-    if (open && row.current) open({ x: e.clientX, y: e.clientY }, row.current);
+    if (row.current) pressed({ x: e.clientX, y: e.clientY }, row.current);
   });
 
   const onPointerDown = useCallback(
@@ -61,23 +78,25 @@ export function useRowMenuTrigger(open: ((at: MenuPoint, row: HTMLElement) => vo
 
   const onContextMenu = useCallback(
     (e: React.MouseEvent<HTMLElement>) => {
-      if (!open) return;
+      if (!open && !hold) return;
       e.preventDefault();
       // The long press already opened it (iOS sends no contextmenu; Android may, after).
       if (pressOpened.current) return;
+      const el = e.currentTarget;
+      // From the keyboard a browser may give no position: open it at the row.
+      const at = e.clientX === 0 && e.clientY === 0 ? rowMenuPoint(el) : { x: e.clientX, y: e.clientY };
       if (touching.current) {
         // Android's own long press came first: this is it.
         handlers.onPointerCancel();
         touching.current = false;
         pressOpened.current = true;
         swallowNext.current = true;
+        pressed(at, el);
+        return;
       }
-      const el = e.currentTarget;
-      // From the keyboard a browser may give no position: open it at the row.
-      const at = e.clientX === 0 && e.clientY === 0 ? rowMenuPoint(el) : { x: e.clientX, y: e.clientY };
-      open(at, el);
+      open?.(at, el);
     },
-    [open, handlers],
+    [open, hold, pressed, handlers],
   );
 
   /** Handles the menu keys; true when it did (the row's own keys are then skipped). */
@@ -98,7 +117,7 @@ export function useRowMenuTrigger(open: ((at: MenuPoint, row: HTMLElement) => vo
     return true;
   }, []);
 
-  const props = open
+  const props = open || hold
     ? {
         onContextMenu,
         onPointerDown,

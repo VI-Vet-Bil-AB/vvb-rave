@@ -20,7 +20,8 @@ import { runThemeSpreadTransition } from "@/lib/motion/theme-spread";
 import { cn } from "@/lib/utils";
 import { useComposeStore } from "@/stores/useComposeStore";
 import { useUiStore } from "@/stores/useUiStore";
-import { useUpdateDisplayPreferences } from "@/hooks/useDisplayPreferences";
+import { useDisplayPreferences, useUpdateDisplayPreferences } from "@/hooks/useDisplayPreferences";
+import { useNavDoubleClick } from "@/hooks/useNavDoubleClick";
 import { useOpenOldestUnread } from "@/hooks/useNavBadges";
 import { ConnectionStatus } from "@/components/shared/ConnectionStatus";
 import { useWsStatus } from "@/lib/ws-context";
@@ -189,6 +190,9 @@ export function NavRail() {
   const chatBadge = useChatNavBadge();
   const tasks = useTasksNavBadge();
   const openNextChangedBoard = useOpenNextChangedBoard();
+  // Settings → Reading: clicking Mail, Chat or Tasks again opens the next unread (off by default, #164).
+  const nextUnread = useDisplayPreferences().data?.nav_next_unread === true;
+  const doubleClick = useNavDoubleClick();
   // Files (FILES_ENABLED): only on servers that have them.
   const files = useFilesEnabled();
   // Notes (NOTES_ENABLED): likewise.
@@ -226,9 +230,10 @@ export function NavRail() {
             active={viewMode === "mail"}
             href={productHref("mail")}
             onClick={() => {
-              // From elsewhere: Mail as it was left. In Mail, unread mail: the oldest unread opens
-              // (repeated clicks work through it).
-              void ((mail.unread ?? 0) > 0 ? openOldestUnread() : Promise.resolve(false)).then((opened) => {
+              // From elsewhere: Mail as it was left. In Mail, with "open the next unread" on and
+              // unread mail: the oldest unread opens (repeated clicks work through it).
+              if (doubleClick("mail")) return;
+              void (nextUnread && (mail.unread ?? 0) > 0 ? openOldestUnread() : Promise.resolve(false)).then((opened) => {
                 if (!opened) setViewMode("mail");
               });
             }}
@@ -285,8 +290,10 @@ export function NavRail() {
             active={viewMode === "tasks"}
             href={productHref("tasks")}
             onClick={() => {
-              // Changed cards on shared boards: in Tasks, the next board with changes opens (repeated clicks go through them).
-              if (tasks.unread > 0 && openNextChangedBoard()) return;
+              // Changed cards on shared boards, with "open the next unread" on: in Tasks, the next
+              // board with changes opens (repeated clicks go through them).
+              if (doubleClick("tasks")) return;
+              if (nextUnread && tasks.unread > 0 && openNextChangedBoard()) return;
               setViewMode(viewMode === "tasks" ? "mail" : "tasks");
             }}
             badge={tasks.unread}
@@ -319,8 +326,10 @@ export function NavRail() {
               href={productHref("chat")}
               onClick={() => {
                 // From elsewhere: the chat list, no chat open (nothing read until one is picked).
-                // In chat, unread chats: the one waiting longest opens (repeated clicks work through them).
-                if (chatBadge.unread > 0 && openNextUnreadChat()) return;
+                // In chat, with "open the next unread" on and unread chats: the one waiting longest
+                // opens (repeated clicks work through them).
+                if (doubleClick("chat")) return;
+                if (nextUnread && chatBadge.unread > 0 && openNextUnreadChat()) return;
                 if (viewMode === "chat") setViewMode("mail");
                 else showChatList();
               }}

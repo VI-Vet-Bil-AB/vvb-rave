@@ -16,6 +16,8 @@ import { applyConversationView } from "@/lib/layoutPrefs";
 import { getI18nState, setLanguagePref } from "@/lib/i18n/runtime";
 import { isLanguagePref } from "@/lib/i18n/languages";
 import { DEFAULT_SHORTCUT_PRESET, isShortcutPreset, parseShortcutOverrides } from "@/lib/shortcuts/presets";
+import { parseLongPress } from "@/lib/rowMenu";
+import { useSelectHintSync } from "@/components/mail/SelectHint";
 
 function applyTheme(theme: ThemeMode) {
   const root = document.documentElement;
@@ -98,6 +100,15 @@ export function PreferencesLoader() {
   useEffect(() => {
     useUiStore.getState().setAfterDelete(afterDelete === "list" ? "list" : "next");
   }, [afterDelete]);
+
+  // Press and hold on a message row: its menu (default) or select it.
+  const longPress = data?.long_press;
+  useEffect(() => {
+    useUiStore.getState().setLongPress(parseLongPress(longPress));
+  }, [longPress]);
+
+  // The one-time phone hint "Tap the circle to select" (issue #166).
+  useSelectHintSync(data?.hint_select_seen);
 
   // Sender circles in the message list (phones on, wider layouts off by default).
   const listAvatarsPhone = data?.list_avatars_phone;

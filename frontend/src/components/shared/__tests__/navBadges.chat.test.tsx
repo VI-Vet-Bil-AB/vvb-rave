@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, within, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { createElement, type ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import { useUiStore } from "@/stores/useUiStore";
 import type { ChatRoom, ChatRoomsResponse } from "@/types/chat";
@@ -11,6 +11,7 @@ import type { ChatRoom, ChatRoomsResponse } from "@/types/chat";
 const room = (id: string, unread: number, extra: Partial<ChatRoom> = {}): ChatRoom =>
   ({ id, name: id, network: null, is_group: false, direct: true, unread, notifications: 0, ts: 1, last: null, avatar: null, ...extra }) as ChatRoom;
 const chat = vi.hoisted(() => ({ rooms: [] as unknown[], muted: [] as string[] }));
+const display = vi.hoisted(() => ({ nextUnread: true }));
 vi.mock("@/hooks/useChat", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/useChat")>()),
   useChatConnected: () => true,
@@ -21,7 +22,7 @@ vi.mock("@/hooks/useNavBadges", () => ({ useMailUnread: () => 0, useMarkAllMailR
 vi.mock("@/components/shared/CalendarNavBadge", () => ({ CalendarDot: () => null, useCalendarNavBadge: () => ({ state: null, label: "Calendar", items: [] }) }));
 vi.mock("@/hooks/useDisplayPreferences", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/hooks/useDisplayPreferences")>()),
-  useDisplayPreferences: () => ({ data: { mobile_nav_tabs: null, mobile_compose: "fab" } }),
+  useDisplayPreferences: () => ({ data: { mobile_nav_tabs: null, mobile_compose: "fab", nav_next_unread: display.nextUnread } }),
   useUpdateDisplayPreferences: () => ({ mutate: vi.fn() }),
 }));
 vi.mock("@/hooks/useMobileNav", () => ({ useMobileNav: () => ({ navigateTo: vi.fn() }) }));
@@ -43,8 +44,13 @@ beforeEach(() => {
   chat.muted = ["signal"];
   api.apiPost.mockReset();
   layout.mobile = false;
+  display.nextUnread = true;
+  // Clicks closer than 400 ms are a double-click (#164): the tests step the clock between clicks.
+  vi.useFakeTimers({ toFake: ["Date"] });
   act(() => useUiStore.setState({ viewMode: "mail", chatRoomId: null }));
 });
+afterEach(() => vi.useRealTimers());
+const later = () => vi.setSystemTime(Date.now() + 1000);
 
 describe("Chat icon badge", () => {
   it("sums the rooms that notify (not muted, low priority or a muted network), in the label too", () => {
@@ -94,9 +100,11 @@ describe("Chat icon tap", () => {
     const button = screen.getByRole("link", { name: "Chat, 3 unread" });
     fireEvent.click(button);
     expect(useUiStore.getState()).toMatchObject({ viewMode: "chat", chatRoomId: "old" });
+    later();
     fireEvent.click(button);
     expect(useUiStore.getState().chatRoomId).toBe("new");
     // Both still unread (read receipts not back): the next tap does not go back to "old".
+    later();
     fireEvent.click(button);
     expect(useUiStore.getState().chatRoomId).not.toBe("old");
   });
@@ -117,9 +125,11 @@ describe("Chat icon tap", () => {
     const tab = screen.getByRole("button", { name: "Chat, 1 unread" });
     fireEvent.click(tab);
     expect(useUiStore.getState()).toMatchObject({ viewMode: "chat", chatRoomId: null });
+    later();
     fireEvent.click(tab);
     expect(useUiStore.getState()).toMatchObject({ viewMode: "chat", chatRoomId: "lone" });
     // No other unread chat: the tab goes back to the list.
+    later();
     fireEvent.click(tab);
     expect(useUiStore.getState()).toMatchObject({ viewMode: "chat", chatRoomId: null });
   });
@@ -129,6 +139,56 @@ describe("Chat icon tap", () => {
     layout.mobile = true;
     renderWithIntl(withQuery(<BottomTabBar />, cache()));
     fireEvent.click(screen.getByRole("button", { name: "Chat" }));
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "chat", chatRoomId: null });
+  });
+});
+
+describe("Chat icon with \"Click again for the next unread\" off or a double-click (#164)", () => {
+  const cache = () => {
+    const qc = new QueryClient();
+    qc.setQueryData(CHAT_ROOMS_KEY, { rooms: chat.rooms, invites: 0 });
+    return qc;
+  };
+
+  it("off (the default): in chat the click opens no chat and goes back to Mail, as without unread chats", () => {
+    display.nextUnread = false;
+    chat.rooms = [room("old", 2, { ts: 10 })];
+    act(() => useUiStore.setState({ viewMode: "chat", chatRoomId: null }));
+    renderWithIntl(withQuery(<NavRail />, cache()));
+    fireEvent.click(screen.getByRole("link", { name: "Chat, 2 unread" }));
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "mail", chatRoomId: null });
+  });
+
+  it("off on the phone: the tab goes back to the chat list, no chat opens", () => {
+    display.nextUnread = false;
+    layout.mobile = true;
+    chat.rooms = [room("old", 2, { ts: 10 })];
+    act(() => useUiStore.setState({ viewMode: "chat", chatRoomId: "other" }));
+    renderWithIntl(withQuery(<BottomTabBar />, cache()));
+    fireEvent.click(screen.getByRole("button", { name: "Chat, 2 unread" }));
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "chat", chatRoomId: null });
+  });
+
+  it("on: a double-click from another view only shows the chat list (rail and phone)", () => {
+    chat.rooms = [room("dbl", 2, { ts: 10 })];
+    const { unmount } = renderWithIntl(withQuery(<NavRail />, cache()));
+    const button = screen.getByRole("link", { name: "Chat, 2 unread" });
+    fireEvent.click(button);
+    fireEvent.click(button);
+    expect(useUiStore.getState()).toMatchObject({ viewMode: "chat", chatRoomId: null });
+    // A real second click later does open it.
+    later();
+    fireEvent.click(button);
+    expect(useUiStore.getState().chatRoomId).toBe("dbl");
+    unmount();
+
+    layout.mobile = true;
+    act(() => useUiStore.setState({ viewMode: "mail", chatRoomId: null }));
+    renderWithIntl(withQuery(<BottomTabBar />, cache()));
+    const tab = screen.getByRole("button", { name: "Chat, 2 unread" });
+    fireEvent.click(tab);
+    vi.setSystemTime(Date.now() + 300);
+    fireEvent.click(tab);
     expect(useUiStore.getState()).toMatchObject({ viewMode: "chat", chatRoomId: null });
   });
 });

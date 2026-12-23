@@ -199,6 +199,8 @@
       "afterDeleteDescription": "Vad läsfönstret visar när du raderar det öppna meddelandet eller markerar det som skräppost, även med ett kortkommando.",
       "afterDeleteNext": "Öppna nästa meddelande",
       "afterDeleteList": "Tillbaka till meddelandelistan",
+      "navNextUnread": "Klicka igen för nästa olästa",
+      "navNextUnreadDescription": "När E-post, Chatt eller Uppgifter redan visas öppnar ett nytt klick på ikonen det äldsta olästa meddelandet, chatten som väntat längst eller nästa tavla med ändringar, och fler klick går igenom dem. Ett dubbelklick räknas som ett klick. Avstängt visar ikonen bara sin vy.",
       "snooze": "Snooza e-post",
       "snoozeDescription": "Snooza döljer e-post till senare; den kommer tillbaka oläst med en avisering.",
       "snoozeOpen": "Öppna Snoozade",
@@ -279,6 +281,10 @@
       "swipeActionsDescription": "När du sveper över ett meddelande i listan. Arkivera tar bort i stället om kontot saknar arkivmapp.",
       "swipeRight": "Svep åt höger",
       "swipeLeft": "Svep åt vänster",
+      "pressAndHold": "Tryck och håll",
+      "pressAndHoldDescription": "När du trycker och håller på ett meddelande i listan. Med Markera öppnar ett svep inställt på Meny fortfarande menyn.",
+      "pressAndHoldMenu": "Meny (fler åtgärder)",
+      "pressAndHoldSelect": "Markera",
       "swipeReader": "Svep i ett öppet meddelande",
       "swipeReaderDescription": "Föregående och nästa följer ordningen i listan som meddelandet öppnades från.",
       "swipeRightReader": "Svep åt höger i ett öppet meddelande",
@@ -812,7 +818,33 @@
       "signInNotHttps": "{name} är inte https (http bara till localhost)",
       "signInNoHost": "{name} saknar värd (är RAVE_DOMAIN tom?)",
       "files": "Filer",
-      "filesDescription": "{files} filer med {versions} versioner; {trash} i papperskorgen. Versioner och papperskorgen räknas in i kvoten."
+      "filesDescription": "{files} filer med {versions} versioner; {trash} i papperskorgen. Versioner och papperskorgen räknas in i kvoten.",
+      "editors": "Dokumentredigerare",
+      "editorsSetup": "Redigera i Filer",
+      "editorsBadgeOn": "Fungerar",
+      "editorsBadgeOff": "Av",
+      "editorsBadgeProblem": "Kontrollera inställningen",
+      "editorsBadgeRefused": "Avvisad",
+      "editorsOffDetail": "Filer erbjuder ingen Redigera. Ge redigerarna en egen adress (OFFICE_EDITOR_URL) för att slå på dem: RAVE_EDITORS=on i allt-i-ett-avbildningen, rave-admin editors enable i LXC-installationen eller avbildningen rave-office bredvid Rave.",
+      "editorsNoFilesDetail": "OFFICE_EDITOR_URL är satt ({url}), men Filer är avstängt (FILES_ENABLED), så det finns inget att redigera.",
+      "editorsRefusedDetail": "OFFICE_EDITOR_URL används inte: {reason}.",
+      "editorsOnDetail": "Filer erbjuder Redigera och öppnar redigerarna från {url}, en egen adress.",
+      "editorsServer": "Från Raves server",
+      "editorsServerOk": "Redigerarna svarar där. Bara de här sidorna får visa dem: {origins}.",
+      "editorsServerOkNoFrame": "Redigerarna svarar där.",
+      "editorsServerStatus": "Adressen svarar HTTP {status}, inte redigerarna: leder den till redigerarnas port?",
+      "editorsServerFailed": "Inget svar ({error}). Det kan vara i sin ordning när bara dina webbläsare når adressen (en proxy eller DNS som Raves server inte använder): det är kontrollen från den här webbläsaren som räknas.",
+      "editorsBrowser": "Från den här webbläsaren",
+      "editorsBrowserChecking": "Kontrollerar…",
+      "editorsBrowserOk": "Den här webbläsaren når redigerarna, och de låter den här sidan visa dem.",
+      "editorsBrowserFailed": "Inget svar inom 10 sekunder. Antingen når den här webbläsaren inte {url} (DNS, proxyn, en port som inte är publicerad eller är blockerad), eller så låter redigerarna inte den här sidan ({origin}) visa dem (RAVE_ORIGIN där redigerarna körs).",
+      "editorsBrowserMixed": "Rave använder https och redigerarna vanlig http: webbläsare blockerar en http-sida inuti en https-sida. Ge redigerarna en https-adress också.",
+      "editorsBrowserNotAllowed": "Inget svar: redigerarna låter bara {origins} visa dem, inte den här sidan ({origin}). Lägg till den här adressen i RAVE_ORIGIN där redigerarna körs.",
+      "editorsBrowserNoProbe": "Redigerarnas avbildning är äldre och saknar kontrollsida: öppna ett dokument i Filer för att prova dem.",
+      "editorsCheckAgain": "Kontrollera igen",
+      "editorsAnswers": "Svarar",
+      "editorsNoAnswer": "Inget svar",
+      "editorsNotChecked": "Inte kontrollerad"
     },
     "sessions": {
       "title": "Sessioner",
@@ -1411,6 +1443,11 @@
         "description": "Öppna nästa meddelande eller gå tillbaka till listan",
         "keywords": "radera, ta bort, skräppost, spam, nästa, lista, stäng"
       },
+      "navNextUnread": {
+        "label": "Klicka igen för nästa olästa",
+        "description": "Ett nytt klick på E-post, Chatt eller Uppgifter öppnar nästa olästa",
+        "keywords": "nästa olästa, e-postikonen, öppna äldsta olästa, tryck igen, klicka igen, chattikonen, uppgiftsikonen, dubbelklick"
+      },
       "quickFilters": {
         "label": "Snabbfilter",
         "description": "Knappar ovanför meddelandelistan: olästa, stjärnmärkta, bilagor",
@@ -1435,6 +1472,11 @@
         "label": "Svepåtgärder",
         "description": "När du sveper över ett meddelande i listan",
         "keywords": "svep, svepa, gest, arkivera, telefon, mobil, meny, långtryck, hålla ned, fler åtgärder, högerklick"
+      },
+      "pressAndHold": {
+        "label": "Tryck och håll",
+        "description": "När du trycker och håller på ett meddelande i listan",
+        "keywords": "långtryck, tryck och håll, hålla ned, markera, välja, markeringsläge, flera, telefon, mobil, meny, long press, select"
       },
       "swipeReader": {
         "label": "Svep i ett öppet meddelande",
@@ -1881,6 +1923,11 @@
         "description": "Sökbara PDF:er av skanningarna som redan finns i Filer",
         "keywords": "make existing scans searchable, gör befintliga skanningar sökbara, befintliga filer, gamla skanningar, sökbar pdf, ocr, textlager"
       },
+      "scanFolders": {
+        "label": "Skanningsmappar",
+        "description": "Mappar och taggar för skanningar, och genvägar på appikonen",
+        "keywords": "skanningsmappar, skanna, skanning, förval, genväg, genvägar, privat, företag, tagg, hemskärm"
+      },
       "activityLog": {
         "label": "Aktivitetslogg",
         "description": "Vad Rave gjort åt dig: hämtningar, rensning och flyttar i dina andra konton",
@@ -2150,6 +2197,31 @@
         "label": "Lägg till en utgående server (SMTP)",
         "description": "En adress som skickar via Mailgun, din leverantör eller en annan SMTP-server",
         "keywords": "smtp, utgående server, skicka via, skicka som, extern smtp, lägg till server"
+      },
+      "filesRetention": {
+        "label": "Bevarandelås",
+        "description": "Mappar som behåller sina filer i flera år",
+        "keywords": "bevarande, behåll i år, bokföring, redovisning, arkiv, kvitton, lås, arkivering, retention, keep for years, bookkeeping"
+      },
+      "filesDuplicates": {
+        "label": "Dubbletter",
+        "description": "Samma fil tillagd två gånger",
+        "keywords": "dubblett, samma fil, kopia, finns redan, duplicate"
+      },
+      "filesViews": {
+        "label": "Sparade vyer",
+        "description": "Sökningar i Filer sparade under ett namn",
+        "keywords": "sparad vy, sparad sökning, smart mapp, virtuell mapp, filter, saved view"
+      },
+      "documentFields": {
+        "label": "Dokumentfält",
+        "description": "Dokumenttyper, korrespondenter och egna fält",
+        "keywords": "paperless, dokumenttyp, korrespondent, egna fält, asn, arkivnummer, faktura, kvitto, belopp, datum"
+      },
+      "documentRules": {
+        "label": "Dokumentregler",
+        "description": "Sätt fält, etiketter eller flytta nya filer automatiskt",
+        "keywords": "paperless, regler, automatiskt, matchning, arbetsflöde, faktura, kvitto"
       }
     },
     "mailbox": {
@@ -2768,7 +2840,14 @@
       "revokeAndRemoveUser": "Återkalla och ta bort användare",
       "invitationRevokedUserRemoved": "Inbjudan till {login} återkallad och användarkontot borttaget.",
       "invitationRevokedUserKept": "Inbjudan för {login} återkallad. Användarkontot behölls eftersom det har använts (loggat in eller har data).",
-      "invitationRevokedUserKeptUnchecked": "Inbjudan för {login} återkallad. Användarkontot behölls eftersom Rave inte kunde kontrollera om det har använts."
+      "invitationRevokedUserKeptUnchecked": "Inbjudan för {login} återkallad. Användarkontot behölls eftersom Rave inte kunde kontrollera om det har använts.",
+      "retentionLocks": "Bevarandelås",
+      "retentionLocksTitle": "Bevarandelås för {login}",
+      "retentionLocksDescription": "Mappar som behåller sina filer i ett antal år. När ett lås hävs kan användaren radera filerna igen; hen ser det i sin aktivitetslogg.",
+      "retentionLocksEmpty": "Ingen mapp har ett bevarandelås.",
+      "liftRetention": "Häv",
+      "confirmLiftRetention": "Häva bevarandelåset på {path} för {login}? Filerna kan då raderas.",
+      "retentionLiftedToast": "Bevarandelåset på {path} är hävt"
     },
     "appTokens": {
       "title": "Apptoken",
@@ -3507,6 +3586,120 @@
       "searchablePdf": "Gör skanningar sökbara",
       "searchablePdfHint": "När Rave läser texten i en skanning eller ett foto av ett dokument sparas den som en PDF som du kan söka i och kopiera text från, som en ny version: sidorna ser likadana ut, med texten på dem. Ett foto blir en PDF (kvitto.jpg blir kvitto.pdf). Originalet finns kvar som versionen före och sparas för gott; återställ den för att få tillbaka det. Gäller filer som läggs till eller ändras efter att detta slagits på.",
       "searchablePdfNoOcr": "Kräver textigenkänning (OCR), som är avstängd på den här servern: inget görs förrän en administratör slår på den.",
+      "scanFolders": {
+        "title": "Skanningsmappar",
+        "description": "Dit en skanning går med ett tryck, till exempel Privat och Företag: en mapp i Mina filer och, om du vill, en tagg på varje fil i skanningen.",
+        "add": "Lägg till skanningsmapp",
+        "empty": "Inga skanningsmappar än. Lägg till en för att spara skanningar i en mapp med ett tryck.",
+        "full": "Högst {max} skanningsmappar",
+        "moveUp": "Flytta upp {name}",
+        "moveDown": "Flytta ned {name}",
+        "edit": "Redigera {name}",
+        "remove": "Ta bort {name}",
+        "folderGone": "Mappen är borttagen: välj en annan",
+        "appHint": "I Android-appen är varje skanningsmapp också en genväg på appikonen (håll inne): den skannar direkt till mappen, och du kan dra den till hemskärmen.",
+        "addTitle": "Lägg till skanningsmapp",
+        "editTitle": "Redigera skanningsmapp",
+        "name": "Namn",
+        "namePlaceholder": "Privat",
+        "folder": "Mapp",
+        "tag": "Tagg",
+        "noTag": "Ingen tagg",
+        "newTag": "Ny tagg…",
+        "newTagName": "Namn på den nya taggen",
+        "createTag": "Skapa",
+        "tagHint": "Läggs på varje fil i en skanning som sparas här.",
+        "chooseFolder": "Mapp för skanningar",
+        "useFolder": "Använd den här mappen"
+      },
+      "archive": "Bokföring och arkiv",
+      "retention": "Bevarandelås",
+      "retentionHint": "Mappar som behåller sina filer i ett antal år. Ställ in det i en mapps detaljer (Behåll filer…).",
+      "retentionNone": "Ingen mapp har ett bevarandelås.",
+      "retentionSince": "sedan {date}",
+      "retentionInTrash": "i papperskorgen",
+      "duplicates": "Dubbletter",
+      "duplicatesHint": "När du laddar upp eller sparar en fil som redan finns i Filer (samma innehåll) säger Rave var den ligger och frågar innan en andra kopia läggs till. Filterregler och importer hoppar över sådana filer och räknar dem. Via WebDAV sparas en kopia som du ber om, som på vilken disk som helst.",
+      "views": "Sparade vyer",
+      "viewsHint": "Sökningar i Filer sparade under ett namn, i Filers sidofält. Spara en med bokmärket bredvid sökfältet i Filer.",
+      "viewsNone": "Inga sparade vyer än.",
+      "docFields": {
+        "title": "Dokumentfält",
+        "description": "Dokumenttyper, korrespondenter och egna fält som beskriver dina dokument, som i Paperless. Sätt dem i en fils detaljer, eller på flera filer från markeringen. Sök med type:, correspondent:, field:, asn:, amount> och date:.",
+        "types": "Dokumenttyper",
+        "correspondents": "Korrespondenter",
+        "fields": "Egna fält",
+        "fieldsHint": "Fält du själv bestämmer, som fakturanummer, belopp eller förfallodatum.",
+        "rules": "Dokumentregler",
+        "rulesHint": "När en fil läggs till och dess text har lästs sätter varje regel vars villkor uppfylls sina fält, etiketter eller flyttar filen, i den här ordningen. Filer som redan finns ändras inte.",
+        "noTypes": "Inga dokumenttyper än.",
+        "noCorrespondents": "Inga korrespondenter än. De läggs också till när du skriver en ny på en fil.",
+        "noFields": "Inga egna fält än.",
+        "noRules": "Inga regler än.",
+        "newType": "Ny dokumenttyp",
+        "newCorrespondent": "Ny korrespondent",
+        "newField": "Nytt fält",
+        "add": "Lägg till",
+        "rename": "Nytt namn",
+        "renameItem": "Byt namn på {name}",
+        "deleteItem": "Ta bort {name}",
+        "count": "{count, plural, one {# fil} other {# filer}}",
+        "confirmDelete": "Ta bort {name}? {count, plural, one {# fil behåller} other {# filer behåller}} sina andra fält.",
+        "confirmDeleteField": "Ta bort fältet {name} och dess värden på {count, plural, one {# fil} other {# filer}}?",
+        "confirmDeleteRule": "Ta bort regeln {name}?",
+        "kind": "Sort",
+        "currency": "Valuta",
+        "options": "Alternativ, ett per rad",
+        "optionsOf": "Alternativ för {name}, ett per rad",
+        "newRule": "Ny regel",
+        "editRule": "Redigera regel",
+        "saveRule": "Spara regeln",
+        "ruleOn": "{name} på",
+        "moveUp": "Flytta upp",
+        "moveDown": "Flytta ner",
+        "conditions": "Villkor",
+        "actions": "Åtgärder",
+        "matchMode": "Vilka villkor",
+        "matchAll": "alla måste gälla",
+        "matchAny": "något gäller",
+        "addCondition": "Lägg till villkor",
+        "addAction": "Lägg till åtgärd",
+        "removeCondition": "Ta bort villkoret",
+        "removeAction": "Ta bort åtgärden",
+        "condition": "Villkor",
+        "action": "Åtgärd",
+        "value": "Värde",
+        "fieldValue": "Fältets värde",
+        "choose": "Välj…",
+        "chooseFolder": "Välj mapp",
+        "useFolder": "Använd den här mappen",
+        "yes": "Ja",
+        "no": "Nej",
+        "stop": "Stanna här: senare regler körs inte på en fil som den här regeln träffade",
+        "kinds": {
+          "string": "Text",
+          "number": "Tal",
+          "monetary": "Belopp",
+          "date": "Datum",
+          "boolean": "Ja/nej",
+          "url": "Webbadress",
+          "select": "Val"
+        },
+        "cond": {
+          "text": "Texten innehåller",
+          "name": "Namnet innehåller",
+          "regex": "Texten matchar (reguljärt uttryck)",
+          "sender": "E-postens avsändare innehåller",
+          "folder": "Lagd i mappen"
+        },
+        "act": {
+          "type": "Sätt dokumenttyp",
+          "correspondent": "Sätt korrespondent",
+          "tag": "Lägg till etikett",
+          "move": "Flytta till mapp",
+          "field": "Sätt fält"
+        }
+      },
       "existing": "Gör befintliga skanningar sökbara",
       "existingHint": "Skanningar och foton av dokument som redan finns i Filer: var och en får en sökbar PDF som ny version, i bakgrunden.",
       "existingButton": "Starta",
@@ -3556,7 +3749,8 @@
         "quiet": "Tysta kontroller",
         "invitations": "Inbjudningar",
         "calendarMail": "Kalendersvar",
-        "newAccess": "Ny åtkomst"
+        "newAccess": "Ny åtkomst",
+        "fileRetention": "Bevarandelås"
       },
       "triggers": {
         "auto": "automatiskt",
@@ -3565,7 +3759,8 @@
         "retry": "nytt försök",
         "resume": "återupptaget",
         "localMove": "du flyttade det här",
-        "settings": "kontoinställningar"
+        "settings": "kontoinställningar",
+        "admin": "en administratör"
       },
       "outcomes": {
         "ok": "Klart",
@@ -3617,7 +3812,11 @@
         "calendarRefused": "{method} inte från rätt avsändare, ignorerat",
         "calendarStale": "{method} äldre än kalendern, ignorerat",
         "calendarIgnored": "{method} ignorerat",
-        "newAccess": "Typ: {kind}"
+        "newAccess": "Typ: {kind}",
+        "retentionSet": "Behåll filer i {years, plural, one {# år} other {# år}}",
+        "retentionChanged": "Från {from} till {to} år",
+        "retentionOff": "Avstängt (var {from} år)",
+        "retentionLifted": "Hävt av en administratör (var {from} år)"
       },
       "retention": {
         "title": "Historik",
@@ -3763,7 +3962,10 @@
     "noReplyIn": "Inget svar på {days, plural, one {# dag} other {# dagar}}",
     "muted": "Tystad",
     "mutedHint": "Tystad: nya svar hoppar över inkorgen",
-    "followUpWaiting": "Påminnelse {time} om inget svar"
+    "followUpWaiting": "Påminnelse {time} om inget svar",
+    "circleHint": "Tryck på cirkeln för att markera",
+    "circleHintHold": "Tryck på cirkeln eller håll inne för att markera",
+    "circleHintHide": "Dölj tipset"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Radera meddelandet för gott? Det går inte att ångra.} other {Radera de # meddelandena för gott? Det går inte att ångra.}}",
@@ -3870,7 +4072,11 @@
     "noteWaiting": "Du får en påminnelse {time} om ingen svarar."
   },
   "tags": {
+    "createNamed": "Skapa etiketten ”{name}”",
+    "filterLabel": "Sök eller skapa en etikett",
+    "filterPlaceholder": "Sök eller skapa en etikett…",
     "localOnly": "E-postservern tillåter inte etiketter (IMAP-nyckelord) i den här mappen. Etiketten sparas bara i Rave; andra e-postprogram ser den inte.",
+    "noMatches": "Inga etiketter matchar",
     "noTagsYet": "Inga etiketter än",
     "tags": "Etiketter"
   },
@@ -3889,6 +4095,7 @@
       "cc": "Kopia:",
       "via": "via <name>{account}</name>",
       "undisclosed": "dolda mottagare",
+      "received": "Mottaget {date}",
       "date": "Datum:",
       "subject": "Ämne:"
     },
@@ -4808,7 +5015,12 @@
       "mailImportGone": "Filen finns inte kvar. Välj den igen.",
       "mailImportNoRoom": "Det finns inte plats för det här: på serverns disk för filen, eller i din brevlåda för e-posten i den.",
       "mailImportBusy": "En annan e-postimport pågår. Bara en körs åt gången; stoppa den eller vänta tills den är klar.",
-      "mailImportUpload": "Uppladdningen gick inte igenom. Välj filen igen för att fortsätta där den stannade."
+      "mailImportUpload": "Uppladdningen gick inte igenom. Välj filen igen för att fortsätta där den stannade.",
+      "filesDuplicate": "Finns redan i Filer: {detail}",
+      "filesRetained": "Ett bevarandelås behåller detta till {detail}: det kan inte raderas eller flyttas ut ur sin mapp innan dess.",
+      "filesRetentionFolderOnly": "Bara en mapp kan behålla sina filer i ett antal år.",
+      "docNameTaken": "”{detail}” finns redan i listan.",
+      "docAsnTaken": "Det ASN:et finns redan på ”{detail}”."
     }
   },
   "compose": {
@@ -6915,7 +7127,11 @@
       "busy": "En skanning är redan öppen.",
       "unsupported": "Den här telefonen kan inte skanna (ingen kameraapp).",
       "tooLarge": "Skanningen är för stor (högst 50 MB).",
-      "failed": "Skanningen kunde inte läsas. Försök igen."
+      "failed": "Skanningen kunde inte läsas. Försök igen.",
+      "presets": "Skanningsmappar",
+      "anotherFolder": "Annan mapp",
+      "saveTo": "Spara i {name}",
+      "taggedWith": "Taggas {tag}"
     },
     "searchable": {
       "make": "Gör sökbar",
@@ -6973,7 +7189,10 @@
       "modified": "Ändrad",
       "size": "Storlek",
       "type": "Typ",
-      "actions": "Åtgärder"
+      "actions": "Åtgärder",
+      "docDate": "Datum",
+      "correspondent": "Korrespondent",
+      "docType": "Dokumenttyp"
     },
     "types": {
       "folder": "Mapp",
@@ -7123,7 +7342,11 @@
       "conflictMessage": "”{name}” finns redan. Vad ska hända med den, och med andra namn som redan är upptagna i den här uppladdningen?",
       "conflictSkip": "Hoppa över dem",
       "conflictVersion": "Ny version",
-      "conflictRename": "Behåll båda"
+      "conflictRename": "Behåll båda",
+      "alreadyIn": "Finns redan i Filer: {path}",
+      "openExisting": "Öppna",
+      "uploadAnyway": "Ladda upp ändå",
+      "someDuplicates": "{count, plural, one {# fil finns redan i Filer} other {# filer finns redan i Filer}}"
     },
     "search": {
       "placeholder": "Sök filer",
@@ -7136,7 +7359,8 @@
         "content": "Ett ord i filens text",
         "in": "I en mapp (dess sökväg), eller i papperskorgen",
         "size": "Större eller mindre än en storlek (k, M, G)",
-        "date": "Ändrad efter eller före ett datum"
+        "date": "Ändrad efter eller före ett datum",
+        "sort": "Ordningen på resultaten (newest, oldest, name, largest, smallest, type)"
       }
     },
     "shownOf": "{shown} av {total}",
@@ -7250,7 +7474,8 @@
         "unsafePath": "en sökväg utanför arkivet (avvisad)",
         "encrypted": "krypterad",
         "link": "en länk",
-        "failed": "misslyckades"
+        "failed": "misslyckades",
+        "duplicate": "finns redan i Filer (samma innehåll)"
       },
       "connectedDrive": "Google Drive är anslutet för {email}. Du kan importera nu.",
       "noDriveGranted": "Google gav inte åtkomst till Drive. Anslut igen och kryssa i rutan för dina Google Drive-filer.",
@@ -7382,7 +7607,82 @@
     "linkToFile": "{count, plural, =0 {Länka till filen} one {Länka till filen} other {Länka till filerna}}",
     "linkToFileHint": "En länk till filen i Filer öppnar den som den är då, även efter senare ändringar; Bifoga sparar filen i anteckningen som den är nu",
     "pickFile": "Välj en fil i Filer",
-    "pickConfirm": "Välj"
+    "pickConfirm": "Välj",
+    "tagFailed": "Uppladdad, men taggen kunde inte läggas till: {error}",
+    "saveAnyway": "Spara ändå",
+    "keptByRetention": "{count, plural, one {# objekt ligger kvar i papperskorgen: ett bevarandelås behåller det} other {# objekt ligger kvar i papperskorgen: ett bevarandelås behåller dem}}",
+    "retention": {
+      "title": "Bevarandelås",
+      "none": "Inget bevarandelås",
+      "keptYears": "{years, plural, one {Behåller filer i # år} other {Behåller filer i # år}}",
+      "set": "Behåll filer…",
+      "change": "Ändra",
+      "lockedHint": "Filer här kan inte raderas eller flyttas ut ur mappen förrän vid slutet av året de lades till, plus de här åren. Byta namn och nya versioner går bra.",
+      "heldUntil": "Behålls av ett bevarandelås till {date}",
+      "dialogTitle": "Bevarandelås för {name}",
+      "dialogDescription": "Behåll det som ligger i mappen, undermappar också, i ett antal år, som bokföringsregler kräver.",
+      "off": "Inget bevarandelås",
+      "keepFor": "Behåll filer i ett antal år",
+      "years": "År (1 till 30)",
+      "rules": "Varje fil behålls till slutet av året den lades till, plus de här åren: ett kvitto som lades till i mars 2026 med 7 år behålls till och med 2033. Fram till dess kan den inte raderas, flyttas ut ur mappen eller få äldre versioner borttagna. Byta namn och nya versioner går bra.",
+      "shorterNeedsPassword": "Kortare tid eller inget lås kräver ditt lösenord igen, och ändringen syns i din aktivitetslogg.",
+      "setToast": "{name} behåller sina filer i {years, plural, one {# år} other {# år}}",
+      "offToast": "Bevarandelåset på {name} är avstängt",
+      "reauthTitle": "Bekräfta att det är du",
+      "reauthDescription": "Ange ditt lösenord igen, och ditt andra steg om du har ett, för att behålla filer kortare tid. Du blir inte tillfrågad igen på tio minuter."
+    },
+    "views": {
+      "title": "Sparade vyer",
+      "save": "Spara som vy",
+      "saveTitle": "Spara sökningen som vy",
+      "saveDescription": "Vyn visas i Filers sidofält på alla dina enheter och visar det som matchar sökningen när du öppnar den.",
+      "name": "Namn",
+      "namePlaceholder": "Kvitton 2026",
+      "sort": "Ordning",
+      "sorts": {
+        "relevance": "Bästa träff först",
+        "name": "Namn (A till Ö)",
+        "newest": "Nyaste först",
+        "oldest": "Äldsta först",
+        "largest": "Största först",
+        "smallest": "Minsta först",
+        "type": "Efter typ"
+      },
+      "search": "Sökning:",
+      "folderHint": "Lägg in:Mapp/Undermapp i sökningen för att begränsa vyn till en mapp.",
+      "saved": "Vyn ”{name}” sparad",
+      "remove": "Ta bort {name}"
+    },
+    "document": {
+      "title": "Dokument",
+      "date": "Datum",
+      "dateHint": "Inte satt: listor visar när den lades till.",
+      "dateAuto": "Läst ur texten.",
+      "readDate": "Läs datumet ur texten",
+      "noDateFound": "Inget datum hittades i filens text.",
+      "correspondent": "Korrespondent",
+      "type": "Dokumenttyp",
+      "none": "Ingen",
+      "asn": "ASN",
+      "asnHint": "Arkivnummer: numret på papperskopian",
+      "asnInvalid": "ASN är ett heltal från 1.",
+      "nextAsn": "Nästa lediga nummer",
+      "addField": "Lägg till fält",
+      "removeField": "Ta bort {name}",
+      "notes": "Anteckningar",
+      "notePlaceholder": "Skriv en anteckning…",
+      "addNote": "Lägg till anteckning",
+      "deleteNote": "Ta bort anteckningen",
+      "noteBy": "{author}, {date}",
+      "agent": "en agent",
+      "bulk": "Dokument",
+      "bulkHint": "Sätt dokumenttyp, korrespondent eller datum på de valda filerna",
+      "bulkTitle": "Dokumentfält för {count, plural, one {# fil} other {# filer}}",
+      "bulkDone": "{count, plural, one {# fil} other {# filer}} uppdaterade",
+      "keep": "Behåll",
+      "clear": "Rensa",
+      "apply": "Verkställ"
+    }
   },
   "imageMenu": {
     "label": "Bild",

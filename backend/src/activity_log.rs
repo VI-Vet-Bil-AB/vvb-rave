@@ -56,6 +56,9 @@ pub mod source {
     /// badge tokens (id: '', the token's name as the folder;
     /// `crate::auth::new_access`).
     pub const ACCESS: &str = "access";
+    /// Files (id: '', the folder's path as the folder): changes to a
+    /// folder's retention lock (`crate::files::retention_lock`).
+    pub const FILES: &str = "files";
 }
 
 /// Jobs.
@@ -81,6 +84,9 @@ pub mod kind {
     /// Something new may get in without the password: a token, an app
     /// password or a connection was made.
     pub const NEW_ACCESS: &str = "new_access";
+    /// A folder's retention lock set, changed, turned off or lifted by an
+    /// administrator.
+    pub const FILE_RETENTION: &str = "file_retention";
     // "quiet": uneventful automatic checks, one row per hour
     // (`db::activity_log::note_quiet`).
 }
@@ -101,6 +107,8 @@ pub mod trigger {
     pub const LOCAL_MOVE: &str = "local_move";
     /// Saving the account's settings (e.g. fetch the last N days).
     pub const SETTINGS: &str = "settings";
+    /// A server administrator (a folder's retention lock lifted).
+    pub const ADMIN: &str = "admin";
 }
 
 pub mod outcome {

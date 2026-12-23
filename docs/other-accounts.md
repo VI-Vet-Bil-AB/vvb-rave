@@ -381,7 +381,11 @@ message refused for itself after DATA stays at the source and is listed as not d
 server's reply. Dovecot then delivers
 it exactly like mail that arrived by SMTP: your active Sieve script, quota, `duplicate` checks and
 push notifications all apply. Remote spam is still put straight into Junk (with APPEND) whenever
-Rave has your login, so your filters do not pull it back into the Inbox.
+Rave has your login, so your filters do not pull it back into the Inbox. The arrival time here,
+which the message list sorts by, is when Rave delivered it (LMTP carries no other): new mail is
+fetched within minutes, but older mail fetched later is listed at the time it was fetched, or by
+its *Date* header when that is more than five days earlier (see
+[Mail](mail.md#reading-and-writing)).
 
 Without LMTP, Rave uses IMAP APPEND into INBOX (or Junk). It keeps the original arrival time
 (INTERNALDATE) and the `\Seen`, `\Flagged` and `\Answered` flags. Server-side Sieve scripts do

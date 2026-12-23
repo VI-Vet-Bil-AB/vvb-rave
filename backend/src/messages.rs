@@ -62,6 +62,37 @@ fn is_pgp_mime(raw_headers: &str) -> bool {
         }
 }
 
+/// A parsed Date header as ISO 8601 with its own offset.
+fn iso_date(d: &mail_parser::DateTime) -> String {
+    let sign = if d.tz_before_gmt { '-' } else { '+' };
+    format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{}{:02}:{:02}",
+        d.year, d.month, d.day, d.hour, d.minute, d.second, sign, d.tz_hour, d.tz_minute)
+}
+
+/// How far apart the sent and received times must be before the reading
+/// pane shows both.
+const RECEIVED_SHOWN_AFTER_SECS: i64 = 30 * 60;
+
+/// The reading pane's dates (#163): when the message was sent (its Date
+/// header in `raw_headers`; the list's date `listed` when it has none or
+/// none that parses) and, when the list's time `listed_epoch` (the arrival,
+/// `db::messages::effective_date_epoch`) is more than half an hour from it,
+/// when it was received, in UTC.
+fn sent_and_received(raw_headers: &str, listed: &str, listed_epoch: i64) -> (String, Option<String>) {
+    let raw = format!("{}\r\n\r\n", raw_headers.trim_end());
+    let sent = mail_parser::MessageParser::default()
+        .parse_headers(raw.as_bytes())
+        .and_then(|p| p.date().filter(|d| d.is_valid() && d.year >= 1970).map(|d| (iso_date(d), d.to_timestamp())));
+    let Some((sent, sent_epoch)) = sent else {
+        return (listed.to_string(), None);
+    };
+    let received = (listed_epoch > 0 && (listed_epoch - sent_epoch).abs() > RECEIVED_SHOWN_AFTER_SECS)
+        .then(|| chrono::DateTime::from_timestamp(listed_epoch, 0))
+        .flatten()
+        .map(|at| at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true));
+    (sent, received)
+}
+
 /// Builds a fallback `CachedMessage` by parsing `raw_headers` directly, used
 /// when the message header hasn't been synced into the messages table yet
 /// (e.g. DB was cleared and sync is still running).
@@ -80,11 +111,7 @@ fn build_synthetic_message(uid: u32, folder: &str, raw_headers: &str, attachment
             _ => None,
         })
         .unwrap_or_default();
-    let date = parsed.as_ref().and_then(|p| p.date()).map(|d| {
-        let sign = if d.tz_before_gmt { '-' } else { '+' };
-        format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}{}{:02}:{:02}",
-            d.year, d.month, d.day, d.hour, d.minute, d.second, sign, d.tz_hour, d.tz_minute)
-    }).unwrap_or_default();
+    let date = parsed.as_ref().and_then(|p| p.date()).map(iso_date).unwrap_or_default();
 
     db::messages::CachedMessage {
         uid,
@@ -466,6 +493,7 @@ pub(crate) async fn read(
         crate::unsubscribe::parse(&raw_headers)
     };
 
+    let (date, received) = sent_and_received(&raw_headers, &msg.date, msg.date_epoch);
     Ok(MessageDetailResponse {
         uid: msg.uid,
         folder_id: resp_cipher.encrypt(&msg.folder),
@@ -475,7 +503,8 @@ pub(crate) async fn read(
         from_name: msg.from_name,
         to_addresses: parse_address_list(&msg.to_addresses),
         cc_addresses: parse_address_list(&msg.cc_addresses),
-        date: msg.date,
+        date,
+        received,
         flags: parse_flags(&msg.flags),
         has_attachments: msg.has_attachments,
         html: body_html,
@@ -728,5 +757,42 @@ mod pgp_mime_cache_tests {
         assert!(!is_pgp_mime("Content-Type: multipart/signed; protocol=\"application/pkcs7-signature\"; boundary=\"b\""));
         assert!(!is_pgp_mime("Subject: Hi"));
         assert!(!is_pgp_mime(""));
+    }
+}
+
+#[cfg(test)]
+mod reading_pane_date_tests {
+    use super::sent_and_received;
+
+    const HEADERS: &str = "From: carol@example.com\r\nDate: Tue, 8 Dec 2026 15:02:00 +0100\r\nSubject: Hi\r\n";
+
+    /// Held up on the way (#163): the reading pane shows when it was sent
+    /// and, apart from that, when it arrived (the time the list shows).
+    #[test]
+    fn a_delayed_message_shows_sent_and_received() {
+        let arrived = chrono::DateTime::parse_from_rfc3339("2026-12-09T01:31:00Z").unwrap().timestamp();
+        let (sent, received) = sent_and_received(HEADERS, "Wed, 9 Dec 2026 01:31:00 +0000", arrived);
+        assert_eq!(sent, "2026-12-08T15:02:00+01:00");
+        assert_eq!(received.as_deref(), Some("2026-12-09T01:31:00Z"));
+    }
+
+    #[test]
+    fn a_prompt_message_shows_only_when_it_was_sent() {
+        let sent_at = chrono::DateTime::parse_from_rfc3339("2026-12-08T14:02:00Z").unwrap().timestamp();
+        let (sent, received) = sent_and_received(HEADERS, "Tue, 8 Dec 2026 14:12:00 +0000", sent_at + 10 * 60);
+        assert_eq!(sent, "2026-12-08T15:02:00+01:00");
+        assert_eq!(received, None, "ten minutes apart");
+        // Within half an hour either way (a sender's clock ahead).
+        assert_eq!(sent_and_received(HEADERS, "", sent_at - 30 * 60).1, None);
+        assert!(sent_and_received(HEADERS, "", sent_at - 30 * 60 - 1).1.is_some());
+    }
+
+    /// No Date header, or none that parses: the list's date, nothing more.
+    #[test]
+    fn without_a_date_header_the_list_date() {
+        let listed = "Wed, 9 Dec 2026 01:31:00 +0000";
+        assert_eq!(sent_and_received("From: carol@example.com\r\n", listed, 1), (listed.to_string(), None));
+        assert_eq!(sent_and_received("Date: whenever\r\n", listed, 1), (listed.to_string(), None));
+        assert_eq!(sent_and_received("", listed, 1), (listed.to_string(), None));
     }
 }

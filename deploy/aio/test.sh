@@ -48,6 +48,13 @@
 #   the user's chat account; `docker stop` within Docker's default 10 s; chat off
 #   again stops it all and keeps /data/chat.
 # Full image: every bridge; otherwise the same tests.
+# Phase 2c, document editors: off by default (no nginx); in the full image
+#   RAVE_EDITORS=on serves them on 3104 (published as their own address,
+#   OFFICE_EDITOR_URL) as rave-editors without capabilities: the bridge page
+#   framed only by Rave's origin, the check page and the bundled fonts,
+#   Rave offers them and its Status reports them; killed, they start
+#   again; Rave's own address for them is refused. In the default image
+#   RAVE_EDITORS=on is ignored with a note pointing to :full.
 # Phase 3, supervision: Dovecot killed inside, the container ends and its
 #   restart policy brings it back healthy; `docker stop` ends it with status 0
 #   within Docker's default 10 s.
@@ -688,6 +695,70 @@ check "chat off again: the log says the data is kept" bash -c "docker logs '$AIO
 check "chat off again: no homeserver, no bridges" bash -c "$(declare -f chat_procs x); AIO='$AIO'; [[ -z \$(chat_procs | tr -d ' ') ]]"
 check "chat off again: /data/chat and its tokens are kept" bash -c "[[ \$(docker exec '$AIO' sh -c 'cat /data/chat/config/secrets/* | sha256sum') == '$SECRETS_SUM' ]] && [ -d '$DATA/chat/matrix' ]"
 check "chat off again: anna signs in" login anna anna@example.com "$PW_ANNA"
+
+# --- Document editors (the full image) -------------------------------------------
+echo "--- Document editors"
+editors_procs() { x sh -c 'for d in /proc/[0-9]*; do c=$(tr "\0" " " 2>/dev/null <$d/cmdline); case "$c" in nginx:*) echo "$c";; esac; done; :'; }
+check "editors off by default: no nginx" bash -c "$(declare -f editors_procs x); AIO='$AIO'; [[ -z \$(editors_procs | tr -d ' ') ]]"
+EPORT=$(free_port)
+EURL="http://127.0.0.1:$EPORT"
+if [[ -n $FULL ]]; then
+  # The port published for 3104 as the editors' own address; only Rave's
+  # page (RAVE_ORIGIN) may frame them.
+  run_aio "$DATA" "${TIKA_ARGS[@]}" -p "127.0.0.1:$EPORT:3104" -e RAVE_EDITORS=on -e OFFICE_EDITOR_URL="$EURL" \
+    -e RAVE_ORIGIN="http://127.0.0.1:$PORT"
+  check "editors on: healthy" wait_healthy 180
+  check "editors on: the log says where" bash -c "docker logs '$AIO' 2>&1 | grep -qF 'rave-aio: document editors: on, port 3104 in the container, opened at $EURL'"
+  check "editors on: the bridge page answers" wait_for 30 curl -fs -o /dev/null "$EURL/bridge.html"
+  bridge_framed_by_rave() {
+    local csp
+    csp=$(curl -fsI "$EURL/bridge.html" | tr -d '\r' | grep -i '^content-security-policy:')
+    grep -qF "frame-ancestors http://127.0.0.1:$PORT" <<<"$csp"
+  }
+  check "editors on: only Rave's page may frame the bridge page" bridge_framed_by_rave
+  check "editors on: the check page for Settings → Status" bash -c "curl -fsI '$EURL/probe.html' | tr -d '\r' | grep -qi '^cache-control: no-cache'"
+  editors_font() {
+    local dir
+    dir=$(curl -fs "$EURL/bridge.html" | grep -o "FONTS_DIR = '[^']*'" | cut -d"'" -f2)
+    [[ -n $dir ]] && [[ $(curl -fs -o /dev/null -w '%{content_type}' "$EURL/${dir#./}LiberationSans-Regular.ttf") == font/ttf ]]
+  }
+  check "editors on: the bundled fonts" editors_font
+  check "editors on: Rave offers them at OFFICE_EDITOR_URL" bash -c "curl -s '$API/health' | jq -e '.office_editor_url == \"$EURL\" and (.capabilities | index(\"office_editor\") != null)' >/dev/null"
+  editors_user() {
+    x sh -c 'for d in /proc/[0-9]*; do case "$(tr "\0" " " 2>/dev/null <$d/cmdline)" in nginx:*) grep -E "^(Uid|CapEff|NoNewPrivs):" $d/status;; esac; done' >"$TMP/editors-procs"
+    # Every nginx process: uid 61013 (real, effective, saved, fs), no
+    # capabilities, no new privileges.
+    local procs
+    procs=$(cat "$TMP/editors-procs")
+    [[ -n $procs ]] &&
+      ! grep -E '^Uid:' <<<"$procs" | grep -vEx 'Uid:[[:space:]]+61013[[:space:]]+61013[[:space:]]+61013[[:space:]]+61013' >/dev/null &&
+      ! grep -E '^CapEff:' <<<"$procs" | grep -vEx 'CapEff:[[:space:]]+0+' >/dev/null &&
+      ! grep -E '^NoNewPrivs:' <<<"$procs" | grep -vEx 'NoNewPrivs:[[:space:]]+1' >/dev/null
+  }
+  check "editors on: nginx as rave-editors, without capabilities or new privileges" editors_user
+  check "editors on: anna signs in" login anna anna@example.com "$PW_ANNA"
+  # (Rave's own check fetches OFFICE_EDITOR_URL from inside the container,
+  # where this test's published port is not; it reports that rather than
+  # guessing.)
+  check "editors on: Settings → Status reports them to an administrator" bash -c "$(declare -f api); $(declare -p ACCOUNT TMP API); api anna '$API/status' | jq -e '.editors.state == \"on\" and .editors.url == \"$EURL\" and (.editors.server | has(\"reachable\"))' >/dev/null"
+  echo "--- The editors killed inside"
+  x sh -c 'for d in /proc/[0-9]*; do case "$(tr "\0" " " 2>/dev/null <$d/cmdline)" in "nginx: master"*) kill -9 ${d#/proc/};; esac; done; :' || true
+  check "killed editors: the log says they are started again" wait_for 30 bash -c "docker logs '$AIO' 2>&1 | grep -q 'rave-aio: editors ended (status 137); starting it again'"
+  check "killed editors: they answer again" wait_for 30 curl -fs -o /dev/null "$EURL/bridge.html"
+  # Rave's own address for them: refused, Rave keeps running.
+  run_aio "$DATA" "${TIKA_ARGS[@]}" -e RAVE_EDITORS=on -e OFFICE_EDITOR_URL="http://127.0.0.1:$PORT" -e RAVE_ORIGIN="http://127.0.0.1:$PORT"
+  check "editors on Rave's own address: healthy" wait_healthy 180
+  check "editors on Rave's own address: refused with the reason" bash -c "docker logs '$AIO' 2>&1 | grep -q \"document editors: OFFICE_EDITOR_URL (http://127.0.0.1:$PORT) is Rave's own address\""
+  check "editors on Rave's own address: no nginx" bash -c "$(declare -f editors_procs x); AIO='$AIO'; [[ -z \$(editors_procs | tr -d ' ') ]]"
+else
+  run_aio "$DATA" "${TIKA_ARGS[@]}" -e RAVE_EDITORS=on -e OFFICE_EDITOR_URL="$EURL" -e RAVE_ORIGIN="http://127.0.0.1:$PORT"
+  check "editors on in the default image: healthy" wait_healthy 180
+  check "editors on in the default image: the log points to :full" bash -c "docker logs '$AIO' 2>&1 | grep -q 'document editors: not in this image (the :full image has them)'"
+  check "editors on in the default image: no nginx" bash -c "$(declare -f editors_procs x); AIO='$AIO'; [[ -z \$(editors_procs | tr -d ' ') ]]"
+fi
+run_aio "$DATA" "${TIKA_ARGS[@]}"
+check "editors off again: healthy" wait_healthy 180
+check "editors off again: anna signs in" login anna anna@example.com "$PW_ANNA"
 
 # ================================================================================
 echo "=== Phase 3: supervision"

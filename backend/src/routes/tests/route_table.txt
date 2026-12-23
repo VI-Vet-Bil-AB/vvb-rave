@@ -59,6 +59,8 @@ POST /api/admin/users/{login}/disable | restore_sessions csrf auth admin two_ste
 POST /api/admin/users/{login}/enable | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 POST /api/admin/users/{login}/export | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 PUT /api/admin/users/{login}/files-quota | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+GET /api/admin/users/{login}/files-retention | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+DELETE /api/admin/users/{login}/files-retention/{folder} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 POST /api/admin/users/{login}/purge | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 POST /api/admin/users/{login}/reset-password | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 POST /api/admin/users/{login}/reset-two-step | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
@@ -294,6 +296,20 @@ PUT /api/fetch-accounts/{id}/trash-folder | restore_sessions csrf auth | rate - 
 GET /api/fetch-accounts/{id}/trash-folders | restore_sessions csrf auth | rate - | demo refused
 GET /api/files | restore_sessions csrf auth files | rate - | demo read
 POST /api/files | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/document-fields | restore_sessions csrf auth files | rate - | demo read
+POST /api/files/document-fields/fields | restore_sessions csrf auth files | rate - | demo refused
+DELETE /api/files/document-fields/fields/{id} | restore_sessions csrf auth files | rate - | demo refused
+PATCH /api/files/document-fields/fields/{id} | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/document-fields/next-asn | restore_sessions csrf auth files | rate - | demo read
+POST /api/files/document-fields/{kind} | restore_sessions csrf auth files | rate - | demo refused
+DELETE /api/files/document-fields/{kind}/{id} | restore_sessions csrf auth files | rate - | demo refused
+PATCH /api/files/document-fields/{kind}/{id} | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/document-rules | restore_sessions csrf auth files | rate - | demo read
+POST /api/files/document-rules | restore_sessions csrf auth files | rate - | demo refused
+PUT /api/files/document-rules/order | restore_sessions csrf auth files | rate - | demo refused
+DELETE /api/files/document-rules/{id} | restore_sessions csrf auth files | rate - | demo refused
+PUT /api/files/document-rules/{id} | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/documents/bulk | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/folders | restore_sessions csrf auth files | rate - | demo write cap files 300
 GET /api/files/import | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/import/drive | restore_sessions csrf auth files | rate - | demo refused
@@ -305,6 +321,7 @@ DELETE /api/files/links/{link} | restore_sessions csrf auth files | rate - | dem
 POST /api/files/new | restore_sessions csrf auth files | rate - | demo refused
 GET /api/files/p-id/p-unknown | - | unmatched 200 | demo read
 POST /api/files/p-id/p-unknown | - | unmatched 405 | demo refused
+GET /api/files/retention | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/search | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/searchable/check | restore_sessions csrf auth files | rate - | demo refused
 GET /api/files/searchable/jobs | restore_sessions csrf auth files | rate - | demo read
@@ -342,11 +359,17 @@ GET /api/files/{id} | restore_sessions csrf auth files | rate - | demo read
 PATCH /api/files/{id} | restore_sessions csrf auth files | rate - | demo write
 GET /api/files/{id}/content | restore_sessions csrf auth files | rate - | demo read
 PUT /api/files/{id}/content | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/{id}/document | restore_sessions csrf auth files | rate - | demo read
+PATCH /api/files/{id}/document | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/{id}/document/read-date | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/image-edit | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/links | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/{id}/notes | restore_sessions csrf auth files | rate - | demo refused
+DELETE /api/files/{id}/notes/{note} | restore_sessions csrf auth files | rate - | demo refused
 GET /api/files/{id}/preview.jpg | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/{id}/preview.pdf | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/{id}/restore | restore_sessions csrf auth files | rate - | demo write
+PUT /api/files/{id}/retention | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/shares | restore_sessions csrf auth files | rate - | demo refused
 GET /api/files/{id}/sharing | restore_sessions csrf auth files | rate - | demo read
 DELETE /api/files/{id}/tags/{tag_id} | restore_sessions csrf auth files | rate - | demo write
@@ -507,12 +530,12 @@ POST /api/outbox/{id}/retry | restore_sessions csrf auth | rate - | demo send
 POST /api/outbox/{id}/send-now | restore_sessions csrf auth | rate - | demo send
 GET /api/p-unknown | - | unmatched 200 | demo read
 POST /api/p-unknown | - | unmatched 405 | demo refused
-GET /api/pgp/keyserver | restore_sessions csrf auth | rate - | demo refused
 GET /api/pgp/keys | restore_sessions csrf auth | rate - | demo read
 POST /api/pgp/keys | restore_sessions csrf auth | rate - | demo refused
 DELETE /api/pgp/keys/{id} | restore_sessions csrf auth | rate - | demo refused
 GET /api/pgp/keys/{id} | restore_sessions csrf auth | rate - | demo read
 PUT /api/pgp/keys/{id}/identity | restore_sessions csrf auth | rate - | demo refused
+GET /api/pgp/keyserver | restore_sessions csrf auth | rate - | demo refused
 GET /api/pgp/wkd | restore_sessions csrf auth | rate - | demo refused
 GET /api/public/files/{token} | restore_sessions public_file | rate 59 | demo read
 GET /api/public/files/{token}/content | restore_sessions public_file | rate 59 | demo read

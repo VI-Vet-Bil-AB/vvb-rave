@@ -37,6 +37,7 @@ const { mockUiState, mockSearchData, mockMessages, updateFlags, removeTag } = vi
     setTagMenuOpen: vi.fn(),
     setSnoozeMenuOpen: vi.fn(),
     setListCursor: vi.fn(),
+    setListCursorToFirst: vi.fn(),
     setSearchSeed: vi.fn(),
     setSearchQuery: vi.fn(),
     setActiveTag: vi.fn(),
@@ -371,6 +372,41 @@ describe("useKeyboardShortcuts", () => {
     expect(mockUiState.closeMessage).not.toHaveBeenCalled();
 
     mockUiState.selectedMessageUid = null;
+    mockUiState.searchActive = false;
+    mockUiState.searchQuery = "";
+  });
+
+  it("Escape ends a selection before it clears the search or closes the message beside the list (#166)", () => {
+    mockUiState.readingPane = "right";
+    mockUiState.selectedMessageUid = 7;
+    mockUiState.selectedMessageUids = [3, 4];
+    mockUiState.searchActive = true;
+    mockUiState.searchQuery = "world";
+    mockUiState.closeMessage.mockClear();
+    mockUiState.clearSearch.mockClear();
+    mockUiState.clearBulkSelection.mockClear();
+
+    renderHook(() => useKeyboardShortcuts());
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+
+    expect(mockUiState.clearBulkSelection).toHaveBeenCalled();
+    expect(mockUiState.clearSearch).not.toHaveBeenCalled();
+    expect(mockUiState.closeMessage).not.toHaveBeenCalled();
+
+    // Without a reading pane the open message covers the list: it closes first.
+    mockUiState.readingPane = "off";
+    mockUiState.clearBulkSelection.mockClear();
+    act(() => {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    });
+    expect(mockUiState.closeMessage).toHaveBeenCalled();
+    expect(mockUiState.clearBulkSelection).not.toHaveBeenCalled();
+
+    mockUiState.readingPane = "right";
+    mockUiState.selectedMessageUid = null;
+    mockUiState.selectedMessageUids = [];
     mockUiState.searchActive = false;
     mockUiState.searchQuery = "";
   });
@@ -1016,9 +1052,13 @@ describe("useKeyboardShortcuts", () => {
         press("s");
         expect(mockUiState.setSearchQuery).toHaveBeenLastCalledWith("is:starred");
         expect(mockUiState.setSearchActive).toHaveBeenLastCalledWith(true);
+        // The results' first row takes the cursor (useFirstRowCursor), as in Gmail.
+        expect(mockUiState.setListCursorToFirst).toHaveBeenCalledTimes(1);
+        expect(mockUiState.setListCursorToFirst).toHaveBeenLastCalledWith(true);
         press("g");
         press("a");
         expect(mockUiState.setSearchQuery).toHaveBeenLastCalledWith("in:all");
+        expect(mockUiState.setListCursorToFirst).toHaveBeenCalledTimes(2);
         act(() => {
           vi.runAllTimers();
         });
@@ -1063,6 +1103,8 @@ describe("useKeyboardShortcuts", () => {
         press("g");
         press("l");
         expect(mockUiState.setSearchSeed).toHaveBeenCalledWith({ view: "mail", query: "label:" });
+        // g l goes to the field: no cursor in the list.
+        expect(mockUiState.setListCursorToFirst).not.toHaveBeenCalled();
         act(() => {
           vi.runAllTimers();
         });

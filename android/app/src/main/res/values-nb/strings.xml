@@ -103,6 +103,9 @@
     <string name="push_offer_later">Ikke nå</string>
     <string name="scan_shortcut">Skann</string>
     <string name="scan_shortcut_long">Skann et dokument</string>
+    <string name="scan_preset_shortcut_long">Skann til %1$s</string>
+    <string name="scan_preset_shortcut_gone">Denne skannemappen finnes ikke lenger</string>
+    <string name="scan_preset_shortcut_signed_out">Logg inn i Rave for å skanne</string>
     <string name="scan_downloading">Henter dokumentskanneren…</string>
     <string name="scan_page_taken">Sider så langt: %1$d</string>
     <string name="scan_page_message">Ta bilde av neste side, eller avslutt og lagre.</string>

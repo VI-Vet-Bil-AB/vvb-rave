@@ -173,6 +173,11 @@ pub(crate) async fn run_sync(ctx: SyncCtx<'_>) -> Result<(), String> {
         any_changes = true;
     }
 
+    // ── Mail cached before the list went by arrival (#163) ───────────
+    if relist_by_arrival(ctx).await {
+        any_changes = true;
+    }
+
     // ── Tags: keywords from before, keywords from other clients ──────
     if push_pending_tag_keywords(ctx).await {
         any_changes = true;
@@ -1600,6 +1605,30 @@ async fn recheck_dates(ctx: SyncCtx<'_>) -> bool {
         }
     }
     any
+}
+
+/// Cached rows listed by their Date header before the list went by arrival
+/// (#163): a bounded batch per cycle, from the cache alone (no server round
+/// trip; `db::messages::relist_by_arrival`). Returns whether any changed.
+async fn relist_by_arrival(ctx: SyncCtx<'_>) -> bool {
+    let SyncCtx { user_hash, event_bus, db_pool_manager, .. } = ctx;
+    let now = chrono::Utc::now().timestamp();
+    let changed = db::pool::with_user_db(db_pool_manager, user_hash, move |conn| {
+        db::messages::relist_by_arrival(conn, BACKFILL_MAX_PER_CYCLE as u32, now)
+    })
+    .await;
+    match changed {
+        Ok(folders) => {
+            for folder in &folders {
+                event_bus.publish(user_hash, MailEvent::FolderUpdated { folder: Some(folder.clone()) }).await;
+            }
+            !folders.is_empty()
+        }
+        Err(e) => {
+            tracing::debug!(error = %e, "Listing cached mail by arrival failed, retrying next cycle");
+            false
+        }
+    }
 }
 
 /// Lightweight snapshot of a cached folder for the sync loop.

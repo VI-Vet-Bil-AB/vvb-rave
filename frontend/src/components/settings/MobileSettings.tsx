@@ -22,6 +22,7 @@ import {
   readerSwipeActionLabel,
   READER_SWIPE_ACTIONS,
 } from "@/lib/swipe";
+import { DEFAULT_LONG_PRESS, LONG_PRESS_ACTIONS, parseLongPress } from "@/lib/rowMenu";
 import { CheckRow, ResetButton, SettingsBlock, SettingsLoading, SettingsPage, SettingsRow, SettingsSection, selectClass } from "./SettingsUi";
 import { useSavePrefs, type PrefsPatch } from "./useSavePrefs";
 import { useTranslations } from "@/lib/i18n";
@@ -33,7 +34,7 @@ import { cn } from "@/lib/utils";
 const moveButtonClass =
   "flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground disabled:pointer-events-none disabled:opacity-30";
 
-/** Settings → Mobile: swipes and the bottom navigation on phones. */
+/** Settings → Mobile: swipes, press and hold, and the bottom navigation on phones. */
 export function MobileSettings() {
   const { data: prefs, isLoading } = useDisplayPreferences();
   const save = useSavePrefs();
@@ -50,6 +51,7 @@ export function MobileSettings() {
   if (!prefs) return null;
 
   const listOptions = SWIPE_ACTIONS.map((a) => ({ value: a, label: swipeActionLabel(a) }));
+  const holdOptions = LONG_PRESS_ACTIONS.map((a) => ({ value: a, label: t(a === "menu" ? "pressAndHoldMenu" : "pressAndHoldSelect") }));
   const readerOptions = READER_SWIPE_ACTIONS.map((a) => ({ value: a, label: readerSwipeActionLabel(a) }));
 
   const composeInTabs = (prefs.mobile_compose ?? "fab") === "tab";
@@ -100,6 +102,7 @@ export function MobileSettings() {
       swipe_left: DEFAULT_SWIPE_LEFT,
       reader_swipe_right: DEFAULT_READER_SWIPE_RIGHT,
       reader_swipe_left: DEFAULT_READER_SWIPE_LEFT,
+      long_press: DEFAULT_LONG_PRESS,
       mobile_nav_tabs: null,
       mobile_compose: null,
     });
@@ -116,6 +119,12 @@ export function MobileSettings() {
         </SettingsRow>
         <SettingsRow label={t("swipeLeft")}>
           {select("swipe_left", parseSwipeAction(prefs.swipe_left, DEFAULT_SWIPE_LEFT), listOptions, t("swipeLeft"))}
+        </SettingsRow>
+      </SettingsSection>
+
+      <SettingsSection id="setting-press-and-hold" title={t("pressAndHold")} description={t("pressAndHoldDescription")}>
+        <SettingsRow label={t("pressAndHold")}>
+          {select("long_press", parseLongPress(prefs.long_press), holdOptions, t("pressAndHold"))}
         </SettingsRow>
       </SettingsSection>
 
