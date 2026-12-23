@@ -7580,7 +7580,8 @@
           "exists": "er is al een regel met die naam",
           "invalid": "kon niet worden aangemaakt",
           "caseInsensitiveHere": "hier zonder onderscheid tussen hoofd- en kleine letters"
-        }
+        },
+        "errTooMany": "Te veel imports in korte tijd gestart. Wacht een paar minuten en probeer het opnieuw."
       }
     },
     "saveEditedImageHint": "De bewerkte afbeelding wordt opgeslagen als nieuw bestand met een link naar het bericht.",

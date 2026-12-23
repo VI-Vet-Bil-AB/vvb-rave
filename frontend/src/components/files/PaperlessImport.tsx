@@ -52,6 +52,8 @@ function startError(t: PaperlessT, e: unknown): string {
         return t("errUnreachable", { reason: e.detail ?? e.serverMessage ?? "" });
       case "FILES_IMPORT_UNAVAILABLE":
         return t("notOffered");
+      case "FILES_IMPORT_TOO_MANY":
+        return t("errTooMany");
     }
   }
   return errorMessage(e);

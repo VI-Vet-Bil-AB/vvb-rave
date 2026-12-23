@@ -7580,7 +7580,8 @@
           "exists": "eine Regel dieses Namens gibt es schon",
           "invalid": "konnte nicht angelegt werden",
           "caseInsensitiveHere": "hier ohne Rücksicht auf Groß- und Kleinschreibung"
-        }
+        },
+        "errTooMany": "Zu viele Importe in kurzer Zeit gestartet. Warte einige Minuten und versuche es erneut."
       }
     },
     "saveEditedImageHint": "Das bearbeitete Bild wird als neue Datei mit einem Link zu seiner Nachricht gespeichert.",

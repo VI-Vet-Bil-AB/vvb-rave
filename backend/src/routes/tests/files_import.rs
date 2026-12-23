@@ -155,3 +155,17 @@ async fn a_paperless_import_refuses_private_hosts_and_never_echoes_the_token() {
     assert_eq!(v["jobs"].as_array().map(Vec::len), Some(0));
     assert_eq!(v["paperless"], true);
 }
+
+#[tokio::test]
+async fn starting_paperless_imports_is_limited_per_user() {
+    crate::files_import::paperless_api::install_for_tests();
+    let e = env(|_| {});
+    // Nothing listens there: each start asks and fails.
+    let body = json!({ "url": "http://127.0.0.1:9", "token": "0123456789abcdef0123456789abcdef01234567" });
+    for _ in 0..20 {
+        let (status, _) = e.json("POST", "/api/files/import/paperless", Some(body.clone())).await;
+        assert_eq!(status, StatusCode::BAD_GATEWAY);
+    }
+    let (status, v) = e.json("POST", "/api/files/import/paperless", Some(body)).await;
+    assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::TOO_MANY_REQUESTS, Some("FILES_IMPORT_TOO_MANY")));
+}

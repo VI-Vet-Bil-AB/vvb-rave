@@ -7580,7 +7580,8 @@
           "exists": "a rule of that name is here already",
           "invalid": "could not be made",
           "caseInsensitiveHere": "matched regardless of case here"
-        }
+        },
+        "errTooMany": "Too many imports started in a short time. Wait a few minutes and try again."
       }
     },
     "saveEditedImageHint": "The edited picture is saved as a new file with a link to its message.",

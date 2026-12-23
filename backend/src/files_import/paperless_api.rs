@@ -64,6 +64,8 @@ pub mod codes {
     pub const TOKEN_NEEDED: &str = "FILES_IMPORT_TOKEN_NEEDED";
     /// Paperless import is not offered here (Files off, the demo).
     pub const UNAVAILABLE: &str = "FILES_IMPORT_UNAVAILABLE";
+    /// Too many imports started (each asks the server) in a short time.
+    pub const TOO_MANY: &str = "FILES_IMPORT_TOO_MANY";
 }
 
 /// Why a request failed. Never the address or the token.

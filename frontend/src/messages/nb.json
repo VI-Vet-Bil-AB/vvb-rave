@@ -7580,7 +7580,8 @@
           "exists": "en regel med det navnet finnes allerede",
           "invalid": "kunne ikke opprettes",
           "caseInsensitiveHere": "samsvarer her uansett store og små bokstaver"
-        }
+        },
+        "errTooMany": "For mange importer startet på kort tid. Vent noen minutter og prøv igjen."
       }
     },
     "saveEditedImageHint": "Det redigerte bildet lagres som en ny fil med en lenke til meldingen.",

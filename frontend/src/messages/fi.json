@@ -7580,7 +7580,8 @@
           "exists": "samanniminen sääntö on jo olemassa",
           "invalid": "ei voitu luoda",
           "caseInsensitiveHere": "täällä kirjainkoosta riippumatta"
-        }
+        },
+        "errTooMany": "Liian monta tuontia aloitettu lyhyessä ajassa. Odota muutama minuutti ja yritä uudelleen."
       }
     },
     "saveEditedImageHint": "Muokattu kuva tallennetaan uutena tiedostona, jossa on linkki sen viestiin.",

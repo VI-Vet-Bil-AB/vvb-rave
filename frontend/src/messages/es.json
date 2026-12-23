@@ -7580,7 +7580,8 @@
           "exists": "ya hay una regla con ese nombre",
           "invalid": "no se pudo crear",
           "caseInsensitiveHere": "aquí coincide sin distinguir mayúsculas"
-        }
+        },
+        "errTooMany": "Demasiadas importaciones iniciadas en poco tiempo. Espera unos minutos e inténtalo de nuevo."
       }
     },
     "saveEditedImageHint": "La imagen editada se guarda como un archivo nuevo con un enlace a su mensaje.",

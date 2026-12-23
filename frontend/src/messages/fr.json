@@ -7580,7 +7580,8 @@
           "exists": "une règle de ce nom existe déjà",
           "invalid": "n'a pas pu être créée",
           "caseInsensitiveHere": "ici sans tenir compte de la casse"
-        }
+        },
+        "errTooMany": "Trop d'importations lancées en peu de temps. Attendez quelques minutes et réessayez."
       }
     },
     "saveEditedImageHint": "L’image modifiée est enregistrée comme nouveau fichier, avec un lien vers son message.",

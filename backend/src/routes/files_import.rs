@@ -271,6 +271,31 @@ fn paperless_root_name(now: i64) -> String {
     format!("Paperless-ngx (imported {day})")
 }
 
+/// Starts of a Paperless import (each sends the token to the address given)
+/// per user, per window: Rave must not be a relay for probing hosts or
+/// guessing tokens.
+const PAPERLESS_WINDOW: std::time::Duration = std::time::Duration::from_secs(600);
+const MAX_PAPERLESS_TRIES: usize = 20;
+
+static PAPERLESS_TRIES: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<String, std::collections::VecDeque<std::time::Instant>>>> =
+    std::sync::LazyLock::new(Default::default);
+
+/// Counts a start for `user`: refused (429) past [`MAX_PAPERLESS_TRIES`] in [`PAPERLESS_WINDOW`].
+fn paperless_try(user: &str) -> Result<(), AppError> {
+    let now = std::time::Instant::now();
+    let mut tries = PAPERLESS_TRIES.lock().unwrap_or_else(|e| e.into_inner());
+    tries.retain(|_, t| t.back().is_some_and(|last| now.duration_since(*last) < PAPERLESS_WINDOW));
+    let mine = tries.entry(user.to_string()).or_default();
+    while mine.front().is_some_and(|t| now.duration_since(*t) >= PAPERLESS_WINDOW) {
+        mine.pop_front();
+    }
+    if mine.len() >= MAX_PAPERLESS_TRIES {
+        return Err(status(StatusCode::TOO_MANY_REQUESTS, fi::paperless_api::codes::TOO_MANY, "Too many imports started; wait a few minutes"));
+    }
+    mine.push_back(now);
+    Ok(())
+}
+
 /// `POST /api/files/import/paperless`: check the address and the token
 /// with the server, then start the import (or the dry run) in the
 /// background. A server imported before is run again: only the documents
@@ -307,6 +332,7 @@ pub async fn start_paperless(Extension(session): Extension<SessionState>, servic
         }
     };
     let base = pl.check_url(&body.url).map_err(refused)?;
+    paperless_try(&session.user_hash)?;
     let (conn, _) = tokio::time::timeout(pa::CHECK_TIMEOUT, pl.connect(base, &token))
         .await
         .map_err(|_| refused(ApiError::Unreachable("timeout".into())))?

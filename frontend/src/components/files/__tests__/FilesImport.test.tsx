@@ -201,6 +201,14 @@ describe("Files → Import", () => {
     fireEvent.change(within(again).getByLabelText("API token"), { target: { value: "0123456789abcdef" } });
     fireEvent.click(within(again).getByRole("button", { name: "Import" }));
     await waitFor(() => expect(toasts.error).toHaveBeenLastCalledWith(expect.stringMatching(/^This address is not allowed/)));
+    cleanup();
+    stub({ jobs: [], paperlessError: { status: 429, code: "FILES_IMPORT_TOO_MANY", message: "Too many imports started; wait a few minutes" } });
+    renderDialog();
+    const third = await screen.findByTestId("paperless-form");
+    fireEvent.change(within(third).getByLabelText("Server address"), { target: { value: "https://paperless.example.com" } });
+    fireEvent.change(within(third).getByLabelText("API token"), { target: { value: "0123456789abcdef" } });
+    fireEvent.click(within(third).getByRole("button", { name: "Dry run" }));
+    await waitFor(() => expect(toasts.error).toHaveBeenLastCalledWith("Too many imports started in a short time. Wait a few minutes and try again."));
     Object.values(toasts).forEach((f) => f.mockClear());
   });
 
