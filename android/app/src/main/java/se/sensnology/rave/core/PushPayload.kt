@@ -32,6 +32,14 @@ data class PushPayload(
     val group: Boolean = false,
     /** Badge pushes: the keys of the chat rooms still unread; null when not sent. */
     val rooms: List<String>? = null,
+    /** Whose push this is: a short key of the account ([NotificationActions.accountKey]). */
+    val account: String? = null,
+    /** Mail: the folder of [uids]. */
+    val folder: String? = null,
+    /** Mail: the mails the push stands for, newest first (what its actions act on). */
+    val uids: List<Long>? = null,
+    /** Chat: the message's event id. */
+    val event: String? = null,
 ) {
     val isChat: Boolean get() = kind == "chat"
 
@@ -41,10 +49,39 @@ data class PushPayload(
     /** A count-only update (`kind: badge`): shows nothing. */
     val isBadge: Boolean get() = kind == "badge"
 
+    /** As the server sent it (the fields this app reads), to show it again later (a snoozed reminder). */
+    fun toJson(): String = JSONObject().apply {
+        put("title", title)
+        put("body", body)
+        put("tag", tag)
+        put("hash", hash)
+        kind?.let { put("kind", it) }
+        start?.let { put("start", it) }
+        location?.let { put("location", it) }
+        unread?.let { put("unread", it) }
+        count?.let { put("count", it) }
+        avatar?.let { put("avatar", it) }
+        image?.let { put("image", it) }
+        sender?.let { put("sender", it) }
+        senderKey?.let { put("sender_key", it) }
+        room?.let { put("room", it) }
+        roomKey?.let { put("room_key", it) }
+        if (group) put("group", true)
+        rooms?.let { put("rooms", org.json.JSONArray(it)) }
+        account?.let { put("account", it) }
+        folder?.let { put("folder", it) }
+        uids?.let { put("uids", org.json.JSONArray(it)) }
+        event?.let { put("event", it) }
+    }.toString()
+
     companion object {
         /** A room's or person's short key, as the server makes them. */
         private val KEY = Regex("^[0-9a-f]{6,32}$")
         private const val MAX_ROOMS = 200
+        private const val MAX_UIDS = 100
+
+        /** An IMAP UID: 1 to 2³²−1. */
+        private fun uid(v: Any?): Long? = (v as? Number)?.toLong()?.takeIf { it in 1..0xFFFF_FFFFL }
 
         fun parse(json: String): PushPayload? = try {
             val o = JSONObject(json)
@@ -68,6 +105,11 @@ data class PushPayload(
                 rooms = o.optJSONArray("rooms")?.let { a ->
                     (0 until minOf(a.length(), MAX_ROOMS)).mapNotNull { i -> a.optString(i).takeIf { KEY.matches(it) } }
                 },
+                account = o.optString("account", "").takeIf { KEY.matches(it) },
+                folder = o.optString("folder", "").takeIf { it.isNotEmpty() && it.length <= 1000 && it.none { c -> c.isISOControl() } },
+                uids = o.optJSONArray("uids")?.let { a -> (0 until minOf(a.length(), MAX_UIDS)).mapNotNull { i -> uid(a.opt(i)) } }
+                    ?.takeIf { it.isNotEmpty() },
+                event = o.optString("event", "").takeIf { it.length in 2..255 && it.startsWith("$") && it.none { c -> c.isWhitespace() || c.isISOControl() } },
             )
         } catch (_: JSONException) {
             null
