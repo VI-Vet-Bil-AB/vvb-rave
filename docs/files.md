@@ -58,6 +58,21 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   row of the file shown is selected, and on a phone the details sheet steps the same way. Stepping
   through the preview with ← and → takes the details along, so they show the last file previewed
   when it closes.
+- **Preview pane**: on a wide window (at least 1200 px), the *Preview pane* button in the header
+  (beside the ⓘ) shows the selected file beside the list, between it and its details, as
+  Paperless-ngx shows a document beside its fields: fill in a scan's date, correspondent and
+  type while you read it. Turning it on opens *Details* too (the ⓘ still hides them). The pane
+  shows what the preview shows (PDFs with their text, pictures, video and audio, text, office
+  files converted to PDF) without the overlay, with *Download* and *Open full preview* (⤢) in its
+  header; a folder, several items or nothing selected leave a line saying so. A file is loaded
+  only once it has been selected a moment, so holding ↓ does not fetch each file passed, and a
+  long PDF draws only the pages in view. The arrow keys in the list (and `j` and `k`) move the
+  selection, and the preview and the details follow it; so does *Done*. A click on a file's name
+  selects it, a second click (or Enter, or a double-click) opens the full preview. Drag the
+  dividers to make the list or the details wider or narrower; a narrow list shows only the names,
+  and the selection's actions become icons. The browser remembers the pane and the widths on
+  this device; it is off by default, and not offered on phones, in narrower windows, or in *Mail
+  attachments*, *Chat files* and Immich.
 - **List or grid**: the *List* / *Grid* switch in the header shows a place as tiles, folders
   first, pictures with a thumbnail (made by the server on first view) and other files with their
   type's icon. Selecting, the arrow keys, Enter, Delete, the menus and dragging work as in the
@@ -461,7 +476,8 @@ their name and text. All of it is per user and optional.
      `sort:oldest` to go through them in the order they came).
 
   Open the view, select the first file and open *Details* (the ⓘ): set its date,
-  correspondent, type and fields, press *Done*, and the next one is there. Done files leave the
+  correspondent, type and fields, press *Done*, and the next one is there. With the [preview
+  pane](#working-with-files) on, the document is beside its fields and follows them. Done files leave the
   view; `j` and `k` step without marking anything done. A tag deleted later leaves no review tag
   set.
 - **AI agents**: `get_document_fields` (with `files.read`) and `set_document_fields` (with

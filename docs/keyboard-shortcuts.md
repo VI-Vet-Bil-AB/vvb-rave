@@ -268,10 +268,12 @@ overlay lists these keys when Notes is open.
 
 In Files, while you are not typing: with a file's details shown (beside the list, or the sheet
 on a phone), `j` and `k` show the next and previous file of the list in them, folders passed
-over (in every set but *Off*). The list's own keys work in every set: ↑ and ↓ move the selection
-(Shift+↑/↓ extend it, Ctrl/⌘+↑/↓ move only the focus), and the details follow it; Delete moves
+over (in every set but *Off*); with the preview pane on they step with the details hidden too.
+The list's own keys work in every set: ↑ and ↓ move the selection (Shift+↑/↓ extend it,
+Ctrl/⌘+↑/↓ move only the focus), and the details and the preview pane follow it; Delete moves
 the selection to the trash (Undo in the toast), F2 renames the selected item, and Backspace (or
-Alt+↑) goes up a folder. The `?` overlay lists them when Files is open.
+Alt+↑) goes up a folder. Keys pressed in the preview pane or in a field of the details are
+theirs, not the list's. The `?` overlay lists them when Files is open.
 
 ## Previews
 
