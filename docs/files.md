@@ -82,6 +82,13 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
 - **The preview's strip**: the row of files above the full preview shows the same thumbnails
   as the grid (a picture, a PDF's or office document's first page), loaded as the tiles come
   into view, and the type's icon where there is none; *Mail attachments* too.
+- **Pages on document cards**: in the grid a PDF, Word, PowerPoint or OpenDocument text or
+  presentation file shows its page count (*12 pages*) where other files show their size (the size
+  on hover). A PDF is counted from its page tree in the readers' worker process (its pages are not
+  run, nothing is OCR'd), an office file from the count its program saved in it (`docProps/app.xml`,
+  `meta.xml`; spreadsheets have none). New contents are counted when their text is read; contents
+  from before are counted once in the background after start, one at a time with a pause between,
+  going on after a restart where it was. Stored per content (`file_blobs.pages`, V160).
 - **Thumbnails in the list**: each row of the list shows that thumbnail, small, in place of the
   type's icon (the icon until it has loaded, and where there is none), fetched as rows come
   into view.
