@@ -3731,8 +3731,14 @@
           "correspondent": "Sett korrespondent",
           "tag": "Legg til etikett",
           "move": "Flytt til mappe",
-          "field": "Sett felt"
-        }
+          "field": "Sett felt",
+          "fieldText": "Sett felt fra teksten",
+          "payment": "Les betalingsopplysninger"
+        },
+        "fieldRegex": "Regulært uttrykk",
+        "fieldRegexPlaceholder": "Kundenummer:?\\s*(\\d+)",
+        "fieldTextHint": "Den delen av første treff som står i parentes ( ), blir feltets verdi: datoer og beløp leses slik de er skrevet.",
+        "paymentHint": "Forfallsdato, beløp å betale, konto, referanse og betalingsmottaker fra QR-koder, giroblanketten og teksten, til egne felt."
       },
       "existing": "Gjør eksisterende skanninger søkbare",
       "existingHint": "Skanninger og bilder av dokumenter som allerede er i Filer: hver får en søkbar PDF som ny versjon, i bakgrunnen.",
@@ -5089,6 +5095,8 @@
       "externalNoSender": "Invitasjonen kunne ikke sendes: det finnes ingen server å sende den gjennom. Gi standardadressen din en server under Send via i Innstillinger → Avsenderidentiteter.",
       "externalBusy": "Serveren er opptatt. Prøv igjen om et øyeblikk.",
       "externalResendLimit": "Invitasjonen er sendt flere ganger nettopp. Vent noen minutter før du sender den igjen.",
+      "docRegexInvalid": "Det regulære uttrykket kan ikke brukes.",
+      "docRegexGroup": "Det regulære uttrykket trenger en gruppe, ( ), rundt verdien.",
       "zipTooLarge": "For mye for én zip-fil: velg færre filer eller last ned en mindre mappe."
     }
   },
@@ -7864,7 +7872,12 @@
       "clear": "Tøm",
       "apply": "Bruk",
       "filterCorrespondent": "Vis alle filer fra {name}",
-      "filterType": "Vis alle filer av typen {name}"
+      "filterType": "Vis alle filer av typen {name}",
+      "readPayment": "Les betalingsopplysninger",
+      "readPaymentHint": "Les forfallsdato, beløp å betale, konto, referanse og betalingsmottaker fra filens QR-koder og tekst til egne felt. Verdier du har satt, beholdes.",
+      "paymentRead": "Betalingsopplysningene er lest",
+      "noPaymentFound": "Fant ingen betalingsopplysninger i filen.",
+      "readFromFile": "Lest fra filen"
     },
     "external": {
       "title": "Del med noen utenfor Rave",

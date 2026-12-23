@@ -1,8 +1,9 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { DocumentFieldsSettings } from "../DocumentFieldsSettings";
 import { answerConfirm } from "@/test/confirm";
+import { ApiRequestError } from "@/lib/apiErrors";
 
 const m = vi.hoisted(() => ({
   addNamed: vi.fn(),
@@ -208,5 +209,36 @@ describe("Settings → Files → Document fields", () => {
       },
       expect.anything(),
     );
+  });
+
+  it("makes a rule that reads the payment details and sets a field from the text, and shows why one cannot be saved", () => {
+    render(<DocumentFieldsSettings />);
+    fireEvent.click(screen.getByRole("button", { name: "New rule" }));
+    const dialog = screen.getByTestId("doc-rule-dialog");
+    fireEvent.change(within(dialog).getByLabelText("Name"), { target: { value: "Bills" } });
+    fireEvent.change(within(dialog).getAllByLabelText("Value")[0], { target: { value: "faktura" } });
+    // The first action: read the payment details (nothing to choose).
+    fireEvent.change(within(dialog).getByLabelText("Action"), { target: { value: "payment" } });
+    expect(within(dialog).getByTestId("doc-rule-action").textContent).toContain("QR codes");
+    // A second: a field from the text.
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add action" }));
+    fireEvent.change(within(dialog).getAllByLabelText("Action")[1], { target: { value: "field_text" } });
+    const actions = within(dialog).getAllByTestId("doc-rule-action");
+    fireEvent.change(within(actions[1]).getByLabelText("Value"), { target: { value: "12" } });
+    fireEvent.change(within(actions[1]).getByTestId("doc-rule-field-regex"), { target: { value: "Kundnummer:?\\s*(\\d+)" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save rule" }));
+    expect(m.saveRule).toHaveBeenLastCalledWith(
+      {
+        id: undefined,
+        body: expect.objectContaining({
+          actions: [{ kind: "payment" }, { kind: "field_text", id: 12, value: "Kundnummer:?\\s*(\\d+)" }],
+        }),
+      },
+      expect.anything(),
+    );
+    // The server's refusal, in the dialog.
+    const { onError } = m.saveRule.mock.calls.at(-1)![1];
+    act(() => onError(new ApiRequestError({ code: "DOC_REGEX_GROUP", message: "needs a group" }, 400)));
+    expect(within(dialog).getByTestId("doc-rule-error").textContent).toBe("The regular expression needs a capture group, ( ), around the value.");
   });
 });

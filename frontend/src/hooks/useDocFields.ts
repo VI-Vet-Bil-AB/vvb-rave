@@ -69,6 +69,15 @@ export const usePatchDocument = (options: { quiet?: boolean } = {}) =>
 export const useReadDocumentDate = () =>
   useDocMutation((id: number) => apiPost<FileDocument>(`/files/${id}/document/read-date`, {}), { quiet: true });
 
+/**
+ * The payment details (due date, amount, account, reference, payee) read
+ * from the file's QR codes and text again, into fields of their own named in
+ * `lang` when new (422 DOC_NO_PAYMENT when there are none). Values set by
+ * hand stay.
+ */
+export const useReadPaymentDetails = () =>
+  useDocMutation(({ id, lang }: { id: number; lang: string }) => apiPost<FileDocument>(`/files/${id}/document/read-payment`, { lang }), { quiet: true });
+
 export const useAddDocNote = () =>
   useDocMutation(({ id, body }: { id: number; body: string }) => apiPost<FileDocument>(`/files/${id}/notes`, { body }));
 
@@ -103,19 +112,21 @@ export function useDocRules(enabled = true) {
   return useQuery({ queryKey: RULES, queryFn: () => apiGet<DocRulesResponse>("/files/document-rules"), enabled });
 }
 
-function useRuleMutation<A, T>(fn: (arg: A) => Promise<T>) {
+function useRuleMutation<A, T>(fn: (arg: A) => Promise<T>, options: { quiet?: boolean } = {}) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: fn,
     onSettled: () => void qc.invalidateQueries({ queryKey: RULES }),
-    onError: (err) => toast.error(errorMessage(err)),
+    onError: options.quiet ? undefined : (err) => toast.error(errorMessage(err)),
   });
 }
 
-/** Create (no id) or replace a rule. */
-export const useSaveDocRule = () =>
-  useRuleMutation(({ id, body }: { id?: number; body: DocRuleBody }) =>
-    id === undefined ? apiPost<DocRule>("/files/document-rules", body) : apiPut<DocRule>(`/files/document-rules/${id}`, body),
+/** Create (no id) or replace a rule (`quiet`: the caller shows the error). */
+export const useSaveDocRule = (options: { quiet?: boolean } = {}) =>
+  useRuleMutation(
+    ({ id, body }: { id?: number; body: DocRuleBody }) =>
+      id === undefined ? apiPost<DocRule>("/files/document-rules", body) : apiPut<DocRule>(`/files/document-rules/${id}`, body),
+    options,
   );
 
 export const useDeleteDocRule = () => useRuleMutation((id: number) => apiDelete<DocRulesResponse>(`/files/document-rules/${id}`));

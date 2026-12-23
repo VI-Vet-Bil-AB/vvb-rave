@@ -188,6 +188,22 @@ pub async fn pdf_to_jpeg_in(slot: &Slot, data: &[u8], max_side: u32, quality: u8
     to_jpeg("pdf-jpeg", data, max_side, quality).await
 }
 
+/// The texts of the QR codes in the picture or PDF (`pdf`) `data`
+/// (`super::qr`, in the worker), in a slot already taken.
+pub async fn qr_codes_in(slot: &Slot, data: &[u8], pdf: bool) -> Result<Vec<String>, OcrError> {
+    debug_assert!(is_worker_slot(slot));
+    if data.len() as u64 > MAX_BYTES {
+        return Err(OcrError::Unreadable("over the size limit".into()));
+    }
+    let s = setup();
+    let mut args: Vec<std::ffi::OsString> = s.program_args.iter().map(Into::into).collect();
+    args.extend(["ocr-worker", "--kind", "qr", "--input", if pdf { "pdf" } else { "image" }].map(Into::into));
+    let limit = super::qr::MAX_CODES * super::qr::MAX_CODE_BYTES * 2 + 64;
+    let run = super::run_limited(&s.program, &args, data, &worker_limits(), limit).await?;
+    run.outcome(limit)?;
+    serde_json::from_slice::<Vec<String>>(&run.out).map_err(|_| OcrError::Failed("the worker gave no list of codes".into()))
+}
+
 /// `data` through `ocr-worker --kind <kind>`, a JPEG back (the caller holds
 /// a [`Slot`]).
 async fn to_jpeg(kind: &str, data: &[u8], max_side: u32, quality: u8) -> Result<Vec<u8>, OcrError> {

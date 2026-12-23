@@ -258,6 +258,8 @@ export const SERVER_ERROR_KEYS = {
   FILES_ZIP_TOO_LARGE: "zipTooLarge",
   DOC_NAME_TAKEN: "docNameTaken",
   DOC_ASN_TAKEN: "docAsnTaken",
+  DOC_REGEX_INVALID: "docRegexInvalid",
+  DOC_REGEX_GROUP: "docRegexGroup",
 } as const;
 
 type ServerErrorCode = keyof typeof SERVER_ERROR_KEYS;

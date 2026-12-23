@@ -3,14 +3,16 @@
 //! in the rules' order. Conditions: the folder it is in (or below), words
 //! in its name, words in its text, a regular expression on its text, the
 //! sender of the mail it was saved from. Actions: a document type, a
-//! correspondent, a tag, a folder to move to, a custom field's value.
+//! correspondent, a tag, a folder to move to, a custom field's value, a
+//! custom field's value from the text (a regular expression's capture
+//! group), reading the payment details (`super::payment`).
 //! A rule may stop the ones after it.
 
 use regex::RegexBuilder;
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 
-use super::store::{self, DocChange, DocError, DocFieldChange, List, R};
+use super::store::{self, DocChange, DocError, DocFieldChange, List, R, RegexWhy};
 use crate::files::db as fdb;
 
 pub const MAX_RULES: i64 = 200;
@@ -39,10 +41,12 @@ pub struct DocRuleCondition {
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
 #[cfg_attr(feature = "ts-export", ts(export))]
 pub struct DocRuleAction {
-    /// `type`, `correspondent`, `tag`, `move`, `field`.
+    /// `type`, `correspondent`, `tag`, `move`, `field`, `field_text` (a
+    /// field's value from the text), `payment` (read the payment details).
     pub kind: String,
     /// `type`: the type's id; `correspondent`: the correspondent's id;
-    /// `move`: the folder's id (0: the top of My files); `field`: the field's id.
+    /// `move`: the folder's id (0: the top of My files); `field`, `field_text`:
+    /// the field's id.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub id: Option<i64>,
@@ -50,7 +54,8 @@ pub struct DocRuleAction {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub tag_id: Option<String>,
-    /// `field`: the value.
+    /// `field`: the value; `field_text`: the regular expression whose first
+    /// capture group is the value.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
     pub value: Option<String>,
@@ -99,11 +104,36 @@ fn invalid(why: impl Into<String>) -> DocError {
 }
 
 fn regex(value: &str) -> R<regex::Regex> {
-    RegexBuilder::new(value)
-        .case_insensitive(true)
-        .size_limit(REGEX_LIMIT)
-        .build()
-        .map_err(|_| invalid("The regular expression cannot be used"))
+    RegexBuilder::new(value).case_insensitive(true).size_limit(REGEX_LIMIT).build().map_err(|_| DocError::Regex(RegexWhy::Invalid))
+}
+
+/// *Set field from text*'s expression: one that compiles, with a capture
+/// group for the value.
+fn value_regex(value: &str) -> R<regex::Regex> {
+    if value.trim().is_empty() || value.chars().count() > MAX_VALUE {
+        return Err(DocError::Regex(RegexWhy::Invalid));
+    }
+    let r = regex(value)?;
+    if r.captures_len() < 2 {
+        return Err(DocError::Regex(RegexWhy::NoGroup));
+    }
+    Ok(r)
+}
+
+/// The value `re`'s first capture group finds in `text`, as `def` takes it:
+/// a date in any way the document date is read (`31.12.2026`, `31 december
+/// 2026`), an amount as typed (`1 234,50 kr`), the rest as found.
+pub fn value_from_text(def: &store::DocFieldDef, re: &regex::Regex, text: &str, today: chrono::NaiveDate) -> Option<String> {
+    let found = re.captures_iter(text).find_map(|c| c.get(1).map(|m| m.as_str().trim().to_string()).filter(|v| !v.is_empty()))?;
+    let value = match def.kind.as_str() {
+        "date" => super::date::at_start(&found, today).map(|d| d.format("%Y-%m-%d").to_string())?,
+        "monetary" => super::payment::text::amount_at_start(&found)
+            .map(|a| if a.currency.is_empty() { format!("{:.2}", a.value) } else { format!("{} {:.2}", a.currency, a.value) })
+            .or_else(|| store::parse_money(&found).map(|_| found.clone()))?,
+        "string" => found.split_whitespace().collect::<Vec<_>>().join(" "),
+        _ => found,
+    };
+    store::clean_value(def, &value, None).ok().map(|_| value)
 }
 
 /// A condition as kept, or why it cannot be used (a folder that is gone).
@@ -162,7 +192,12 @@ fn check_action(conn: &Connection, a: &DocRuleAction) -> R<()> {
             let def = store::field_def(conn, need_id()?).map_err(|_| invalid("No such field"))?;
             store::clean_value(&def, a.value.as_deref().unwrap_or_default(), None)?;
         }
-        _ => return Err(invalid("An action is type, correspondent, tag, move or field")),
+        "field_text" => {
+            store::field_def(conn, need_id()?).map_err(|_| invalid("No such field"))?;
+            value_regex(a.value.as_deref().unwrap_or_default())?;
+        }
+        "payment" => {}
+        _ => return Err(invalid("An action is type, correspondent, tag, move, field, field_text or payment")),
     }
     Ok(())
 }
@@ -361,6 +396,8 @@ pub struct Applied {
     pub rules: Vec<i64>,
     /// The folder it was moved from (to publish both).
     pub moved_from: Option<i64>,
+    /// A rule asked for the payment details to be read (`payment`).
+    pub payment: bool,
     /// Actions that could not be done.
     pub skipped: Vec<Skipped>,
 }
@@ -381,6 +418,7 @@ fn why(e: &DocError) -> String {
     match e {
         DocError::Invalid(why) => why.clone(),
         DocError::NotFound => "It no longer exists".into(),
+        DocError::Regex(_) => "The regular expression cannot be used".into(),
         DocError::Taken(_) | DocError::AsnTaken(_) => "Already taken".into(),
         DocError::Db(_) => "It could not be saved".into(),
     }
@@ -431,6 +469,11 @@ fn run_rules(conn: &Connection, id: i64, facts: &Facts, before: Option<&Facts>, 
                     },
                     now,
                 ),
+                "field_text" => field_from_text(conn, id, a, facts.raw, now),
+                "payment" => {
+                    out.payment = true;
+                    Ok(())
+                }
                 "tag" => fdb::set_tag(conn, id, a.tag_id.as_deref().unwrap_or_default(), true).map_err(DocError::from),
                 "move" => move_to(conn, id, a.id.filter(|f| *f > 0), now).map(|from| {
                     if out.moved_from.is_none() {
@@ -449,6 +492,18 @@ fn run_rules(conn: &Connection, id: i64, facts: &Facts, before: Option<&Facts>, 
         }
     }
     Ok(out)
+}
+
+/// *Set field from text*: the value the expression finds in the text, in
+/// its field. Nothing found is no error (the rule's other actions run, no
+/// Activity log line); a field that is gone, or an expression that no longer
+/// compiles, is.
+fn field_from_text(conn: &Connection, id: i64, a: &DocRuleAction, text: &str, now: i64) -> R<()> {
+    let def = store::field_def(conn, a.id.unwrap_or_default()).map_err(|_| invalid("No such field"))?;
+    let re = value_regex(a.value.as_deref().unwrap_or_default())?;
+    let today = chrono::Utc::now().date_naive();
+    let Some(value) = value_from_text(&def, &re, text, today) else { return Ok(()) };
+    store::apply(conn, id, &DocChange { fields: Some(vec![DocFieldChange { field_id: def.id, value: Some(value), currency: None }]), ..Default::default() }, now)
 }
 
 /// Move the file into `folder` (a numbered name when its name is taken

@@ -2,12 +2,14 @@
 
 export type DocRuleAction = { 
 /**
- * `type`, `correspondent`, `tag`, `move`, `field`.
+ * `type`, `correspondent`, `tag`, `move`, `field`, `field_text` (a
+ * field's value from the text), `payment` (read the payment details).
  */
 kind: string, 
 /**
  * `type`: the type's id; `correspondent`: the correspondent's id;
- * `move`: the folder's id (0: the top of My files); `field`: the field's id.
+ * `move`: the folder's id (0: the top of My files); `field`, `field_text`:
+ * the field's id.
  */
 id?: number, 
 /**
@@ -15,6 +17,7 @@ id?: number,
  */
 tag_id?: string, 
 /**
- * `field`: the value.
+ * `field`: the value; `field_text`: the regular expression whose first
+ * capture group is the value.
  */
 value?: string, };

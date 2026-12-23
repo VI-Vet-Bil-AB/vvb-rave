@@ -184,7 +184,7 @@ fn rules_are_checked_when_saved() {
         rule(vec![cond("text", "x")], vec![act("delete", None)]),
     ];
     for b in &bad {
-        assert!(matches!(rules::create(&c, b, 1), Err(DocError::Invalid(_))), "{b:?}");
+        assert!(matches!(rules::create(&c, b, 1), Err(DocError::Invalid(_) | DocError::Regex(_))), "{b:?}");
     }
     let r = rules::create(&c, &rule(vec![cond("text", "  faktura ")], vec![act("type", Some(t)), act("move", Some(0))]), 1).unwrap();
     assert_eq!(r.conditions[0].value, "faktura");

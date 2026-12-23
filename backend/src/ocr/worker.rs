@@ -22,6 +22,10 @@
 //!
 //! `--kind jpeg|pdf-jpeg`: see `run_jpeg`.
 //!
+//! `--kind qr --input image|pdf`: the texts of the QR codes in the picture
+//! or PDF on stdin (`super::qr`), a JSON array of strings on stdout (none
+//! found: `[]`). Exit status `EXIT_UNREADABLE` when it cannot be read.
+//!
 //! `--kind searchable --input image|pdf` (and the OCR arguments): the image,
 //! or the PDF of scanned pages, on stdin as a searchable PDF on stdout
 //! (`make_searchable`, `super::searchable`). Exit status `EXIT_SKIP` with
@@ -504,6 +508,9 @@ pub fn run(args: &[String]) -> i32 {
         let quality = arg("--quality").and_then(|v| v.parse().ok()).unwrap_or(super::render::PREVIEW_QUALITY);
         return run_jpeg(kind == "pdf-jpeg", max_side, quality);
     }
+    if arg("--kind") == Some("qr") {
+        return run_qr(arg("--input") == Some("pdf"));
+    }
     if let Some(kind) = arg("--kind").and_then(crate::search::builtin::WorkerKind::from_arg) {
         let limit = arg("--limit").and_then(|v| v.parse().ok()).unwrap_or(1 << 20);
         let budget = Duration::from_millis(arg("--budget-ms").and_then(|v| v.parse().ok()).unwrap_or(30_000));
@@ -582,6 +589,31 @@ pub fn run(args: &[String]) -> i32 {
         Served::Config(e) => {
             eprintln!("{e}");
             EXIT_CONFIG
+        }
+    }
+}
+
+/// `--kind qr`: a picture or PDF on stdin, its QR codes' texts on stdout (JSON).
+fn run_qr(pdf: bool) -> i32 {
+    let mut data = Vec::new();
+    if let Err(e) = std::io::stdin().lock().read_to_end(&mut data) {
+        eprintln!("reading the input: {e}");
+        return 1;
+    }
+    match super::qr::codes(&data, pdf) {
+        Ok(codes) => {
+            let json = serde_json::to_vec(&codes).unwrap_or_else(|_| b"[]".to_vec());
+            match std::io::stdout().lock().write_all(&json) {
+                Ok(()) => 0,
+                Err(e) => {
+                    eprintln!("writing the codes: {e}");
+                    1
+                }
+            }
+        }
+        Err(e) => {
+            eprintln!("{e}");
+            EXIT_UNREADABLE
         }
     }
 }

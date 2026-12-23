@@ -116,6 +116,11 @@ whatlang = "0.18"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "tiff", "webp", "gif"] }
 tiff = "0.11"
 lopdf = { version = "0.48", default-features = false }
+# QR codes on invoices (the payment details of Files' document fields:
+# EPC/GiroCode and the Swedish invoice QR), read in the OCR worker process from
+# pictures and rendered PDF pages. Pure Rust (a port of quirc), MIT/Apache and
+# ISC, no image dependency (default features off: Rave hands it grey pixels).
+rqrr = { version = "0.11", default-features = false }
 hayro-ccitt = "0.6"
 hayro-jbig2 = { version = "0.5", default-features = false, features = ["std"] }
 # JPEG 2000 (JPXDecode in scanned PDFs, JP2/J2K files): hayro-jpeg2000, the
@@ -199,6 +204,8 @@ heic = ["dep:zune-heic", "dep:heic-rs"]
 http-body-util = "0.1"
 # CCITT Group 4 encoder for the OCR tests' fax fixtures (the decoder is in the tree via tiff).
 fax = "0.2"
+# QR code encoder for the payment details' QR tests (the decoder is rqrr).
+qrcode = { version = "0.15", default-features = false, features = ["std"] }
 tempfile = "3"
 # The tests copy a database migrated once instead of migrating each one
 # (auth::user_data::test_template).

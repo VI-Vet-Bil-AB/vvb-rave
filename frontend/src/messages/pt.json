@@ -3731,8 +3731,14 @@
           "correspondent": "Definir correspondente",
           "tag": "Adicionar marcador",
           "move": "Mover para pasta",
-          "field": "Definir campo"
-        }
+          "field": "Definir campo",
+          "fieldText": "Definir campo a partir do texto",
+          "payment": "Ler dados de pagamento"
+        },
+        "fieldRegex": "Expressão regular",
+        "fieldRegexPlaceholder": "N.º de cliente:?\\s*(\\d+)",
+        "fieldTextHint": "A parte da primeira correspondência entre parênteses ( ) passa a ser o valor do campo: datas e valores são lidos como estão escritos.",
+        "paymentHint": "Data de vencimento, valor a pagar, conta, referência e beneficiário a partir de códigos QR, do talão de pagamento e do texto, para campos próprios."
       },
       "existing": "Tornar pesquisáveis as digitalizações existentes",
       "existingHint": "Digitalizações e fotos de documentos que já estão em Arquivos: cada uma recebe um PDF pesquisável como nova versão, em segundo plano.",
@@ -5089,6 +5095,8 @@
       "externalNoSender": "Não foi possível enviar o convite: não há nenhum servidor para enviá-lo. Defina um servidor para o seu endereço padrão em Enviar por, em Configurações → Identidades de remetente.",
       "externalBusy": "O servidor está ocupado. Tente novamente daqui a pouco.",
       "externalResendLimit": "O convite acabou de ser enviado várias vezes. Aguarde alguns minutos antes de enviá-lo novamente.",
+      "docRegexInvalid": "A expressão regular não pode ser usada.",
+      "docRegexGroup": "A expressão regular precisa de um grupo, ( ), à volta do valor.",
       "zipTooLarge": "Demasiado para um único ficheiro zip: escolha menos ficheiros ou transfira uma pasta mais pequena."
     }
   },
@@ -7864,7 +7872,12 @@
       "clear": "Limpar",
       "apply": "Aplicar",
       "filterCorrespondent": "Mostrar todos os arquivos de {name}",
-      "filterType": "Mostrar todos os arquivos do tipo {name}"
+      "filterType": "Mostrar todos os arquivos do tipo {name}",
+      "readPayment": "Ler dados de pagamento",
+      "readPaymentHint": "Ler a data de vencimento, o valor a pagar, a conta, a referência e o beneficiário dos códigos QR e do texto do ficheiro para campos próprios. Os valores que definiu mantêm-se.",
+      "paymentRead": "Dados de pagamento lidos",
+      "noPaymentFound": "Não foram encontrados dados de pagamento no ficheiro.",
+      "readFromFile": "Lido do ficheiro"
     },
     "external": {
       "title": "Compartilhar com alguém fora do Rave",

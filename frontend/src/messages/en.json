@@ -3731,8 +3731,14 @@
           "correspondent": "Set correspondent",
           "tag": "Add tag",
           "move": "Move to folder",
-          "field": "Set field"
-        }
+          "field": "Set field",
+          "fieldText": "Set field from text",
+          "payment": "Read payment details"
+        },
+        "fieldRegex": "Regular expression",
+        "fieldRegexPlaceholder": "Customer no:?\\s*(\\d+)",
+        "fieldTextHint": "The part of the first match in brackets ( ) becomes the field's value: dates and amounts are read as they are written.",
+        "paymentHint": "Due date, amount to pay, account, reference and payee from QR codes, the payment slip and the text, into fields of their own."
       },
       "existing": "Make existing scans searchable",
       "existingHint": "Scans and photos of documents already in Files: each gets a searchable PDF as its new version, in the background.",
@@ -5089,6 +5095,8 @@
       "externalNoSender": "The invitation could not be mailed: there is no server to send it through. Give your default address a Send through server in Settings → Sender identities.",
       "externalBusy": "The server is busy. Try again in a moment.",
       "externalResendLimit": "The invitation was sent several times just now. Wait a few minutes before sending it again.",
+      "docRegexInvalid": "The regular expression cannot be used.",
+      "docRegexGroup": "The regular expression needs a capture group, ( ), around the value.",
       "zipTooLarge": "Too much for one zip file: pick fewer files or download a smaller folder."
     }
   },
@@ -7864,7 +7872,12 @@
       "clear": "Clear",
       "apply": "Apply",
       "filterCorrespondent": "Show all files from {name}",
-      "filterType": "Show all files of the type {name}"
+      "filterType": "Show all files of the type {name}",
+      "readPayment": "Read payment details",
+      "readPaymentHint": "Read the due date, amount to pay, account, reference and payee from the file's QR codes and text into fields of their own. Values you set stay.",
+      "paymentRead": "Payment details read",
+      "noPaymentFound": "No payment details found in the file.",
+      "readFromFile": "Read from the file"
     },
     "external": {
       "title": "Share with someone outside Rave",

@@ -3731,8 +3731,14 @@
           "correspondent": "Correspondent instellen",
           "tag": "Label toevoegen",
           "move": "Naar map verplaatsen",
-          "field": "Veld instellen"
-        }
+          "field": "Veld instellen",
+          "fieldText": "Veld uit de tekst invullen",
+          "payment": "Betaalgegevens lezen"
+        },
+        "fieldRegex": "Reguliere expressie",
+        "fieldRegexPlaceholder": "Klantnummer:?\\s*(\\d+)",
+        "fieldTextHint": "Het deel van de eerste overeenkomst tussen haakjes ( ) wordt de waarde van het veld: datums en bedragen worden gelezen zoals ze geschreven zijn.",
+        "paymentHint": "Vervaldatum, te betalen bedrag, rekening, kenmerk en begunstigde uit QR-codes, de acceptgiro en de tekst, in eigen velden."
       },
       "existing": "Bestaande scans doorzoekbaar maken",
       "existingHint": "Scans en foto's van documenten die al in Bestanden staan: elk krijgt een doorzoekbare pdf als nieuwe versie, op de achtergrond.",
@@ -5089,6 +5095,8 @@
       "externalNoSender": "De uitnodiging kon niet worden verstuurd: er is geen server om hem via te versturen. Geef je standaardadres een server bij Verzenden via in Instellingen → Afzenderidentiteiten.",
       "externalBusy": "De server is bezet. Probeer het zo meteen opnieuw.",
       "externalResendLimit": "De uitnodiging is net meerdere keren verstuurd. Wacht een paar minuten voordat je hem opnieuw verstuurt.",
+      "docRegexInvalid": "De reguliere expressie kan niet worden gebruikt.",
+      "docRegexGroup": "De reguliere expressie heeft een groep, ( ), rond de waarde nodig.",
       "zipTooLarge": "Te veel voor één zipbestand: kies minder bestanden of download een kleinere map."
     }
   },
@@ -7864,7 +7872,12 @@
       "clear": "Wissen",
       "apply": "Toepassen",
       "filterCorrespondent": "Alle bestanden van {name} tonen",
-      "filterType": "Alle bestanden van het type {name} tonen"
+      "filterType": "Alle bestanden van het type {name} tonen",
+      "readPayment": "Betaalgegevens lezen",
+      "readPaymentHint": "Lees de vervaldatum, het te betalen bedrag, de rekening, het kenmerk en de begunstigde uit de QR-codes en tekst van het bestand in eigen velden. Waarden die je zelf hebt ingevuld blijven staan.",
+      "paymentRead": "Betaalgegevens gelezen",
+      "noPaymentFound": "Geen betaalgegevens gevonden in het bestand.",
+      "readFromFile": "Uit het bestand gelezen"
     },
     "external": {
       "title": "Delen met iemand buiten Rave",

@@ -8,6 +8,7 @@ import { ApiRequestError } from "@/lib/apiErrors";
 const m = vi.hoisted(() => ({
   patch: vi.fn(),
   readDate: vi.fn(),
+  readPayment: vi.fn(),
   addNote: vi.fn(),
   deleteNote: vi.fn(),
   bulk: vi.fn(),
@@ -41,6 +42,7 @@ const doc = (over: Record<string, unknown> = {}) => ({
   asn: null,
   fields: [{ field_id: 10, value: "120.50", currency: "EUR" }],
   notes: [{ id: 3, body: "Paid by card", author: "alex@example.com", created_at: 1767225600 }],
+  payment_auto: [],
   ...over,
 });
 
@@ -49,6 +51,7 @@ vi.mock("@/hooks/useDocFields", () => ({
   useFileDocument: () => ({ data: m.doc.current }),
   usePatchDocument: () => ({ mutate: m.patch, isPending: false }),
   useReadDocumentDate: () => ({ mutate: m.readDate, isPending: false }),
+  useReadPaymentDetails: () => ({ mutate: m.readPayment, isPending: false }),
   useAddDocNote: () => ({ mutate: m.addNote, isPending: false }),
   useDeleteDocNote: () => ({ mutate: m.deleteNote, isPending: false }),
   useBulkDocument: () => ({ mutate: m.bulk, isPending: false }),
@@ -149,6 +152,30 @@ describe("the Document section of a file's details", () => {
     const { onError } = m.readDate.mock.calls[0][1];
     onError(new ApiRequestError({ code: "DOC_NO_DATE", message: "No date" }, 422));
     expect(m.toastError).toHaveBeenCalledWith("No date found in the file's text.");
+  });
+
+  it("reads the payment details again, in the language shown, and marks the fields read from the file", () => {
+    m.doc.current = doc({
+      fields: [
+        { field_id: 10, value: "120.50", currency: "EUR" },
+        { field_id: 12, value: "Open", currency: "" },
+      ],
+      payment_auto: [10],
+    });
+    render(<DocumentSection fileId={7} />);
+    const auto = screen.getAllByTestId("doc-field-auto");
+    expect(auto).toHaveLength(1);
+    expect(auto[0].getAttribute("title")).toBe("Read from the file");
+    expect(screen.getAllByTestId("doc-field")[0].contains(auto[0])).toBe(true);
+
+    fireEvent.click(screen.getByTestId("doc-read-payment"));
+    expect(screen.getByTestId("doc-read-payment").textContent).toBe("Read payment details");
+    expect(m.readPayment).toHaveBeenCalledWith({ id: 7, lang: "en" }, expect.anything());
+    const { onSuccess, onError } = m.readPayment.mock.calls[0][1];
+    onSuccess();
+    expect(m.toastSuccess).toHaveBeenCalledWith("Payment details read");
+    onError(new ApiRequestError({ code: "DOC_NO_PAYMENT", message: "None" }, 422));
+    expect(m.toastError).toHaveBeenCalledWith("No payment details found in the file.");
   });
 
   it("hides the next-number button when the file has an ASN, and tells when there is no date", () => {

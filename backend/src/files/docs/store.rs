@@ -20,7 +20,18 @@ pub enum DocError {
     AsnTaken(String),
     /// A value that cannot be used: why.
     Invalid(String),
+    /// A rule's regular expression cannot be used: [`RegexWhy`].
+    Regex(RegexWhy),
     Db(String),
+}
+
+/// Why a rule's regular expression cannot be used.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum RegexWhy {
+    /// Not a regular expression Rave reads, or too large.
+    Invalid,
+    /// *Set field from text*: it has no capture group (`(...)`) for the value.
+    NoGroup,
 }
 
 impl From<rusqlite::Error> for DocError {
@@ -163,6 +174,9 @@ pub struct FileDocument {
     pub summary: DocSummary,
     pub fields: Vec<DocFieldValue>,
     pub notes: Vec<DocNote>,
+    /// Fields that hold what was read from the file (its payment details),
+    /// not set by hand: *Read payment details* may replace them.
+    pub payment_auto: Vec<i64>,
 }
 
 // ---------------------------------------------------------------------------
@@ -664,7 +678,9 @@ pub fn document(conn: &Connection, file_id: i64) -> R<FileDocument> {
         return Err(DocError::Invalid("Folders have no document fields".into()));
     }
     let summary = summaries(conn, &[file_id])?.remove(&file_id).unwrap_or_default();
-    Ok(FileDocument { file_id, summary, fields: values(conn, file_id)?, notes: notes(conn, file_id)? })
+    let fields = values(conn, file_id)?;
+    let payment_auto = super::payment::apply::auto_fields(conn, file_id, &fields);
+    Ok(FileDocument { file_id, summary, fields, notes: notes(conn, file_id)?, payment_auto })
 }
 
 /// A live file (not a folder, not in the trash).
