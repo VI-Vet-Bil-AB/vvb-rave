@@ -156,12 +156,22 @@ impl Env {
     }
 }
 
+/// Waits until the clock is in the next whole second.
+async fn next_second() {
+    let now = chrono::Utc::now();
+    let left = 1_000 - i64::from(now.timestamp_subsec_millis());
+    tokio::time::sleep(std::time::Duration::from_millis(left as u64 + 20)).await;
+}
+
 #[tokio::test]
 async fn new_files_go_once_a_night_as_the_sharers_mail() {
     let e = env(true).await;
     let (_, v) = e.json(Some(&e.alice), "POST", "/api/files/folders", Some(json!({ "name": "Receipts" }))).await;
     let folder = v["id"].as_i64().unwrap();
     e.upload(Some(folder), "old.pdf").await;
+    // Times are whole seconds, and a file of the share's (or the sign-in's)
+    // second counts as new: share it in a later second, so old.pdf is older.
+    next_second().await;
     let (id, guest, share) = e.guest(folder).await;
     let sent_before = e.smtp.sent_count();
 
