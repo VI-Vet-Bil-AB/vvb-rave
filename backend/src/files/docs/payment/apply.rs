@@ -148,6 +148,51 @@ pub fn apply(conn: &Connection, file_id: i64, d: &Details, lang: &str, recreate:
     Ok(set)
 }
 
+/// Take back what Rave wrote to file `file_id`'s payment fields that a
+/// document of `kind` does not report (a receipt: all of it; paid by
+/// direct debit: the account, the reference and the payee): each field
+/// that still holds what was written is emptied. A value the user set
+/// stays. The fields emptied.
+pub fn clear_unreported(conn: &Connection, file_id: i64, kind: super::Kind, now: i64) -> R<usize> {
+    let roles: &[Role] = match kind {
+        super::Kind::Invoice => return Ok(0),
+        super::Kind::Receipt => &[Role::Due, Role::Amount, Role::Account, Role::Reference, Role::Payee],
+        super::Kind::DirectDebit => &[Role::Account, Role::Reference, Role::Payee],
+    };
+    let mut auto = auto_values(conn, file_id)?;
+    if auto.is_empty() {
+        return Ok(0);
+    }
+    let ids = field_ids(conn)?;
+    let current = store::values(conn, file_id)?;
+    let before = auto.len();
+    let mut cleared = 0;
+    for role in roles {
+        let Some(fid) = ids.get(role.key()) else { continue };
+        let key = fid.to_string();
+        let Some(wrote) = auto.get(&key) else { continue };
+        match current.iter().find(|v| v.field_id == *fid) {
+            Some(v) if v.value == *wrote => {
+                store::apply(conn, file_id, &DocChange { fields: Some(vec![DocFieldChange { field_id: *fid, value: None, currency: None }]), ..Default::default() }, now)?;
+                cleared += 1;
+            }
+            // The user's value now: theirs, and stays.
+            Some(_) => continue,
+            None => {}
+        }
+        auto.remove(&key);
+    }
+    if auto.len() != before {
+        let key = format!("{AUTO_PREFIX}{file_id}");
+        if auto.is_empty() {
+            conn.execute("DELETE FROM user_meta WHERE key = ?1", [key])?;
+        } else {
+            set_meta(conn, &key, &serde_json::to_string(&auto).unwrap_or_default())?;
+        }
+    }
+    Ok(cleared)
+}
+
 /// The fields of `values` (a file's) that hold what was read from it.
 pub fn auto_fields(conn: &Connection, file_id: i64, values: &[DocFieldValue]) -> Vec<i64> {
     let Ok(auto) = auto_values(conn, file_id) else { return Vec::new() };

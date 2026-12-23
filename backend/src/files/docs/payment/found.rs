@@ -4,7 +4,9 @@
 //! was read from, and the payment QR codes the file has once they are read
 //! (`None` until then), so opening the details reads nothing again until
 //! the content, its text or its being a receipt by type changes. Nothing is
-//! written to the fields here.
+//! written to the fields here, but what Rave wrote there itself is taken
+//! back when the file turns out a receipt or paid by direct debit
+//! (`apply::clear_unreported`).
 
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
@@ -198,7 +200,9 @@ pub fn known_codes(conn: &Connection, file_id: i64, sha: &str) -> R<Option<Vec<S
 }
 
 /// Keep what was found in file `file_id` (content `sha`, text `text`, its
-/// payment QR codes `qr` when read).
+/// payment QR codes `qr` when read), and take back from its fields what
+/// Rave wrote there itself that `found` no longer reports (a receipt's
+/// all, an invoice paid by direct debit's account, reference and payee).
 pub fn store(conn: &Connection, file_id: i64, sha: &str, text: &str, qr: Option<Vec<String>>, found: &Found) -> R<Cached> {
     let c = Cached {
         sha: sha.to_string(),
@@ -212,6 +216,7 @@ pub fn store(conn: &Connection, file_id: i64, sha: &str, text: &str, qr: Option<
         "INSERT OR REPLACE INTO user_meta (key, value) VALUES (?1, ?2)",
         params![key(file_id), serde_json::to_string(&c).unwrap_or_default()],
     )?;
+    apply::clear_unreported(conn, file_id, found.kind, crate::files::now())?;
     Ok(c)
 }
 

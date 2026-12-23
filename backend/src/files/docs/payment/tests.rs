@@ -671,6 +671,39 @@ fn an_invoice_paid_by_direct_debit_reports_its_due_date_and_amount_only() {
 }
 
 #[test]
+fn what_rave_wrote_for_a_receipt_or_direct_debit_is_taken_back_and_the_users_stays() {
+    let c = conn();
+    let f = file(&c, "receipt.pdf");
+    apply::apply(&c, f, &invoice(), "en", false, 1).unwrap();
+    // The user sets the payee by hand.
+    let payee = ds::field_by_name(&c, "Payee").unwrap().unwrap().id;
+    ds::apply(&c, f, &DocChange { fields: Some(vec![DocFieldChange { field_id: payee, value: Some("Example Shop".into()), currency: None }]), ..Default::default() }, 2).unwrap();
+    // Read again (the readers changed): a receipt.
+    let receipt = read_found("Kvitto\nBankgiro 5050-5056\nTotalt 1 250,50 kr\nMoms 250,10\n", &[], today());
+    assert_eq!(receipt.kind, Kind::Receipt);
+    found::store(&c, f, &"ab".repeat(32), "", None, &receipt).unwrap();
+    let left: Vec<(String, String)> = ds::values(&c, f).unwrap().into_iter().map(|v| (v.name, v.value)).collect();
+    assert_eq!(left, [("Payee".to_string(), "Example Shop".to_string())]);
+    assert!(ds::document(&c, f).unwrap().payment_auto.is_empty());
+    let kept = found::cached(&c, f).unwrap().unwrap();
+    assert_eq!((kept.kind.as_deref(), kept.strong), (Some("receipt"), false));
+    let v = found::view(&c, f, kept.items, kept.strong, kept.kind).unwrap();
+    assert_eq!(v.kind.as_deref(), Some("receipt"));
+    assert!(v.items.iter().all(|i| !i.saved && i.other.is_none()), "no field for what was paid");
+
+    // Paid by direct debit: the account, reference and payee go; the due
+    // date and amount stay.
+    let g = file(&c, "autogiro.pdf");
+    apply::apply(&c, g, &invoice(), "en", false, 3).unwrap();
+    let dd = read_found("Förfallodatum 2026-12-31\nAtt betala 1 250,50 kr\nBetalas via autogiro\n", &[], today());
+    found::store(&c, g, &"ab".repeat(32), "", None, &dd).unwrap();
+    let mut names: Vec<String> = ds::values(&c, g).unwrap().into_iter().map(|v| v.name).collect();
+    names.sort();
+    assert_eq!(names, ["Amount to pay", "Due date"]);
+    assert_eq!(ds::document(&c, g).unwrap().payment_auto.len(), 2);
+}
+
+#[test]
 fn a_receipt_is_never_written_to_the_fields_when_its_text_is_read() {
     let c = conn();
     let today = chrono::Utc::now().date_naive();
