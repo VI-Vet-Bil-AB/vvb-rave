@@ -232,6 +232,25 @@ struct Payload {
     /// Left out when not known (or too many to list): nothing is removed.
     #[serde(skip_serializing_if = "Option::is_none")]
     rooms: Option<Vec<String>>,
+    /// Whose push this is: a short key of the user ([`short_key`] of the
+    /// user hash), so a notification action (#170) acts as that account
+    /// where several are signed in. Not on badge pushes.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    account: Option<String>,
+    /// Mail: the folder (IMAP name) of the mails in `uids`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    folder: Option<String>,
+    /// Mail: the new mails this push stands for, newest first (what Mark as
+    /// read, Archive, Delete and Reply act on).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    uids: Option<Vec<u32>>,
+    /// Chat: the message's event id (Mark as read marks up to it).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    event: Option<String>,
+    /// The notification actions' labels in `lang`, for the service worker
+    /// (`{"read": …, "archive": …}`). Not sent to the app (it has its own).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    actions: Option<serde_json::Value>,
 }
 
 /// Where subscriptions are kept: each user's database, plus the set of users
@@ -654,12 +673,29 @@ impl WebPush {
 
         let tx = self.texts(user_hash).await;
         let mut payload = build_payload(&tx, &folder, count, sender.as_deref(), subject.as_deref(), uid);
+        payload.uids = self.new_uids(user_hash, &folder, count, uid).await;
         payload.unread = self.unread(user_hash).await;
         payload.silent = !prefs.sound;
         if prefs.pictures && let Some(email) = email.as_deref().and_then(crate::avatars::normalize_email) {
             payload.avatar = self.mail_avatar(user_hash, email).await;
         }
         self.deliver(user_hash, &subs, &payload).await
+    }
+
+    /// The mails a push about `count` new ones up to `latest` stands for: the
+    /// latest alone, or the newest unread ones up to it
+    /// ([`db::messages::newest_unread_uids`]). None when not known.
+    async fn new_uids(&self, user_hash: &str, folder: &str, count: u32, latest: Option<u32>) -> Option<Vec<u32>> {
+        let latest = latest?;
+        if count <= 1 {
+            return Some(vec![latest]);
+        }
+        let folder = folder.to_string();
+        db::pool::with_user_db(&self.db_pool_manager, user_hash, move |c| db::messages::newest_unread_uids(c, &folder, latest, count))
+            .await
+            .inspect_err(|e| tracing::debug!(error = %e, "Push: could not list the new mails"))
+            .ok()
+            .filter(|u| !u.is_empty())
     }
 
     /// The signed path of a mail sender's picture, when sender images are on
@@ -992,6 +1028,11 @@ impl WebPush {
     /// Push to every device at once (one slow push service or relay does not
     /// hold up the others), then drop the ones reported gone.
     async fn deliver(&self, user_hash: &str, devices: &Devices, payload: &Payload) -> Result<(), String> {
+        let mut payload = payload.clone();
+        if payload.kind.as_deref() != Some("badge") {
+            payload.account = Some(short_key(user_hash));
+        }
+        let payload = &payload;
         let body = fit_web(payload).map_err(|e| e.to_string())?;
         let native_plain = match &self.native {
             Some(_) if !devices.native.is_empty() => fit_native(payload).ok_or("push payload does not fit")?,
@@ -1190,6 +1231,8 @@ pub struct ChatPush<'a> {
     /// The message's event id, when it is a picture or video with a
     /// thumbnail to show.
     pub picture: Option<&'a str>,
+    /// The message's event id (the notification's Mark as read, #170).
+    pub event_id: &'a str,
 }
 
 /// Where a chat message comes from, for the per-network and per-login
@@ -1241,6 +1284,8 @@ fn chat_payload(tx: &crate::push_text::Texts, msg: &ChatPush<'_>, pictures: bool
         room: Some(clip_chars(msg.room, CHAT_NAME_CHARS)),
         room_key: Some(short_key(msg.room_id)),
         group: msg.group,
+        event: Some(msg.event_id.to_string()).filter(|e| !e.is_empty()),
+        actions: Some(serde_json::json!({ "read": tx.get("action.markRead", &[]) })),
         ..Default::default()
     }
 }
@@ -1320,8 +1365,16 @@ fn build_payload(tx: &crate::push_text::Texts, folder: &str, count: u32, sender:
         silent: false,
         lang: Some(tx.lang().to_string()),
         count_titles: Some(tx.plural_forms("mail.new", &[])),
+        folder: Some(folder.to_string()),
+        uids: uid.map(|u| vec![u]),
+        actions: Some(mail_actions(tx)),
         ..Default::default()
     }
+}
+
+/// The labels of a mail notification's actions in the service worker.
+fn mail_actions(tx: &crate::push_text::Texts) -> serde_json::Value {
+    serde_json::json!({ "read": tx.get("action.markRead", &[]), "archive": tx.get("action.archive", &[]) })
 }
 
 /// A count-only push for the app's icon badge: shows nothing. `rooms`: the
@@ -1432,6 +1485,9 @@ fn snoozed_payload(tx: &crate::push_text::Texts, group_id: &str, folder: &str, u
         unread: None,
         count: None,
         silent: false,
+        folder: uid.map(|_| folder.to_string()),
+        uids: uid.map(|u| vec![u]),
+        actions: uid.map(|_| mail_actions(tx)),
         ..Default::default()
     }
 }
@@ -1456,6 +1512,9 @@ fn follow_up_payload(tx: &crate::push_text::Texts, id: &str, uid: Option<u32>, s
         unread: None,
         count: None,
         silent: false,
+        folder: uid.map(|_| "INBOX".to_string()),
+        uids: uid.map(|u| vec![u]),
+        actions: uid.map(|_| mail_actions(tx)),
         ..Default::default()
     }
 }
@@ -1498,6 +1557,7 @@ fn fit_native(payload: &Payload) -> Option<Vec<u8>> {
     p.silent = false;
     p.lang = None;
     p.count_titles = None;
+    p.actions = None;
     // Pictures go first: the text matters more.
     let shed: [fn(&mut Payload); 2] = [|p| p.image = None, |p| p.avatar = None];
     for strip in shed {
@@ -1631,7 +1691,7 @@ mod tests {
     /// A payload as the app gets it: no language or count titles (it words
     /// those in the phone's language).
     fn for_app(p: &Payload) -> Payload {
-        Payload { lang: None, count_titles: None, ..p.clone() }
+        Payload { lang: None, count_titles: None, actions: None, ..p.clone() }
     }
 
     #[cfg(feature = "matrix")]
@@ -1802,6 +1862,7 @@ mod tests {
             group: true,
             avatar: Some(("main", "mxc://example.org/anna".to_string())),
             picture,
+            event_id: "$msg:example.org",
         }
     }
 
@@ -1935,7 +1996,9 @@ mod tests {
         assert_eq!(bodies[0]["kind"], "mail");
         assert_eq!(bodies[0]["push_ref"], "okref-0123456789abcdef");
         let data = B64.decode(bodies[0]["data"].as_str().unwrap()).unwrap();
-        assert_eq!(decrypt(&secret, &auth, &data), serde_json::to_vec(&for_app(&payload)).unwrap());
+        // Sent with whose push it is (a notification action acts as that account).
+        let sent = Payload { account: Some(short_key(USER)), ..payload.clone() };
+        assert_eq!(decrypt(&secret, &auth, &data), serde_json::to_vec(&for_app(&sent)).unwrap());
         assert!(push.last_sent(USER).is_some());
 
         // One unknown_ref does not drop a device: it is marked, and kept.
@@ -2390,6 +2453,59 @@ mod tests {
         assert_eq!(app["count"], 3);
         assert!(serde_json::to_value(badge_payload(5, None)).unwrap().get("count").is_none());
         assert!(serde_json::to_value(follow_up_payload(&EN, "x", Some(1), "S", 2)).unwrap().get("count").is_none());
+    }
+
+    /// What a notification's actions act on (#170): mail pushes name the
+    /// folder and the mails, chat pushes the message; the service worker gets
+    /// the actions' labels in the user's language, the app does not.
+    #[test]
+    fn pushes_carry_what_their_actions_act_on() {
+        let p = build_payload(&EN, "Work/Clients", 1, Some("A"), Some("S"), Some(42));
+        let v = serde_json::to_value(&p).unwrap();
+        assert_eq!((v["folder"].as_str(), v["uids"].clone()), (Some("Work/Clients"), serde_json::json!([42])));
+        assert_eq!(v["actions"], serde_json::json!({ "read": "Mark as read", "archive": "Archive" }));
+        let sv = crate::push_text::Texts::new("sv");
+        assert_eq!(serde_json::to_value(build_payload(&sv, "INBOX", 1, None, None, Some(1))).unwrap()["actions"]["read"], "Markera som läst");
+        let app: serde_json::Value = serde_json::from_slice(&fit_native(&p).unwrap()).unwrap();
+        assert!(app.get("actions").is_none(), "the app has its own labels");
+        assert_eq!(app["uids"], serde_json::json!([42]));
+        // Without a UID nothing to act on.
+        assert!(serde_json::to_value(build_payload(&EN, "INBOX", 1, None, None, None)).unwrap().get("uids").is_none());
+        let s = serde_json::to_value(snoozed_payload(&EN, "g", "Later", Some(7), "S")).unwrap();
+        assert_eq!((s["folder"].as_str(), s["uids"].clone()), (Some("Later"), serde_json::json!([7])));
+        let f = serde_json::to_value(follow_up_payload(&EN, "x", None, "S", 2)).unwrap();
+        assert!(f.get("folder").is_none() && f.get("actions").is_none());
+        // Twenty new mails' UIDs still fit the app's limit with long text.
+        let mut many = build_payload(&EN, "INBOX", 20, Some(&"n".repeat(500)), Some(&"s".repeat(2000)), Some(4_000_000_000));
+        many.uids = Some((0..20).map(|i| 4_000_000_000 - i).collect());
+        many.account = Some(short_key(USER));
+        let app: serde_json::Value = serde_json::from_slice(&fit_native(&many).unwrap()).unwrap();
+        assert_eq!(app["uids"].as_array().unwrap().len(), 20);
+        assert!(serde_json::to_value(badge_payload(1, None)).unwrap().get("account").is_none());
+        // The app and the service worker work the key out from the login the same way.
+        assert_eq!(short_key(&crate::auth::user_data::hash_email("alice@example.com")), "39b74a37f3");
+    }
+
+    #[tokio::test]
+    async fn a_push_about_several_mails_names_the_unread_ones() {
+        let (_tmp, dir, pool) = setup();
+        let store = PushStore::new(&dir, Arc::clone(&pool));
+        let vapid = SecretKey::random(&mut p256::elliptic_curve::rand_core::OsRng);
+        let push = WebPush::with_parts(store, vapid, String::new(), reqwest::Client::new(), None, Arc::clone(&pool));
+        db::pool::with_user_db(&pool, USER, |c| {
+            db::folders::insert_folder_if_new(c, "INBOX", Some("/"), "")?;
+            for (uid, flags) in [(1, ""), (2, "\\Seen"), (3, ""), (4, "")] {
+                let p = db::messages::UpsertMessageParams { message_id: None, in_reply_to: None, references_header: None, subject: "S", from_address: "a@example.com", from_name: "", to_json: "[]", cc_json: "[]", date: "", date_epoch: 1, flags_csv: flags, size: 1, has_attachments: false, snippet: "", reaction: None };
+                db::messages::upsert_message(c, "INBOX", uid, p)?;
+            }
+            Ok(())
+        })
+        .await
+        .unwrap();
+        assert_eq!(push.new_uids(USER, "INBOX", 1, Some(4)).await, Some(vec![4]));
+        assert_eq!(push.new_uids(USER, "INBOX", 2, Some(4)).await, Some(vec![4, 3]));
+        assert_eq!(push.new_uids(USER, "INBOX", 3, Some(4)).await, Some(vec![4, 3, 1]), "the read one is not new");
+        assert_eq!(push.new_uids(USER, "INBOX", 2, None).await, None);
     }
 
     const USER: &str = "ab12";

@@ -490,6 +490,20 @@ pub fn uids_in(conn: &Connection, folder: &str, filter: impl Into<ListFilter>, l
     rows.collect::<Result<_, _>>().map_err(|e| format!("Failed to read message row: {e}"))
 }
 
+/// The newest unread messages of a folder up to UID `up_to`, newest first,
+/// at most `limit`: the mails a push about `limit` new ones stands for (its
+/// Mark as read and Archive act on them, #170). Mail a filter moved has left
+/// the folder, and mail read meanwhile needs nothing done.
+pub fn newest_unread_uids(conn: &Connection, folder: &str, up_to: u32, limit: u32) -> Result<Vec<u32>, String> {
+    let mut stmt = conn
+        .prepare("SELECT uid FROM messages WHERE folder = ?1 AND uid <= ?2 AND flags NOT LIKE '%\\Seen%' ORDER BY uid DESC LIMIT ?3")
+        .map_err(|e| format!("Failed to prepare newest_unread_uids: {e}"))?;
+    let rows = stmt
+        .query_map(rusqlite::params![folder, up_to, limit], |row| row.get::<_, u32>(0))
+        .map_err(|e| format!("Failed to query messages: {e}"))?;
+    rows.collect::<Result<_, _>>().map_err(|e| format!("Failed to read message row: {e}"))
+}
+
 /// Messages and unread messages of one year of a folder (archive by year).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
@@ -1909,6 +1923,20 @@ mod tests {
     use super::*;
     use crate::db::folders::upsert_folder;
     use crate::db::pool::open_test_db;
+
+    #[test]
+    fn newest_unread_uids_are_the_unread_up_to_the_latest() {
+        let conn = open_test_db();
+        ensure_folder(&conn, "INBOX");
+        for (uid, flags) in [(1, ""), (2, "\\Seen"), (3, ""), (4, ""), (5, "")] {
+            upsert_message(&conn, "INBOX", uid, UpsertMessageParams { message_id: None, in_reply_to: None, references_header: None, subject: "S", from_address: "a@example.com", from_name: "", to_json: "[]", cc_json: "[]", date: "", date_epoch: 1, flags_csv: flags, size: 1, has_attachments: false, snippet: "", reaction: None })
+                .unwrap();
+        }
+        // UID 5 came after the push; 2 was read meanwhile.
+        assert_eq!(newest_unread_uids(&conn, "INBOX", 4, 3).unwrap(), vec![4, 3, 1]);
+        assert_eq!(newest_unread_uids(&conn, "INBOX", 4, 1).unwrap(), vec![4]);
+        assert!(newest_unread_uids(&conn, "Archive", 4, 3).unwrap().is_empty());
+    }
 
     #[test]
     fn a_huge_sender_name_is_kept_short() {

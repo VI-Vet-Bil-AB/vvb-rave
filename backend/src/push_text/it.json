@@ -66,5 +66,8 @@
   "webhook.tokenExpired": "Il token dell’agente a cui appartiene ha raggiunto la data di fine o non è stato usato troppo a lungo.",
   "webhook.failing": "Le consegne sono fallite per un giorno.",
   "test.title": "Notifica di prova di Rave",
-  "test.body": "Inviata alle {time}"
+  "test.body": "Inviata alle {time}",
+  "action.markRead": "Segna come letto",
+  "action.archive": "Archivia",
+  "reply.wrote": "Il giorno {date}, {from} ha scritto:"
 }

@@ -66,5 +66,8 @@
   "webhook.tokenExpired": "Agenttitunnus, johon se kuuluu, on saavuttanut päättymispäivänsä tai ollut liian kauan käyttämättä.",
   "webhook.failing": "Toimitukset epäonnistuivat vuorokauden ajan.",
   "test.title": "Raven testi-ilmoitus",
-  "test.body": "Lähetetty {time}"
+  "test.body": "Lähetetty {time}",
+  "action.markRead": "Merkitse luetuksi",
+  "action.archive": "Arkistoi",
+  "reply.wrote": "{from} kirjoitti {date}:"
 }
