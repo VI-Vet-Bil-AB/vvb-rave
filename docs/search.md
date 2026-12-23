@@ -39,6 +39,16 @@ the words inside attachments, scans and photos.
   `is:unread`, `is:read`, `after:`/`before:`, `-word` to exclude, `"a phrase"`, `word*`,
   `tag:` (or Gmail's `label:`), `in:Folder`, and `in:all` for every folder but the trash and spam
   (Gmail's All Mail; a folder named All is `folder:All`). Saved searches sit in the folder list.
+- `in:inbox`, `in:sent`, `in:drafts`, `in:spam` (or `in:junk`) and `in:trash` find that folder
+  whatever your mail server calls it (`[Gmail]/Sent Mail`, *Skickat*, *Junk E-mail*), by its
+  special-use flag or a common name; a folder called exactly what you typed is that folder.
+  Naming the trash or spam folder searches it, which other searches leave out.
+- Gmail's system labels work after `label:` as in Gmail: `label:inbox`, `label:sent`,
+  `label:draft` (or `drafts`), `label:spam`, `label:trash` are those folders, `label:unread`,
+  `label:read` and `label:starred` the same as `is:unread`, `is:read` and `is:starred`, and
+  `-label:unread` excludes as any operator does. If you have a tag with that name (in any case),
+  `label:` finds the tag instead. Gmail's categories (`label:social`, `label:promotions`, ...)
+  are tags. Typing `label:` suggests your tags, then these system labels.
 - Chat: messages in all your chats and chat accounts, encrypted
   chats and the text of files posted in them included, from a search field over the chat list
   and in global search; a hit opens the chat at that message. Mail search finds mail only. Rave reads older
