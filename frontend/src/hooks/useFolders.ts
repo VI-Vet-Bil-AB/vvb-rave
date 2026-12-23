@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import type { InfiniteData } from "@tanstack/react-query";
+import type { InfiniteData, QueryClient } from "@tanstack/react-query";
 import { apiGet, apiPost, apiPatch, apiDelete } from "@/lib/api";
 import { useWsStatus } from "@/lib/ws-context";
 import { fallbackPoll } from "@/lib/liveUpdates";
@@ -25,8 +25,11 @@ export function useFolders() {
   return useQuery({
     queryKey: ["folders"],
     queryFn: async () => {
+      const before = queryClient.getQueryData<FoldersResponse>(["folders"]);
+      const asked = Date.now();
       const data = await apiGet<FoldersResponse>(previewsLoaded ? "/folders?previews=false" : "/folders");
       previewsLoaded = true;
+      reloadListsOfChangedFolders(queryClient, before, data, asked);
       // Seed each folder's message cache with the preview data so clicking a
       // folder shows content immediately without a separate round trip. The
       // previews are conversations: not used when the list shows every message.
@@ -65,6 +68,36 @@ export function useFolders() {
     },
     refetchInterval: fallbackPoll(status, 30_000),
   });
+}
+
+/**
+ * The lists of each folder whose counts changed since the folder list was
+ * last read load again (the open one at once, the others when next shown).
+ * The folder list and the message lists are refreshed apart: by separate
+ * WebSocket events, and without a socket by separate polls (this list every
+ * 30 s, the lists every FALLBACK_POLL_MS). New mail a server-side rule filed
+ * into the open folder showed in its count while the list kept the old rows
+ * until its own refresh. Lists loaded since the folder list was asked for
+ * (`asked`, ms) read the same cache or a newer one and are left alone, so the
+ * WebSocket's own reload of the list is not repeated. Not while a mutation
+ * runs: its optimistic counts and rows are newer than the server's.
+ */
+export function reloadListsOfChangedFolders(
+  queryClient: QueryClient,
+  before: FoldersResponse | undefined,
+  after: FoldersResponse,
+  asked: number,
+): void {
+  if (!before || queryClient.isMutating() > 0) return;
+  const old = new Map(before.folders.map((f) => [f.name, f]));
+  for (const f of after.folders) {
+    const was = old.get(f.name);
+    if (!was || (was.unread_count === f.unread_count && was.total_count === f.total_count)) continue;
+    void queryClient.invalidateQueries({
+      queryKey: ["messages", f.name],
+      predicate: (q) => q.state.dataUpdatedAt <= asked,
+    });
+  }
 }
 
 export function useCreateFolder() {
