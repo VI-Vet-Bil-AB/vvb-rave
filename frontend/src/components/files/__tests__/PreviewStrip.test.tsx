@@ -40,8 +40,9 @@ describe("the full preview's strip in Files", () => {
       ]),
     );
     expect(within(dialog).getAllByTestId("preview-strip-thumb")[0].getAttribute("src")).toMatch(/^blob:/);
-    // The PDF without a thumbnail (415) and the text file keep their icons.
-    await waitFor(() => expect(requests(fetchMock, "GET", "/files/5/thumb")).toHaveLength(1));
+    // The PDF without a thumbnail (415) and the text file keep their icons
+    // (the list's row asks for that thumbnail too).
+    await waitFor(() => expect(requests(fetchMock, "GET", "/files/5/thumb").length).toBeGreaterThanOrEqual(1));
     expect(requests(fetchMock, "GET", "/files/4/thumb")).toHaveLength(0);
     // The strip does not load the files themselves.
     for (const id of [3, 4, 5]) expect(requests(fetchMock, "GET", `/files/${id}/content`)).toHaveLength(0);
