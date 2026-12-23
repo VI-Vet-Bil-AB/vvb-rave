@@ -89,6 +89,7 @@ mod tests {
         assert!(!allowed(&Method::DELETE, "/api/files/shared-with-me/{share}"));
         assert!(!allowed(&Method::GET, "/api/files"));
         assert!(!allowed(&Method::GET, "/api/files/{id}/content"));
+        assert!(!allowed(&Method::GET, "/api/files/{id}/text"), "a file's read text is the owner's");
         assert!(!allowed(&Method::POST, "/api/auth/password"));
         assert!(!allowed(&Method::GET, "/api/files/shared-with-me/extra"));
     }
