@@ -358,7 +358,8 @@ them once, when Rave reads text from it (OCR), as any file without text does.
 
 The server must be reachable from the Rave server: public servers over https, servers on your
 network only when the administrator lists them in `FILES_IMPORT_ALLOWED_PRIVATE_HOSTS` (see
-[configuration](configuration.md)). Redirects are not followed. Needs `FILES_ENABLED`; not in
+[configuration](configuration.md)). Redirects are not followed. A document's download may take at most 10 minutes (and 2 without
+any bytes); one that takes longer is tried again at the next runs. Needs `FILES_ENABLED`; not in
 the demo. Tested with Paperless-ngx 2.x (API version 9 and older).
 
 ## Document fields

@@ -7581,7 +7581,8 @@
           "invalid": "ei voitu luoda",
           "caseInsensitiveHere": "täällä kirjainkoosta riippumatta"
         },
-        "errTooMany": "Liian monta tuontia aloitettu lyhyessä ajassa. Odota muutama minuutti ja yritä uudelleen."
+        "errTooMany": "Liian monta tuontia aloitettu lyhyessä ajassa. Odota muutama minuutti ja yritä uudelleen.",
+        "errRedirect": "Palvelin vastasi uudelleenohjauksella: anna osoite, jossa Paperless-ngx toimii (ehkä https)."
       }
     },
     "saveEditedImageHint": "Muokattu kuva tallennetaan uutena tiedostona, jossa on linkki sen viestiin.",

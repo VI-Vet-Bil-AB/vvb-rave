@@ -747,6 +747,38 @@ async fn lists_the_token_may_not_read_are_reported() {
     assert_eq!(v.counts.done, 3);
 }
 
+#[tokio::test]
+async fn a_download_that_takes_too_long_in_all_breaks_off() {
+    use futures::StreamExt;
+    // A byte, then a long pause (shorter than the wait for each next bytes).
+    let slow = || async {
+        let s = futures::stream::unfold(0u8, |n| async move {
+            if n > 0 {
+                tokio::time::sleep(Duration::from_secs(20)).await;
+            }
+            Some((Ok::<_, std::io::Error>(axum::body::Bytes::from_static(b"x")), n + 1))
+        });
+        axum::body::Body::from_stream(s)
+    };
+    let app = axum::Router::new().route("/slow", get(slow));
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move {
+        axum::serve(listener, app).await.unwrap();
+    });
+    let resp = reqwest::get(format!("http://{addr}/slow")).await.unwrap();
+    let mut body = pa::body_stream(resp, Duration::from_millis(400));
+    assert!(body.next().await.unwrap().is_ok());
+    let started = std::time::Instant::now();
+    let e = body.next().await.unwrap().unwrap_err();
+    assert!(started.elapsed() < Duration::from_secs(5));
+    assert!(e.to_string().contains("too long"), "{e}");
+    assert!(body.next().await.is_none());
+    assert_eq!(pa::DOWNLOAD_TIMEOUT, Duration::from_secs(600));
+    // Every unreachable reason reads alike, the redirect too.
+    assert_eq!(pa::ApiError::Unreachable("redirect".into()).fail().message, "Paperless-ngx could not be reached (redirect)");
+}
+
 #[test]
 fn private_hosts_need_the_allowlist() {
     let none = crate::calendar::http::PrivateHosts::parse_for("", "FILES_IMPORT_ALLOWED_PRIVATE_HOSTS").unwrap();

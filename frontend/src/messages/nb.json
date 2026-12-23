@@ -7581,7 +7581,8 @@
           "invalid": "kunne ikke opprettes",
           "caseInsensitiveHere": "samsvarer her uansett store og små bokstaver"
         },
-        "errTooMany": "For mange importer startet på kort tid. Vent noen minutter og prøv igjen."
+        "errTooMany": "For mange importer startet på kort tid. Vent noen minutter og prøv igjen.",
+        "errRedirect": "Serveren svarte med en omdirigering: oppgi adressen Paperless-ngx kjører på (kanskje https)."
       }
     },
     "saveEditedImageHint": "Det redigerte bildet lagres som en ny fil med en lenke til meldingen.",

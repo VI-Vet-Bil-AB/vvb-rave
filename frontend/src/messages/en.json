@@ -7581,7 +7581,8 @@
           "invalid": "could not be made",
           "caseInsensitiveHere": "matched regardless of case here"
         },
-        "errTooMany": "Too many imports started in a short time. Wait a few minutes and try again."
+        "errTooMany": "Too many imports started in a short time. Wait a few minutes and try again.",
+        "errRedirect": "The server answered with a redirect: give the address Paperless-ngx is served at (perhaps https)."
       }
     },
     "saveEditedImageHint": "The edited picture is saved as a new file with a link to its message.",

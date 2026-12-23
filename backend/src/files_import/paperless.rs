@@ -1212,7 +1212,7 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
         let (lists, root, quota, iid) = (ctx.lists.clone(), ctx.root, sink.quota, it.item_id.clone());
         let doc2 = doc.clone();
         let written = sink
-            .write(api::body_stream(resp), mime, format!("paperless:{doc_id}"), move |c, content| {
+            .write(api::body_stream(resp, api::DOWNLOAD_TIMEOUT), mime, format!("paperless:{doc_id}"), move |c, content| {
                 let now = super::now();
                 if live_with_any_version(c, &content.sha256)?.is_some() {
                     db::settle(c, job, &iid, &skipped(super::DUPLICATE), now).map_err(FilesError::Db)?;
@@ -1280,7 +1280,7 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
     let (quota, iid) = (sink.quota, it.item_id.clone());
     let name_now = dbq(env, user, move |c| fdb::get(c, fid).map(|f| f.name).map_err(|e| format!("{e:?}"))).await?;
     let written = sink
-        .write(api::body_stream(resp), "application/pdf".into(), String::new(), move |c, content| {
+        .write(api::body_stream(resp, api::DOWNLOAD_TIMEOUT), "application/pdf".into(), String::new(), move |c, content| {
             let now = super::now();
             let cand = crate::files::searchable::Candidate { id: fid, name: name_now, version };
             let f = crate::files::searchable::record(c, &cand, &content.sha256, content.size, quota, now)?;

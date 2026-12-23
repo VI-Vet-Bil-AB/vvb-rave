@@ -7581,7 +7581,8 @@
           "invalid": "konnte nicht angelegt werden",
           "caseInsensitiveHere": "hier ohne Rücksicht auf Groß- und Kleinschreibung"
         },
-        "errTooMany": "Zu viele Importe in kurzer Zeit gestartet. Warte einige Minuten und versuche es erneut."
+        "errTooMany": "Zu viele Importe in kurzer Zeit gestartet. Warte einige Minuten und versuche es erneut.",
+        "errRedirect": "Der Server hat mit einer Weiterleitung geantwortet: Gib die Adresse an, unter der Paperless-ngx läuft (vielleicht https)."
       }
     },
     "saveEditedImageHint": "Das bearbeitete Bild wird als neue Datei mit einem Link zu seiner Nachricht gespeichert.",

@@ -49,7 +49,7 @@ function startError(t: PaperlessT, e: unknown): string {
       case "FILES_IMPORT_NOT_PAPERLESS":
         return t("errNotPaperless");
       case "FILES_IMPORT_UNREACHABLE":
-        return t("errUnreachable", { reason: e.detail ?? e.serverMessage ?? "" });
+        return e.detail === "redirect" ? t("errRedirect") : t("errUnreachable", { reason: e.detail ?? e.serverMessage ?? "" });
       case "FILES_IMPORT_UNAVAILABLE":
         return t("notOffered");
       case "FILES_IMPORT_TOO_MANY":

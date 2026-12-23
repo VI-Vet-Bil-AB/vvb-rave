@@ -45,6 +45,8 @@ const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(60);
 /// A download: no next bytes for this long fails.
 const READ_TIMEOUT: Duration = Duration::from_secs(120);
+/// A download (one document's original or archive copy) taking longer in all fails.
+pub const DOWNLOAD_TIMEOUT: Duration = Duration::from_secs(600);
 /// How long starting an import waits for the server to take the token.
 pub const CHECK_TIMEOUT: Duration = Duration::from_secs(15);
 
@@ -91,9 +93,8 @@ impl ApiError {
             ApiError::Forbidden => Fail::fatal(codes::FORBIDDEN, "The token may not read the documents"),
             ApiError::NotFound => Fail::fatal(codes::NOT_PAPERLESS, "Not found: is this the address of Paperless-ngx?"),
             ApiError::RateLimited(after) => Fail { code: super::codes::RATE_LIMITED, message: "Paperless-ngx asked to wait".into(), kind: FailKind::RateLimited { retry_after: *after, daily: false } },
-            ApiError::Unreachable(why) if why == "redirect" => {
-                Fail::fatal(codes::UNREACHABLE, "The server answered with a redirect: give the address Paperless-ngx is served at (https?)")
-            }
+            // `(redirect)`, as every reason: the browser says it in its words.
+            ApiError::Unreachable(why) if why == "redirect" => Fail::fatal(codes::UNREACHABLE, "Paperless-ngx could not be reached (redirect)"),
             ApiError::Unreachable(why) => Fail { code: codes::UNREACHABLE, message: format!("Paperless-ngx could not be reached ({why})"), kind: FailKind::Transient },
             ApiError::NotPaperless => Fail::fatal(codes::NOT_PAPERLESS, "The answer is not Paperless-ngx's"),
         }
@@ -396,17 +397,20 @@ async fn read_json(mut resp: reqwest::Response) -> Result<Value, ApiError> {
     serde_json::from_slice(&out).map_err(|_| ApiError::NotPaperless)
 }
 
-/// A download's body as it streams; a failure says only why.
-pub fn body_stream(resp: reqwest::Response) -> impl Stream<Item = Result<Bytes, std::io::Error>> + Send + Unpin + 'static {
-    Box::pin(futures::stream::unfold(Some(resp), |r| async move {
+/// A download's body as it streams, for at most `limit` in all (besides
+/// the client's wait for each next bytes); a failure says only why.
+pub fn body_stream(resp: reqwest::Response, limit: Duration) -> impl Stream<Item = Result<Bytes, std::io::Error>> + Send + Unpin + 'static {
+    let deadline = tokio::time::Instant::now() + limit;
+    Box::pin(futures::stream::unfold(Some(resp), move |r| async move {
         let mut r = r?;
-        match r.chunk().await {
-            Ok(Some(c)) => Some((Ok(c), Some(r))),
-            Ok(None) => None,
-            Err(e) => {
+        match tokio::time::timeout_at(deadline, r.chunk()).await {
+            Ok(Ok(Some(c))) => Some((Ok(c), Some(r))),
+            Ok(Ok(None)) => None,
+            Ok(Err(e)) => {
                 let why = if e.is_timeout() { "timeout" } else { "connect" };
                 Some((Err(std::io::Error::other(format!("the download broke off ({why})"))), None))
             }
+            Err(_) => Some((Err(std::io::Error::other("the download took too long (timeout)")), None)),
         }
     }))
 }

@@ -212,6 +212,19 @@ describe("Files → Import", () => {
     Object.values(toasts).forEach((f) => f.mockClear());
   });
 
+  it("says once why a Paperless-ngx server could not be reached", async () => {
+    stub({
+      jobs: [
+        job({ id: 21, kind: "paperless", state: "error", source_url: "https://p.example.com", error_code: "FILES_IMPORT_UNREACHABLE", error: "Paperless-ngx could not be reached (status 502)" }),
+        job({ id: 22, kind: "paperless", state: "error", source_url: "https://q.example.com", error_code: "FILES_IMPORT_UNREACHABLE", error: "Paperless-ngx could not be reached (redirect)" }),
+      ],
+    });
+    renderDialog();
+    const first = await screen.findByTestId("files-import-21");
+    expect(within(first).getByText("Paperless-ngx could not be reached: status 502")).toBeTruthy();
+    expect(within(screen.getByTestId("files-import-22")).getByText(/answered with a redirect/)).toBeTruthy();
+  });
+
   it("shows a dry run's findings and asks for the token again to go on", async () => {
     const report = {
       documents: 3, listed: 3, already_imported: 1, with_archive: 2, bytes: 4096, notes: 2,

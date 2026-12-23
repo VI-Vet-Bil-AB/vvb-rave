@@ -7581,7 +7581,8 @@
           "invalid": "n'a pas pu être créée",
           "caseInsensitiveHere": "ici sans tenir compte de la casse"
         },
-        "errTooMany": "Trop d'importations lancées en peu de temps. Attendez quelques minutes et réessayez."
+        "errTooMany": "Trop d'importations lancées en peu de temps. Attendez quelques minutes et réessayez.",
+        "errRedirect": "Le serveur a répondu par une redirection : indiquez l'adresse à laquelle Paperless-ngx est servi (peut-être en https)."
       }
     },
     "saveEditedImageHint": "L’image modifiée est enregistrée comme nouveau fichier, avec un lien vers son message.",
