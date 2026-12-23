@@ -134,7 +134,8 @@ they are kept away from everything but the files shared with them:
   limits are its own. Health there names only their sign-in.
 - **Short sessions**: 30 minutes idle and 12 hours in all by default (`FILES_EXTERNAL_IDLE_MINUTES`,
   `FILES_EXTERNAL_MAX_HOURS`), also across a restart.
-- **Limits**: a user can share with at most 100 people outside Rave.
+- **Limits**: a user can share with at most 100 people outside Rave, and send one of them the
+  link again at most 3 times in 15 minutes (429 with `Retry-After` after that).
 - **Audit**: invitations, password links sent again, first passwords, sign-ins, downloads, password
   changes, tags set or removed, turning off, removing and an administrator blocking or deleting are kept in
   the sharing log for the users who share with them (shown in their activity), and

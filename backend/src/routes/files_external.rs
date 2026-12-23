@@ -518,6 +518,30 @@ pub async fn enable(Extension(session): Extension<SessionState>, services: AppSe
     set_on(session, services, id, true).await
 }
 
+/// How often one user may send one person the link again in
+/// [`RESEND_WINDOW_SECS`] (each one mails them from the user's address).
+pub const MAX_RESENDS: usize = 3;
+pub const RESEND_WINDOW_SECS: i64 = 15 * 60;
+
+/// Count a resend of the link by `inviter` to `person` at `now`, or the
+/// seconds until one may be sent again (in memory: a restart forgets).
+fn resend_turn(inviter: &str, person: &str, now: i64) -> Result<(), i64> {
+    /// When each (inviter, person) was sent the link again lately.
+    type Sent = HashMap<(String, String), Vec<i64>>;
+    static SENT: std::sync::LazyLock<std::sync::Mutex<Sent>> = std::sync::LazyLock::new(Default::default);
+    let mut sent = SENT.lock().unwrap_or_else(|e| e.into_inner());
+    sent.retain(|_, times| {
+        times.retain(|t| now - *t < RESEND_WINDOW_SECS);
+        !times.is_empty()
+    });
+    let times = sent.entry((inviter.to_string(), person.to_string())).or_default();
+    if times.len() >= MAX_RESENDS {
+        return Err((times[0] + RESEND_WINDOW_SECS - now).max(1));
+    }
+    times.push(now);
+    Ok(())
+}
+
 /// `POST /api/files/external-people/{id}/resend`: a new onboarding link by
 /// mail (the old one stops working); also how a forgotten password is
 /// replaced (their password stays until they use the link).
@@ -530,6 +554,13 @@ pub async fn resend(Extension(session): Extension<SessionState>, services: AppSe
     let Some(base) = public_base(&services) else {
         return Err(status(StatusCode::SERVICE_UNAVAILABLE, codes::EXTERNAL_DISABLED, "Rave's public address is not known (WEBAUTHN_RP_ORIGIN)"));
     };
+    if let Err(wait) = resend_turn(&session.user_hash, &u.id, now()) {
+        let mut resp = status(StatusCode::TOO_MANY_REQUESTS, codes::EXTERNAL_RESEND_LIMIT, "The link was sent again a few times already; wait a while").into_response();
+        if let Ok(v) = axum::http::HeaderValue::from_str(&wait.to_string()) {
+            resp.headers_mut().insert(axum::http::header::RETRY_AFTER, v);
+        }
+        return Ok(resp);
+    }
     if let Err(e) = send_invitation(&services, &session, &base, &u, None).await {
         tracing::warn!(error = %e, "Files: could not send an invitation again");
         return Err(status(StatusCode::BAD_GATEWAY, codes::EXTERNAL_MAIL_FAILED, "The invitation email could not be sent"));

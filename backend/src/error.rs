@@ -207,6 +207,8 @@ pub mod codes {
     /// Too many password checks at once on the server: try again shortly
     /// (503 with Retry-After, `files::password_checks`).
     pub const EXTERNAL_BUSY: &str = "FILES_EXTERNAL_BUSY";
+    /// The link was sent to that person again too often lately (429).
+    pub const EXTERNAL_RESEND_LIMIT: &str = "FILES_EXTERNAL_RESEND_LIMIT";
 
     // First-run setup (routes/setup.rs)
     /// The first administrator exists (or users do): the page is gone for good.

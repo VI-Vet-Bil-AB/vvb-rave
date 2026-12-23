@@ -883,6 +883,23 @@ async fn a_guest_whose_inviters_accounts_are_all_disabled_cannot_sign_in() {
 }
 
 #[tokio::test]
+async fn the_link_is_sent_again_only_a_few_times_a_while() {
+    let e = env(|_| {}).await;
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+    let id = e.invite(file).await;
+    let uri = format!("/api/files/external-people/{id}/resend");
+    for _ in 0..crate::routes::files_external::MAX_RESENDS {
+        // No mail server in the tests: tried, and said so.
+        let (s, v) = e.json(Some(&e.alice), "POST", &uri, None).await;
+        assert_eq!((s, code(&v)), (StatusCode::BAD_GATEWAY, codes::EXTERNAL_MAIL_FAILED));
+    }
+    let (s, v, h) = e.json_h(Some(&e.alice), "POST", &uri, None, &[]).await;
+    assert_eq!((s, code(&v)), (StatusCode::TOO_MANY_REQUESTS, codes::EXTERNAL_RESEND_LIMIT));
+    let wait: i64 = h["retry-after"].to_str().unwrap().parse().unwrap();
+    assert!(wait > 0 && wait <= crate::routes::files_external::RESEND_WINDOW_SECS, "{wait}");
+}
+
+#[tokio::test]
 async fn another_inviter_sees_only_what_happened_since_they_invited() {
     let e = env(|_| {}).await;
     let file = e.upload(None, "a.pdf", b"%PDF").await;
