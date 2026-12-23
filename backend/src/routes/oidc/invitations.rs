@@ -185,32 +185,61 @@ impl std::fmt::Display for SenderError {
 /// Nothing here touches the links in the mail (those never use the request
 /// Origin; see `files_external::public_base`).
 pub(crate) async fn session_sender(services: &AppServices, session: &SessionState) -> Result<SessionSender, SenderError> {
-    let own = |creds| SessionSender { creds, from: session.email.clone(), address: session.email.clone(), reply_to: session.email.clone() };
+    let login = Login {
+        imap: session.imap_endpoint(),
+        smtp: Some(session.smtp_endpoint()),
+        password: session.password.clone(),
+    };
+    sender_for(services, &session.user_hash, &session.email, Some(login)).await
+}
+
+/// How mail the server sends for a user while they are not there (the daily
+/// mail about new files to people outside Rave) goes out: as
+/// [`session_sender`], with the user's kept login (`realtime::background`,
+/// which holds it while a Rave client of theirs was connected lately) for
+/// the configured server. Without one, only a *Send through* of the login
+/// address or the default identity can carry it.
+pub(crate) async fn background_sender(services: &AppServices, user_hash: &str, login: &str) -> Result<SessionSender, SenderError> {
+    let kept = crate::realtime::background::global().and_then(|w| w.creds(user_hash)).map(|c| Login {
+        imap: crate::auth::session::ServerEndpoint::of_imap(&c),
+        smtp: None,
+        password: c.password.clone(),
+    });
+    sender_for(services, user_hash, login, kept).await
+}
+
+/// A user's login to the mail server, for the configured server's step.
+struct Login {
+    imap: crate::auth::session::ServerEndpoint,
+    smtp: Option<crate::auth::session::ServerEndpoint>,
+    password: String,
+}
+
+async fn sender_for(services: &AppServices, user_hash: &str, email: &str, login: Option<Login>) -> Result<SessionSender, SenderError> {
+    let own = |creds| SessionSender { creds, from: email.to_string(), address: email.to_string(), reply_to: email.to_string() };
     let fetch = services.fetch.as_deref();
     let mut problem = None;
-    match crate::smtp::identity::credentials(&services.db_pool_manager, &session.user_hash, None, &session.email, &services.config, fetch).await {
+    match crate::smtp::identity::credentials(&services.db_pool_manager, user_hash, None, email, &services.config, fetch).await {
         Ok(Some(creds)) => return Ok(own(creds)),
         Ok(None) => {}
         Err(e) => problem = Some(e.to_string()),
     }
-    match services
-        .transport
-        .smtp_login(&services.config, &session.imap_endpoint(), Some(&session.smtp_endpoint()), &session.email, &session.password)
-        .await
-    {
-        Ok(Some(creds)) => return Ok(own(creds)),
-        Ok(None) => {}
-        Err(e) => problem = Some(e.to_string()),
+    if let Some(l) = &login {
+        match services.transport.smtp_login(&services.config, &l.imap, l.smtp.as_ref(), email, &l.password).await {
+            Ok(Some(creds)) => return Ok(own(creds)),
+            Ok(None) => {}
+            Err(e) => problem = Some(e.to_string()),
+        }
     }
-    let login = session.email.clone();
-    let default = crate::db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |c| {
+    let login = email.to_string();
+    let default = crate::db::pool::with_user_db(&services.db_pool_manager, user_hash, move |c| {
         Ok(crate::db::identities::get_default_identity(c)?
             .filter(|i| i.shared_mailbox_id.is_none() && !i.email.eq_ignore_ascii_case(&login)))
     })
     .await
     .map_err(SenderError::Failed)?;
     if let Some(identity) = default {
-        match crate::smtp::identity::credentials(&services.db_pool_manager, &session.user_hash, Some(identity.id), &identity.email, &services.config, fetch).await {
+        match crate::smtp::identity::credentials(&services.db_pool_manager, user_hash, Some(identity.id), &identity.email, &services.config, fetch).await {
             Ok(Some(creds)) => {
                 let from = if identity.display_name.trim().is_empty() {
                     identity.email.clone()
