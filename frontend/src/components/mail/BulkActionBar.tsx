@@ -426,6 +426,7 @@ export function BulkActionBar() {
           >
             <TagFilterMenu
               tags={allTags}
+              area="mail"
               onPick={handleBulkTag}
               onClose={closeTagMenu}
               closesOnPick

@@ -3276,7 +3276,9 @@
       "archiveDescription": "Gjør en mappe og undermappene dens om til etiketter: meldingene får etikettene og flyttes til arkivmappen, og de tømte mappene slettes.",
       "archiveNoFolders": "Ingen mapper som kan arkiveres som etiketter.",
       "archiveFolder": "Mappe",
-      "archiveButton": "Arkiver som etiketter …"
+      "archiveButton": "Arkiver som etiketter …",
+      "fileCount": "{count, plural, one {# fil} other {# filer}}",
+      "noteCount": "{count, plural, one {# notat} other {# notater}}"
     },
     "about": {
       "title": "Om Rave",
@@ -4097,7 +4099,10 @@
     "localOnly": "Denne e-postserveren tillater ikke etiketter (IMAP-nøkkelord) i denne mappen. Etiketten lagres bare i Rave; andre e-postprogrammer ser den ikke.",
     "noMatches": "Ingen etiketter passer",
     "noTagsYet": "Ingen etiketter ennå",
-    "tags": "Etiketter"
+    "tags": "Etiketter",
+    "findLabel": "Finn en etikett",
+    "findPlaceholder": "Finn en etikett…",
+    "moreElsewhere": "{count, plural, one {# etikett til brukes andre steder: skriv for å finne den} other {# etiketter til brukes andre steder: skriv for å finne dem}}"
   },
   "moveTo": {
     "moveTo": "Flytt til …",

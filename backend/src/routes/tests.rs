@@ -5905,6 +5905,8 @@
         let (_, tags) = t.call("GET", "/api/tags", None).await;
         assert_eq!(tags["tags"][0]["keyword"], "kund_a");
         assert_eq!(tags["tags"][0]["message_count"], 1);
+        // Used in Mail only (Files and Notes say where else).
+        assert_eq!((tags["tags"][0]["file_count"].as_i64(), tags["tags"][0]["note_count"].as_i64()), (Some(0), Some(0)));
     // The tagged message is read: no unread badge.
     assert_eq!(tags["tags"][0]["unread_count"], 0);
 

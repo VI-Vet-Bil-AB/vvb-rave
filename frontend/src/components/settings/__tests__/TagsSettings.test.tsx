@@ -27,7 +27,7 @@ const tag = (id: string, name: string, message_count: number, show_in_sidebar = 
   updated_at: "",
 });
 
-const TAGS = [tag("t1", "Car", 3), tag("t2", "Car/Service", 5), tag("t3", "Work", 9, false), tag("t4", "Receipts", 1)];
+const TAGS = [tag("t1", "Car", 3), tag("t2", "Car/Service", 5), tag("t3", "Work", 9, false), { ...tag("t4", "Receipts", 1), file_count: 12, note_count: 1 }];
 
 vi.mock("@/hooks/useTags", () => ({
   useTags: () => ({ data: { tags: TAGS }, isLoading: false }),
@@ -79,10 +79,15 @@ describe("Settings → Tags", () => {
 
   it("lists the tags as a tree with counts, by name or by messages", () => {
     render(<TagsSettings />);
-    expect(names().map((n) => n.replace(/\s+/g, " ").trim())).toEqual(["Car3", "Service5", "Receipts1", "Work9"]);
+    expect(names().map((n) => n.replace(/\s+/g, " ").trim())).toEqual(["Car3", "Service5", "Receipts12 files · 1 note1", "Work9"]);
     fireEvent.click(screen.getByRole("button", { name: /Messages/ }));
     // Car's branch has 8 messages, Work 9.
     expect(names().map((n) => n.match(/^[A-Za-z]+/)?.[0])).toEqual(["Work", "Car", "Service", "Receipts"]);
+  });
+
+  it("says where else a tag is used", () => {
+    render(<TagsSettings />);
+    expect(screen.getAllByTestId("tag-used-elsewhere").map((e) => e.textContent)).toEqual(["12 files · 1 note"]);
   });
 
   it("collapses a branch", () => {

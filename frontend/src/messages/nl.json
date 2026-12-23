@@ -3276,7 +3276,9 @@
       "archiveDescription": "Een map en de submappen omzetten in labels: de berichten krijgen de labels en gaan naar de archiefmap, en de leeggemaakte mappen worden verwijderd.",
       "archiveNoFolders": "Geen mappen die als labels kunnen worden gearchiveerd.",
       "archiveFolder": "Map",
-      "archiveButton": "Archiveren als labels…"
+      "archiveButton": "Archiveren als labels…",
+      "fileCount": "{count, plural, one {# bestand} other {# bestanden}}",
+      "noteCount": "{count, plural, one {# notitie} other {# notities}}"
     },
     "about": {
       "title": "Over Rave",
@@ -4097,7 +4099,10 @@
     "localOnly": "Deze mailserver staat geen labels (IMAP-trefwoorden) toe in deze map. Het label wordt alleen in Rave bewaard; andere e-mailprogramma's zien het niet.",
     "noMatches": "Geen passende labels",
     "noTagsYet": "Nog geen labels",
-    "tags": "Labels"
+    "tags": "Labels",
+    "findLabel": "Label zoeken",
+    "findPlaceholder": "Label zoeken…",
+    "moreElsewhere": "{count, plural, one {Nog # label wordt elders gebruikt: typ om het te vinden} other {Nog # labels worden elders gebruikt: typ om ze te vinden}}"
   },
   "moveTo": {
     "moveTo": "Verplaatsen naar...",

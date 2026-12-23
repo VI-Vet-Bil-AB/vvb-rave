@@ -3276,7 +3276,9 @@
       "archiveDescription": "Turn a folder and its subfolders into tags: their messages get the tags and move to the archive folder, and the emptied folders are deleted.",
       "archiveNoFolders": "No folders that can be archived as tags.",
       "archiveFolder": "Folder",
-      "archiveButton": "Archive as tags…"
+      "archiveButton": "Archive as tags…",
+      "fileCount": "{count, plural, one {# file} other {# files}}",
+      "noteCount": "{count, plural, one {# note} other {# notes}}"
     },
     "about": {
       "title": "About Rave",
@@ -4097,7 +4099,10 @@
     "localOnly": "This mail server does not allow tags (IMAP keywords) in this folder. The tag is kept in Rave only; other mail programs won't see it.",
     "noMatches": "No matching tags",
     "noTagsYet": "No tags yet",
-    "tags": "Tags"
+    "tags": "Tags",
+    "findLabel": "Find a tag",
+    "findPlaceholder": "Find a tag…",
+    "moreElsewhere": "{count, plural, one {# more tag is used elsewhere: type to find it} other {# more tags are used elsewhere: type to find them}}"
   },
   "moveTo": {
     "moveTo": "Move to...",

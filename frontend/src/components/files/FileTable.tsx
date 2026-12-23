@@ -2,7 +2,7 @@
 
 import { useRef, useState, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
-import { ArrowDown, ArrowUp, Check, ChevronRight, MoreHorizontal, Tag } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, MoreHorizontal, Tag } from "lucide-react";
 import { Sheet } from "@/components/ui/Sheet";
 import { collectDataTransfer, dragHasFiles } from "@/lib/filesUpload";
 import { endFilesDrag, moveDropHandlers, startFilesDrag } from "@/lib/filesDrag";
@@ -15,7 +15,7 @@ import { Highlighted } from "@/components/mail/Highlighted";
 import type { FileEntry, FileSort } from "@/types/files";
 import type { MessageTag } from "@/types/generated/MessageTag";
 import { RetentionMark } from "./FolderRetention";
-import { FileTags, FileTypeIcon, fileDate, fileSize, useFileTypeLabel } from "./parts";
+import { FileTags, FileTypeIcon, TagChecklist, fileDate, fileSize, useFileTypeLabel } from "./parts";
 
 /** A document date (`YYYY-MM-DD`) as seconds at local midnight, for `fileDate`. */
 export function docDateSeconds(date: string): number {
@@ -46,9 +46,8 @@ const MENU_ITEM = "flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 te
 
 function TagSubmenu({ tags: { applied, partly, onToggle } }: { tags: NonNullable<RowMenu["tags"]> }) {
   const t = useTranslations("files");
-  const tr = useTranslations("tags");
-  const { data } = useTags();
-  const tags = data?.tags ?? [];
+  // Loaded before the submenu opens.
+  useTags();
   return (
     <ContextMenu.Sub>
       <ContextMenu.SubTrigger className={cn(MENU_ITEM, "data-[state=open]:bg-accent")}>
@@ -58,27 +57,8 @@ function TagSubmenu({ tags: { applied, partly, onToggle } }: { tags: NonNullable
       </ContextMenu.SubTrigger>
       <ContextMenu.Portal>
         <ContextMenu.SubContent sideOffset={4} className={cn(MENU, "max-h-72 overflow-y-auto")} data-testid="files-tag-menu">
-          {tags.length === 0 && <div className="px-2 py-1.5 text-sm text-muted-foreground">{tr("noTagsYet")}</div>}
-          {tags.map((tag) => {
-            const on = applied.has(tag.id);
-            return (
-              <ContextMenu.CheckboxItem
-                key={tag.id}
-                checked={on ? true : partly.has(tag.id) ? "indeterminate" : false}
-                onSelect={(e) => {
-                  e.preventDefault();
-                  onToggle(tag, !on);
-                }}
-                className={MENU_ITEM}
-              >
-                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{tag.name}</span>
-                <ContextMenu.ItemIndicator>
-                  <Check className="size-3.5 text-primary" />
-                </ContextMenu.ItemIndicator>
-              </ContextMenu.CheckboxItem>
-            );
-          })}
+          {/* The field doesn't take the focus: the submenu opens on hover. */}
+          <TagChecklist area="files" applied={applied} partly={partly} onToggle={onToggle} menu="context" autoFocus={false} />
         </ContextMenu.SubContent>
       </ContextMenu.Portal>
     </ContextMenu.Sub>

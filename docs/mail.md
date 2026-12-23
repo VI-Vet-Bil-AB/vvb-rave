@@ -311,13 +311,19 @@ key server) and to you; Rave asks before sending when some recipients have none.
 - Tags are IMAP keywords, so other mail programs see them. They sit as a tree in the folder list
   ("/" in a name makes a branch), with a colour and, like a folder, a count of its unread
   messages. A tag can show messages from several folders. Open messages or select them and use bulk actions directly from the tag list.
+- Mail, Files and Notes share one list of tags, but each lists the tags used there: the sidebar
+  and the tag menus show the tags on at least one message, and tags not used anywhere yet, so
+  tags made for documents (*Receipt*, *Invoice*) stay out of Mail. Type in a tag menu to find any
+  tag, also one used only in Files or Notes; once it is on a message it is listed in Mail too.
+  *Show all tags* under the sidebar's tags shows the others, with those hidden in Settings → Tags.
 - Tags sit beside the subject in every list, so a tagged row is no taller: up to six names in
   comfortable lists and search results, and coloured dots in narrow compact lists. On a phone they
   follow the preview, cut short.
   A count such as `+2` shows how many names are hidden when chips are shown. Hover over the chips
   or dots to see every tag name.
-- Settings → Tags lists every tag with its total message count, and renames, recolours, merges and
-  hides them in the sidebar.
+- Settings → Tags lists every tag with its total message count (and how many files and notes have
+  it, when any do), and renames, recolours, merges and hides them in the sidebar. Search finds
+  every tag (`tag:`, `label:`), wherever it is used.
 - A folder tree can be archived as tags: the messages are tagged with the folder's path, moved
   to the archive folder and the empty folders deleted; each tag can be restored as a folder.
 - A big archive folder by year: the years sit under it in the folder list with their counts, and

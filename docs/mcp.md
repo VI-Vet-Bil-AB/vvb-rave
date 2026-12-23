@@ -596,8 +596,8 @@ telling the guests are yours to tell them about.
   attachment`) and the actions (`move to "Receipts"`, `tag "Bills"`, `forward to …`), and `agent`
   (`true`: an agent made it, see [Filters](#filters)). Rules Rave's editor cannot show are given
   as their Sieve text.
-- **`list_tags`**: your tags with their colours and message counts, and `agent` (`true`: an
-  agent made it with `create_tag`).
+- **`list_tags`**: your tags with their colours, how many messages, files and notes (not in the
+  trash) have each, and `agent` (`true`: an agent made it with `create_tag`).
 
   These three are your own configuration, so they are wrapped with the neutral header that
   `list_accounts` uses.

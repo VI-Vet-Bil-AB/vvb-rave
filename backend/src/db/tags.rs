@@ -23,9 +23,14 @@ pub struct Tag {
     pub color: String,
     /// The IMAP keyword that stands for this tag on the server.
     pub keyword: String,
+    /// Messages with the tag (the whole cache): the tag is used in Mail.
     pub message_count: i64,
     /// Messages with the tag that are not read (the sidebar badge).
     pub unread_count: i64,
+    /// Files with the tag, not counting the trash: used in Files.
+    pub file_count: i64,
+    /// Notes with the tag, not counting the trash: used in Notes.
+    pub note_count: i64,
     /// Listed in the sidebar (Settings → Tags can hide it there).
     pub show_in_sidebar: bool,
     pub created_at: String,
@@ -296,6 +301,8 @@ pub fn list_tags(conn: &Connection) -> Result<Vec<Tag>, String> {
             .map_err(|e| format!("Failed to count local tags: {e}"))?;
         rows.collect::<Result<_, _>>().map_err(|e| format!("Failed to read count: {e}"))?
     };
+    let files = item_counts(conn, "SELECT ft.tag_id, COUNT(*) FROM file_tags ft JOIN files f ON f.id = ft.file_id WHERE f.trashed_at IS NULL GROUP BY ft.tag_id")?;
+    let notes = item_counts(conn, "SELECT nt.tag_id, COUNT(*) FROM note_tags nt JOIN notes n ON n.id = nt.note_id WHERE n.trashed_at IS NULL GROUP BY nt.tag_id")?;
 
     let mut stmt = conn
         .prepare(
@@ -315,6 +322,8 @@ pub fn list_tags(conn: &Connection) -> Result<Vec<Tag>, String> {
                 show_in_sidebar: row.get::<_, i64>(6)? != 0,
                 message_count: 0,
                 unread_count: 0,
+                file_count: 0,
+                note_count: 0,
             })
         })
         .map_err(|e| format!("Failed to query tags: {e}"))?;
@@ -325,9 +334,21 @@ pub fn list_tags(conn: &Connection) -> Result<Vec<Tag>, String> {
         let (local_total, local_unread) = local.get(&tag.id).copied().unwrap_or((0, 0));
         tag.message_count = remote.map_or(0, |c| c.total) + local_total;
         tag.unread_count = remote.map_or(0, |c| c.unread) + local_unread;
+        tag.file_count = files.get(&tag.id).copied().unwrap_or(0);
+        tag.note_count = notes.get(&tag.id).copied().unwrap_or(0);
         tags.push(tag);
     }
     Ok(tags)
+}
+
+/// Items per tag id for a `SELECT tag_id, COUNT(*) … GROUP BY tag_id` (files,
+/// notes): which parts of Rave a tag is used in.
+fn item_counts(conn: &Connection, sql: &str) -> Result<HashMap<String, i64>, String> {
+    let mut stmt = conn.prepare(sql).map_err(|e| format!("Failed to prepare tag use counts: {e}"))?;
+    let rows = stmt
+        .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))
+        .map_err(|e| format!("Failed to count tag use: {e}"))?;
+    rows.collect::<Result<_, _>>().map_err(|e| format!("Failed to read tag use: {e}"))
 }
 
 /// Change a tag's colour.
@@ -1009,6 +1030,37 @@ mod tests {
         assert_eq!((tag.id.as_str(), made), ("t1", false));
         let (_, made) = ensure_tag_named(&conn, "Receipts", "#000").unwrap();
         assert!(made);
+    }
+
+    #[test]
+    fn counts_say_where_a_tag_is_used() {
+        let conn = open_test_db();
+        let mail = create_tag(&conn, "t1", "Work", "#000").unwrap();
+        create_tag(&conn, "t2", "Receipt", "#000").unwrap();
+        create_tag(&conn, "t3", "Ideas", "#000").unwrap();
+        create_tag(&conn, "t4", "Fresh", "#000").unwrap();
+        insert_message(&conn, "INBOX", 1, &mail);
+        conn.execute_batch(
+            "INSERT INTO files (id, name, name_key, kind, created_at, modified_at) VALUES (1, 'a.pdf', 'a.pdf', 'file', 0, 0);
+             INSERT INTO files (id, name, name_key, kind, created_at, modified_at, trashed_at, trashed_by) VALUES (2, 'b.pdf', 'b.pdf', 'file', 0, 0, 5, 2);
+             INSERT INTO file_tags (file_id, tag_id) VALUES (1, 't2'), (2, 't2'), (2, 't3');
+             INSERT INTO notes (id, created_at, modified_at, etag) VALUES ('n1', 0, 0, 'e'), ('n2', 0, 0, 'e');
+             UPDATE notes SET trashed_at = 5, trashed_by = 'n2' WHERE id = 'n2';
+             INSERT INTO note_tags (note_id, tag_id) VALUES ('n1', 't3'), ('n1', 't1'), ('n2', 't2');",
+        )
+        .unwrap();
+        let got: Vec<(String, i64, i64, i64)> =
+            list_tags(&conn).unwrap().into_iter().map(|t| (t.name, t.message_count, t.file_count, t.note_count)).collect();
+        // The trash doesn't count: Ideas is on a trashed file, Receipt on a trashed note.
+        assert_eq!(
+            got,
+            [
+                ("Fresh".to_string(), 0, 0, 0),
+                ("Ideas".to_string(), 0, 0, 1),
+                ("Receipt".to_string(), 0, 1, 0),
+                ("Work".to_string(), 1, 0, 1),
+            ]
+        );
     }
 
     #[test]

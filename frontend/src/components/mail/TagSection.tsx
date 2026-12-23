@@ -7,6 +7,7 @@ import { ChevronRight, Plus, X, Loader2, Settings2 } from "lucide-react";
 import { useTags, useCreateTag, useDeleteTag } from "@/hooks/useTags";
 import { runningJob, useTagJobs } from "@/hooks/useTagJobs";
 import { buildTagTree, flattenTagTree, TAG_COLORS, type TagNode } from "@/lib/tagTree";
+import { belongsTo } from "@/lib/tagScope";
 import type { Tag } from "@/types/tag";
 import { createFadeSlideVariants, createScaleFadeVariants } from "@/lib/motion/variants";
 import { useUiStore } from "@/stores/useUiStore";
@@ -36,6 +37,11 @@ function saveCollapsed(paths: Set<string>): void {
   } catch {
     // Private mode: the tree just opens expanded next time.
   }
+}
+
+/** Listed in the sidebar without "Show all tags": Mail's tags, unless hidden in Settings → Tags. */
+export function listedInSidebar(tag: Tag): boolean {
+  return tag.show_in_sidebar && belongsTo(tag, "mail");
 }
 
 export function TagSection() {
@@ -99,11 +105,12 @@ export function TagSection() {
   };
 
   const tags = useMemo(() => data?.tags ?? [], [data]);
-  // Tags hidden in Settings → Tags stay out unless "Show all tags" is open;
-  // the one being viewed always shows.
-  const hiddenCount = tags.filter((tag) => !tag.show_in_sidebar).length;
+  // Mail's tags: those on some message, and new ones (a tag only on files or
+  // notes stays out). Tags hidden in Settings → Tags stay out too. "Show all
+  // tags" shows the rest; the one being viewed always shows.
+  const hiddenCount = tags.filter((tag) => !listedInSidebar(tag)).length;
   const shown = useMemo(
-    () => (showAll ? tags : tags.filter((tag) => tag.show_in_sidebar || tag.id === activeTagId)),
+    () => (showAll ? tags : tags.filter((tag) => listedInSidebar(tag) || tag.id === activeTagId)),
     [tags, showAll, activeTagId],
   );
   const rows = useMemo(() => flattenTagTree(buildTagTree(shown), collapsed), [shown, collapsed]);

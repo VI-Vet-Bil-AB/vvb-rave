@@ -3276,7 +3276,9 @@
       "archiveDescription": "Convierte una carpeta y sus subcarpetas en etiquetas: sus mensajes reciben las etiquetas y se mueven a la carpeta de archivo, y las carpetas vacías se eliminan.",
       "archiveNoFolders": "No hay carpetas que se puedan archivar como etiquetas.",
       "archiveFolder": "Carpeta",
-      "archiveButton": "Archivar como etiquetas…"
+      "archiveButton": "Archivar como etiquetas…",
+      "fileCount": "{count, plural, one {# archivo} other {# archivos}}",
+      "noteCount": "{count, plural, one {# nota} other {# notas}}"
     },
     "about": {
       "title": "Acerca de Rave",
@@ -4097,7 +4099,10 @@
     "localOnly": "Este servidor de correo no permite etiquetas (palabras clave IMAP) en esta carpeta. La etiqueta solo se guarda en Rave; otros programas de correo no la verán.",
     "noMatches": "Ninguna etiqueta coincide",
     "noTagsYet": "Aún no hay etiquetas",
-    "tags": "Etiquetas"
+    "tags": "Etiquetas",
+    "findLabel": "Buscar una etiqueta",
+    "findPlaceholder": "Buscar una etiqueta…",
+    "moreElsewhere": "{count, plural, one {# etiqueta más se usa en otro lugar: escribe para encontrarla} other {# etiquetas más se usan en otros lugares: escribe para encontrarlas}}"
   },
   "moveTo": {
     "moveTo": "Mover a...",

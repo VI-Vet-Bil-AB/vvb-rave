@@ -102,6 +102,7 @@ export function TagPicker({ folder, uid, open, onOpenChange, showLabel = true, t
         >
           <TagFilterMenu
             tags={allTags}
+            area="mail"
             applied={appliedTagIds}
             onPick={handleToggle}
             onClose={closeMenu}

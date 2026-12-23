@@ -9,6 +9,7 @@ import { errorMessage } from "@/lib/apiErrors";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useCreateTag } from "@/hooks/useTags";
+import { tagsForArea, type TagArea } from "@/lib/tagScope";
 import type { Tag } from "@/types/tag";
 
 /** The tags whose name holds the text typed (any case), in their own order. */
@@ -24,10 +25,16 @@ export function offersCreate(tags: Tag[], query: string): boolean {
   return q.length > 0 && !tags.some((tag) => tag.name.toLowerCase() === q);
 }
 
-const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
+/** Touch screens: a field focused by itself would bring up the keyboard. */
+export const TOUCH_QUERY = "(hover: none) and (pointer: coarse)";
 
 interface TagFilterMenuProps {
   tags: Tag[];
+  /**
+   * The part of Rave the menu is in: with nothing typed it lists the tags
+   * used there (and new ones, and `applied`); typing finds every tag.
+   */
+  area?: TagArea;
   /** Tags the message has (a check mark beside them); none for a selection. */
   applied?: ReadonlySet<string>;
   /** A tag picked (clicked, or Enter on the highlighted one). */
@@ -53,6 +60,7 @@ interface TagFilterMenuProps {
  */
 export function TagFilterMenu({
   tags,
+  area,
   applied,
   onPick,
   onClose,
@@ -72,7 +80,9 @@ export function TagFilterMenu({
   const touch = useMediaQuery(TOUCH_QUERY);
   const createTag = useCreateTag();
 
-  const shown = useMemo(() => filterTags(tags, query), [tags, query]);
+  const shown = useMemo(() => filterTags(tagsForArea(tags, area, applied, query), query), [tags, area, applied, query]);
+  // Tags used only elsewhere, left out until something is typed.
+  const elsewhere = query.trim() ? 0 : tags.length - shown.length;
   const canCreate = offersCreate(tags, query);
   const count = shown.length + (canCreate ? 1 : 0);
   const highlighted = Math.min(active, Math.max(count - 1, 0));
@@ -168,7 +178,7 @@ export function TagFilterMenu({
         {tags.length === 0 && !canCreate && (
           <span className="block px-3 py-1.5 text-sm text-muted-foreground">{emptyLabel}</span>
         )}
-        {tags.length > 0 && count === 0 && (
+        {tags.length > 0 && count === 0 && elsewhere === 0 && (
           <span className="block px-3 py-1.5 text-sm text-muted-foreground">{t("noMatches")}</span>
         )}
         {shown.map((tag, i) => {
@@ -209,6 +219,11 @@ export function TagFilterMenu({
             <Plus className="size-3.5 shrink-0 text-muted-foreground" />
             <span className="min-w-0 flex-1 truncate">{t("createNamed", { name: query.trim() })}</span>
           </button>
+        )}
+        {elsewhere > 0 && (
+          <span className="block px-3 py-1.5 text-xs text-muted-foreground" data-testid="tags-elsewhere">
+            {t("moreElsewhere", { count: elsewhere })}
+          </span>
         )}
       </div>
     </div>

@@ -28,6 +28,7 @@ import { useAddTagToMessage, useMessageTags, useRemoveTagFromMessage, useTags } 
 import type { MenuPoint } from "@/hooks/useRowMenuTrigger";
 import { deletesForever, rowMenuActions, type RowMenuAction } from "@/lib/rowMenu";
 import { useTranslations } from "@/lib/i18n";
+import { tagsForArea } from "@/lib/tagScope";
 import { cn } from "@/lib/utils";
 import type { MessageHeader, ThreadMessage } from "@/types/message";
 import { formatFolderName, isDraftsFolder } from "./FolderTree";
@@ -195,9 +196,10 @@ export function MessageRowMenu({
   );
 
   const { data: tagsData } = useTags();
-  const allTags = tagsData?.tags ?? [];
   const { data: messageTags } = useMessageTags(panel === "tags" ? folder : null, panel === "tags" ? message.uid : null);
   const applied = new Set((messageTags?.tags ?? message.tags).map((tag) => tag.id));
+  // Mail's tags (and new ones, and the message's own); the l key's list finds the rest.
+  const allTags = tagsForArea(tagsData?.tags ?? [], "mail", applied);
   const addTag = useAddTagToMessage();
   const removeTag = useRemoveTagFromMessage();
   const toggleTag = (tagId: string) => {

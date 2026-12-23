@@ -1,7 +1,7 @@
 "use client";
 
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { DropdownMenu } from "radix-ui";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ContextMenu, DropdownMenu } from "radix-ui";
 import {
   Check,
   File as FileIcon,
@@ -18,6 +18,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Chip } from "@/components/ui/Chip";
 import { useTags } from "@/hooks/useTags";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
+import { filterTags, TOUCH_QUERY } from "@/components/mail/TagFilterMenu";
+import { tagsForArea, type TagArea } from "@/lib/tagScope";
 import { formatFileSize, formatListDate } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
@@ -127,25 +130,131 @@ export function NameDialog({
 }
 
 /**
- * The tags of the mail, to put on files or take off (the same list and
- * colours). `applied`: on all the items; `partly`: on some of them.
+ * The tag rows of the Files and Notes tag menus, checked when on all the
+ * items (`applied`) or some (`partly`). With nothing typed they list the tags
+ * used in `area`, tags used nowhere yet and those on the items; typing in the
+ * field at the top finds every tag, whichever part of Rave uses it.
+ */
+export function TagChecklist({
+  area,
+  applied,
+  partly = new Set<string>(),
+  onToggle,
+  menu,
+  autoFocus = true,
+}: {
+  area: TagArea;
+  applied: Set<string>;
+  partly?: Set<string>;
+  onToggle: (tag: MessageTag, on: boolean) => void;
+  /** The Radix menu the rows are in. */
+  menu: "dropdown" | "context";
+  /** The field takes the focus when the menu opens (not on touch screens). */
+  autoFocus?: boolean;
+}) {
+  const tr = useTranslations("tags");
+  const { data } = useTags();
+  const all = useMemo(() => data?.tags ?? [], [data]);
+  const [query, setQuery] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const touch = useMediaQuery(TOUCH_QUERY);
+  const keep = useMemo(() => new Set([...applied, ...partly]), [applied, partly]);
+  const shown = filterTags(tagsForArea(all, area, keep, query), query);
+  // Tags used only elsewhere, left out until something is typed.
+  const elsewhere = query.trim() ? 0 : all.length - shown.length;
+  const Item = menu === "dropdown" ? DropdownMenu.CheckboxItem : ContextMenu.CheckboxItem;
+  const Indicator = menu === "dropdown" ? DropdownMenu.ItemIndicator : ContextMenu.ItemIndicator;
+
+  useEffect(() => {
+    if (!autoFocus || touch) return;
+    // After the menu has put the focus on itself.
+    const raf = requestAnimationFrame(() => inputRef.current?.focus());
+    return () => cancelAnimationFrame(raf);
+  }, [autoFocus, touch]);
+
+  return (
+    <>
+      {data && all.length === 0 && <div className="px-2 py-1.5 text-sm text-muted-foreground">{tr("noTagsYet")}</div>}
+      {all.length > 0 && (
+        <div className="px-1 pb-1">
+          <input
+            ref={inputRef}
+            type="text"
+            aria-label={tr("findLabel")}
+            placeholder={tr("findPlaceholder")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "ArrowDown") {
+                // Into the list.
+                e.preventDefault();
+                e.stopPropagation();
+                e.currentTarget.closest("[role=menu]")?.querySelector<HTMLElement>("[role=menuitemcheckbox]")?.focus();
+              } else if (e.key !== "Escape" && e.key !== "Tab") {
+                // Letters are typed here, not the menu's jump-to-item.
+                e.stopPropagation();
+              }
+            }}
+            autoComplete="off"
+            spellCheck={false}
+            className="h-7 w-full rounded-sm border border-input bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:ring-1 focus-visible:ring-ring"
+            data-testid="tag-menu-find"
+          />
+        </div>
+      )}
+      {all.length > 0 && shown.length === 0 && elsewhere === 0 && (
+        <div className="px-2 py-1.5 text-sm text-muted-foreground">{tr("noMatches")}</div>
+      )}
+      {shown.map((tag) => {
+        const on = applied.has(tag.id);
+        return (
+          <Item
+            key={tag.id}
+            checked={on ? true : partly.has(tag.id) ? "indeterminate" : false}
+            onSelect={(e) => {
+              e.preventDefault();
+              onToggle(tag, !on);
+            }}
+            className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-accent"
+          >
+            <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} aria-hidden />
+            <span className="min-w-0 flex-1 truncate">{tag.name}</span>
+            <Indicator>
+              <Check className="size-3.5 text-primary" />
+            </Indicator>
+          </Item>
+        );
+      })}
+      {elsewhere > 0 && (
+        <div className="px-2 py-1.5 text-xs text-muted-foreground" data-testid="tags-elsewhere">
+          {tr("moreElsewhere", { count: elsewhere })}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * The tags to put on files or notes or take off (the same list and colours
+ * as mail). `applied`: on all the items; `partly`: on some of them.
  */
 export function TagMenu({
+  area,
   applied,
   partly = new Set<string>(),
   onToggle,
   trigger,
   align = "start",
 }: {
+  area: TagArea;
   applied: Set<string>;
   partly?: Set<string>;
   onToggle: (tag: MessageTag, on: boolean) => void;
   trigger: ReactNode;
   align?: "start" | "end";
 }) {
-  const tr = useTranslations("tags");
-  const { data } = useTags();
-  const tags = data?.tags ?? [];
+  // Loaded before the menu opens.
+  useTags();
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
@@ -156,27 +265,7 @@ export function TagMenu({
           className="z-50 max-h-72 min-w-48 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-md"
           data-testid="files-tag-menu"
         >
-          {tags.length === 0 && <div className="px-2 py-1.5 text-sm text-muted-foreground">{tr("noTagsYet")}</div>}
-          {tags.map((tag) => {
-            const on = applied.has(tag.id);
-            return (
-              <DropdownMenu.CheckboxItem
-                key={tag.id}
-                checked={on ? true : partly.has(tag.id) ? "indeterminate" : false}
-                onSelect={(e) => {
-                  e.preventDefault();
-                  onToggle(tag, !on);
-                }}
-                className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[highlighted]:bg-accent"
-              >
-                <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} aria-hidden />
-                <span className="min-w-0 flex-1 truncate">{tag.name}</span>
-                <DropdownMenu.ItemIndicator>
-                  <Check className="size-3.5 text-primary" />
-                </DropdownMenu.ItemIndicator>
-              </DropdownMenu.CheckboxItem>
-            );
-          })}
+          <TagChecklist area={area} applied={applied} partly={partly} onToggle={onToggle} menu="dropdown" />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

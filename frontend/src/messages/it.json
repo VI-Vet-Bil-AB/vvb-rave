@@ -3276,7 +3276,9 @@
       "archiveDescription": "Trasforma una cartella e le sue sottocartelle in etichette: i loro messaggi ricevono le etichette e vengono spostati nella cartella Archivio, e le cartelle svuotate vengono eliminate.",
       "archiveNoFolders": "Nessuna cartella che possa essere archiviata come etichette.",
       "archiveFolder": "Cartella",
-      "archiveButton": "Archivia come etichette…"
+      "archiveButton": "Archivia come etichette…",
+      "fileCount": "{count, plural, one {# file} other {# file}}",
+      "noteCount": "{count, plural, one {# nota} other {# note}}"
     },
     "about": {
       "title": "Informazioni su Rave",
@@ -4097,7 +4099,10 @@
     "localOnly": "Questo server di posta non consente etichette (parole chiave IMAP) in questa cartella. L'etichetta viene salvata solo in Rave; gli altri programmi di posta non la vedranno.",
     "noMatches": "Nessuna etichetta corrisponde",
     "noTagsYet": "Ancora nessuna etichetta",
-    "tags": "Etichette"
+    "tags": "Etichette",
+    "findLabel": "Trova un'etichetta",
+    "findPlaceholder": "Trova un'etichetta…",
+    "moreElsewhere": "{count, plural, one {# altra etichetta è usata altrove: digita per trovarla} other {Altre # etichette sono usate altrove: digita per trovarle}}"
   },
   "moveTo": {
     "moveTo": "Sposta in...",

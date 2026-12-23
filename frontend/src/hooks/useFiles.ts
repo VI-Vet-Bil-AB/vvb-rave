@@ -361,16 +361,21 @@ export const useRestoreFiles = () => useFilesMutation((ids: number[]) => each(id
 export const useEmptyFileTrash = () =>
   useFilesMutation((ids?: number[]) => apiPost<{ removed: number; kept?: number }>("/files/trash/empty", ids ? { ids } : {}));
 
-export const useFileTag = () =>
-  useFilesMutation(({ ids, tagId, on }: { ids: number[]; tagId: string; on: boolean }) =>
+export const useFileTag = () => {
+  const qc = useQueryClient();
+  return useFilesMutation(({ ids, tagId, on }: { ids: number[]; tagId: string; on: boolean }) =>
     Promise.all(
       ids.map((id) =>
         on
           ? apiPut(`/files/${id}/tags/${encodeURIComponent(tagId)}`, {})
           : apiDelete(`/files/${id}/tags/${encodeURIComponent(tagId)}`),
       ),
-    ),
+    ).finally(() => {
+      // Where each tag is used (Files' tag menus list the tags on files).
+      void qc.invalidateQueries({ queryKey: ["tags"] });
+    }),
   );
+};
 
 export const useRestoreVersion = () =>
   useFilesMutation(({ id, version }: { id: number; version: number }) => apiPost<FileEntry>(`/files/${id}/versions/${version}/restore`, {}));

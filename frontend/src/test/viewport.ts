@@ -14,13 +14,15 @@ export function resetViewport() {
 /**
  * A window of the given size (CSS px) whose matchMedia evaluates the queries
  * of lib/breakpoints (comma = or, `and` = and, `width`/`height` ranges in rem
- * at 16px), with the layout (lib/layout) taken from it. `resize` changes the
+ * at 16px; a mouse, not touch), with the layout (lib/layout) taken from it. `resize` changes the
  * size and fires the window's resize event, like a browser.
  */
 export function fakeViewport(width: number, height: number) {
   const evaluate = (query: string) =>
     query.split(",").some((part) =>
       part.split(" and ").every((cond) => {
+        // A mouse, not a touch screen.
+        if (/^\((hover:\s*none|pointer:\s*coarse)\)$/.test(cond.trim())) return false;
         const m = /\((width|height)\s*(>=|<)\s*([\d.]+)rem\)/.exec(cond.trim());
         if (!m) throw new Error(`unexpected media condition: ${cond}`);
         const value = m[1] === "width" ? window.innerWidth : window.innerHeight;

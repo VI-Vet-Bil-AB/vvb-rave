@@ -228,6 +228,7 @@ export function FileDetails({ id, onClose, className }: { id: number; onClose?: 
           <div className="flex flex-wrap items-center gap-1">
             <FileTags tags={file.tags} onRemove={(x) => tag.mutate({ ids: [file.id], tagId: x.id, on: false })} />
             <TagMenu
+              area="files"
               applied={applied}
               onToggle={(x, on) => tag.mutate({ ids: [file.id], tagId: x.id, on })}
               trigger={

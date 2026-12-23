@@ -38,6 +38,7 @@ import { formatFolderName } from "./FolderTree";
 import { SnoozePicker } from "./SnoozeMenu";
 import { useBulkActions } from "./useBulkActions";
 import { TagFilterMenu } from "./TagFilterMenu";
+import { usedIn } from "@/lib/tagScope";
 import { DemoLockedMenuItem, useDemo } from "@/components/shared/DemoLocked";
 
 type Panel = "more" | "move" | "tags" | "untag" | "snooze";
@@ -272,6 +273,7 @@ export function SelectionAppBar() {
             {panel === "tags" && (
               <TagFilterMenu
                 tags={allTags}
+                area="mail"
                 onPick={(tagId) => run(() => actions.handleBulkTag(tagId))()}
                 onClose={close}
                 closesOnPick
@@ -280,7 +282,8 @@ export function SelectionAppBar() {
               />
             )}
             {panel === "untag" &&
-              allTags.map((tag) => (
+              // Only tags on some message can be taken off one.
+              allTags.filter((tag) => usedIn(tag, "mail")).map((tag) => (
                 <button key={tag.id} type="button" role="menuitem" data-menu-item onClick={run(() => actions.handleBulkUntag(tag.id))} className={itemClass}>
                   <span className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: tag.color }} />
                   {tag.name}

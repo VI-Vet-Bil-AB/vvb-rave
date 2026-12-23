@@ -7,11 +7,23 @@ export type Tag = { id: string, name: string, color: string,
 /**
  * The IMAP keyword that stands for this tag on the server.
  */
-keyword: string, message_count: number, 
+keyword: string, 
+/**
+ * Messages with the tag (the whole cache): the tag is used in Mail.
+ */
+message_count: number, 
 /**
  * Messages with the tag that are not read (the sidebar badge).
  */
 unread_count: number, 
+/**
+ * Files with the tag, not counting the trash: used in Files.
+ */
+file_count: number, 
+/**
+ * Notes with the tag, not counting the trash: used in Notes.
+ */
+note_count: number, 
 /**
  * Listed in the sidebar (Settings → Tags can hide it there).
  */

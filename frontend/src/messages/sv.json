@@ -3276,7 +3276,9 @@
       "archiveDescription": "Gör om en mapp och dess undermappar till taggar: meddelandena får taggarna och flyttas till arkivmappen, och de tömda mapparna tas bort.",
       "archiveNoFolders": "Inga mappar som kan arkiveras som taggar.",
       "archiveFolder": "Mapp",
-      "archiveButton": "Arkivera som taggar…"
+      "archiveButton": "Arkivera som taggar…",
+      "fileCount": "{count, plural, one {# fil} other {# filer}}",
+      "noteCount": "{count, plural, one {# anteckning} other {# anteckningar}}"
     },
     "about": {
       "title": "Om Rave",
@@ -4097,7 +4099,10 @@
     "localOnly": "E-postservern tillåter inte etiketter (IMAP-nyckelord) i den här mappen. Etiketten sparas bara i Rave; andra e-postprogram ser den inte.",
     "noMatches": "Inga etiketter matchar",
     "noTagsYet": "Inga etiketter än",
-    "tags": "Etiketter"
+    "tags": "Etiketter",
+    "findLabel": "Sök en etikett",
+    "findPlaceholder": "Sök en etikett…",
+    "moreElsewhere": "{count, plural, one {# etikett till används på annat håll: skriv för att hitta den} other {# etiketter till används på annat håll: skriv för att hitta dem}}"
   },
   "moveTo": {
     "moveTo": "Flytta till…",
