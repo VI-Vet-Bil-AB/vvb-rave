@@ -234,3 +234,30 @@ async fn a_look_goes_with_the_bytes() {
     .await;
     assert_eq!(fx.q(move |c| Ok(look(c, &s)?)).await, None);
 }
+
+/// The user's upload slots all taken (a big upload going): the searchable
+/// PDF waits for one rather than failing (the OCR's work thrown away), for
+/// a while.
+#[tokio::test]
+async fn a_searchable_pdf_waits_for_an_upload_slot() {
+    let fx = fixture(0);
+    fx.switch(true).await;
+    let photo = b"photo of a receipt".to_vec();
+    let f = fx.add("receipt.jpg", &photo, photo.len() as u64).await;
+    let full = || (0..crate::files::store::MAX_UPLOADS).map(|_| crate::files::store::begin_upload(&fx.store).unwrap()).collect::<Vec<_>>();
+    let slots = full();
+    let freed = tokio::spawn(async move {
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        drop(slots);
+    });
+    assert_eq!(fx.after_read(&photo, "image/jpeg", TEXT, &maker_ocr()).await, Outcome::Made(1));
+    freed.await.unwrap();
+    assert_eq!(fx.file(f.id).await.0.name, "receipt.pdf");
+
+    // Busy past the wait: it fails (tried again later), the original as it was.
+    let other = b"photo of another receipt".to_vec();
+    let g = fx.add("other.jpg", &other, other.len() as u64).await;
+    let _slots = full();
+    assert_eq!(fx.after_read(&other, "image/jpeg", TEXT, &maker_ocr()).await, Outcome::Failed("the user's uploads are busy".into()));
+    assert_eq!(fx.file(g.id).await.0.name, "other.jpg");
+}
