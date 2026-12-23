@@ -790,6 +790,15 @@ fn a_views_free_text_never_reads_as_a_search_operator() {
     assert!(pp::view_query(&json!({"name": "v", "filter_rules": [{"rule_type": 19, "value": "sort:name"}]}), &lists).is_err());
 }
 
+#[test]
+fn paperless_text_is_cut_to_what_the_index_keeps() {
+    assert_eq!(pp::index_text("ab".into(), "  \n "), None);
+    assert_eq!(pp::index_text("ab".into(), "Total 12"), Some(("ab".to_string(), "Total 12".to_string())));
+    let book = "word ".repeat(crate::search::files::MAX_TEXT);
+    let (_, t) = pp::index_text("ab".into(), &book).unwrap();
+    assert!(t.len() <= crate::search::files::MAX_TEXT);
+}
+
 /// V159 rebuilds the Files import tables (kind `paperless`) without losing
 /// earlier Drive and Takeout imports or their ledgers.
 #[test]

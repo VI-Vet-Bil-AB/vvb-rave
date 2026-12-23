@@ -1159,13 +1159,20 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
     let want_archive = ctx.options.archive_current && has_archive;
     let modified_at = epoch(&doc["modified"]);
 
-    let (fid, version) = if resumed {
+    // The file, the original's version and its bytes' sha.
+    let (fid, version, original_sha) = if resumed {
         let (lid, lver) = (it.local_id.unwrap_or_default(), it.local_version_id);
-        let live = dbq(env, user, move |c| Ok(fdb::get_live(c, lid).ok())).await?;
+        let live = dbq(env, user, move |c| {
+            let Ok(f) = fdb::get_live(c, lid) else { return Ok(None) };
+            let sha: Option<String> =
+                c.query_row("SELECT sha256 FROM file_versions WHERE id = ?1", [f.current_version_id], |r| r.get(0)).optional().map_err(|e| e.to_string())?;
+            Ok(Some((f, sha.unwrap_or_default())))
+        })
+        .await?;
         match live {
-            Some(f) if lver.is_none() || f.current_version_id == lver => (f.id, f.current_version_id.unwrap_or_default()),
+            Some((f, sha)) if lver.is_none() || f.current_version_id == lver => (f.id, f.current_version_id.unwrap_or_default(), sha),
             // Changed here since: kept as it is, without the archive copy.
-            Some(f) => {
+            Some((f, _)) => {
                 let s = Settle { state: item::DONE, reason: None, local_id: Some(f.id), local_version_id: None, imported: Some((None, None)), bytes: 0 };
                 settle(env, user, job, &it.item_id, s).await?;
                 return Ok(None);
@@ -1232,9 +1239,9 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
             Ok(Wrote::Ok(Some((parent, fid, v, sha)))) => {
                 sink.touched(parent, fid).await;
                 if !want_archive {
-                    return Ok((!content.trim().is_empty()).then_some((sha, content)));
+                    return Ok(index_text(sha, &content));
                 }
-                (fid, v)
+                (fid, v, sha)
             }
             Ok(Wrote::Ok(None)) => return Ok(None),
             Ok(Wrote::TooLarge) => {
@@ -1252,15 +1259,16 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
 
     // The archive copy as the current version, the original pinned before it.
     let done = move |bytes: u64, v: Option<i64>| Settle { state: item::DONE, reason: None, local_id: Some(fid), local_version_id: v, imported: Some((None, None)), bytes };
+    // Without it, Paperless' text is the original's.
     if !want_archive {
         settle(env, user, job, &it.item_id, done(0, None)).await?;
-        return Ok(None);
+        return Ok(index_text(original_sha, &content));
     }
     let resp = match ctx.pl.download(ctx.conn, doc_id, false).await {
         Ok(r) => r,
         Err(ApiError::NotFound) => {
             settle(env, user, job, &it.item_id, done(0, None)).await?;
-            return Ok(None);
+            return Ok(index_text(original_sha, &content));
         }
         Err(e) => {
             let f = e.fail();
@@ -1290,7 +1298,7 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
     match written {
         Ok(Wrote::Ok(Some((parent, sha)))) => {
             sink.touched(parent, fid).await;
-            Ok((!content.trim().is_empty()).then_some((sha, content)))
+            Ok(index_text(sha, &content))
         }
         Ok(Wrote::Ok(None)) => Ok(None),
         Ok(Wrote::TooLarge) => {
@@ -1300,7 +1308,7 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
                 db::settle(c, job, &it_id(doc_id), &done(0, None), now)
             })
             .await?;
-            Ok(None)
+            Ok(index_text(original_sha, &content))
         }
         Ok(Wrote::Refused(e)) => {
             settle(env, user, job, &it.item_id, Settle { state: item::FAILED, reason: Some(super::short(&format!("{e:?}"))), ..Settle::default() }).await?;
@@ -1309,6 +1317,13 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
         Err(f) if f.kind == super::FailKind::Transient && f.code == codes::FAILED => failed_try(env, user, job, &it.item_id, f).await.map(|_| None),
         Err(f) => Err(f),
     }
+}
+
+/// Paperless' text for the Files index of the content `sha` (`None`: it
+/// has none), cut to what the index keeps so that a batch of them does
+/// not hold whole books.
+pub fn index_text(sha: String, content: &str) -> Option<(String, String)> {
+    (!content.trim().is_empty()).then(|| (sha, crate::search::mime::truncate_text(content, crate::search::files::MAX_TEXT)))
 }
 
 fn it_id(doc: i64) -> String {
