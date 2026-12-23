@@ -4648,6 +4648,14 @@
       "due": "Forfaldsdato",
       "close": "Luk opgaven"
     },
+    "filesKeys": {
+      "title": "Filer",
+      "next": "Detaljer: næste fil",
+      "prev": "Detaljer: forrige fil",
+      "trash": "Flyt til papirkurven",
+      "rename": "Omdøb",
+      "up": "Én mappe op"
+    },
     "custom": {
       "title": "Dine egne taster",
       "description": "Skift enkelte taster i {name}-sættet. Hvert sæt beholder sine egne ændringer, gemt med din konto.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Gør versionen fra {date} aktuel",
       "restoreHint": "Gør denne version aktuel igen (som en ny version: intet går tabt)",
       "restored": "Versionen fra {date} er aktuel igen",
-      "pick": "Vælg en fil eller mappe for at se detaljer."
+      "pick": "Vælg en fil eller mappe for at se detaljer.",
+      "prev": "Forrige fil",
+      "next": "Næste fil",
+      "position": "Fil {index} af {total} på listen"
     },
     "upload": {
       "progress": "{percent} % af {size}",

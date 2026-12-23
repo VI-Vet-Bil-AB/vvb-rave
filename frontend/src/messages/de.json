@@ -4648,6 +4648,14 @@
       "due": "Fälligkeitsdatum",
       "close": "Aufgabe schließen"
     },
+    "filesKeys": {
+      "title": "Dateien",
+      "next": "Details: nächste Datei",
+      "prev": "Details: vorherige Datei",
+      "trash": "In den Papierkorb",
+      "rename": "Umbenennen",
+      "up": "Einen Ordner nach oben"
+    },
     "custom": {
       "title": "Eigene Tasten",
       "description": "Ändere einzelne Tasten des Satzes {name}. Jeder Satz behält seine eigenen Änderungen, gespeichert mit deinem Konto.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Version vom {date} zur aktuellen machen",
       "restoreHint": "Diese Version wieder zur aktuellen machen (als neue Version: nichts geht verloren)",
       "restored": "Die Version vom {date} ist wieder aktuell",
-      "pick": "Wähle eine Datei oder einen Ordner, um Details zu sehen."
+      "pick": "Wähle eine Datei oder einen Ordner, um Details zu sehen.",
+      "prev": "Vorherige Datei",
+      "next": "Nächste Datei",
+      "position": "Datei {index} von {total} in der Liste"
     },
     "upload": {
       "progress": "{percent} % von {size}",

@@ -4648,6 +4648,14 @@
       "due": "Vervaldatum",
       "close": "Taak sluiten"
     },
+    "filesKeys": {
+      "title": "Bestanden",
+      "next": "Details: volgend bestand",
+      "prev": "Details: vorig bestand",
+      "trash": "Naar de prullenbak",
+      "rename": "Naam wijzigen",
+      "up": "Eén map omhoog"
+    },
     "custom": {
       "title": "Eigen toetsen",
       "description": "Wijzig losse toetsen van de set {name}. Elke set houdt zijn eigen wijzigingen, opgeslagen bij je account.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Versie van {date} de huidige maken",
       "restoreHint": "Deze versie weer de huidige maken (als nieuwe versie: er gaat niets verloren)",
       "restored": "De versie van {date} is weer de huidige",
-      "pick": "Selecteer een bestand of map om de details te zien."
+      "pick": "Selecteer een bestand of map om de details te zien.",
+      "prev": "Vorig bestand",
+      "next": "Volgend bestand",
+      "position": "Bestand {index} van {total} in de lijst"
     },
     "upload": {
       "progress": "{percent} % van {size}",

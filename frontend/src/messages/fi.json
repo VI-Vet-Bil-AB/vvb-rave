@@ -4648,6 +4648,14 @@
       "due": "Määräpäivä",
       "close": "Sulje tehtävä"
     },
+    "filesKeys": {
+      "title": "Tiedostot",
+      "next": "Tiedot: seuraava tiedosto",
+      "prev": "Tiedot: edellinen tiedosto",
+      "trash": "Siirrä roskakoriin",
+      "rename": "Nimeä uudelleen",
+      "up": "Yksi kansio ylöspäin"
+    },
     "custom": {
       "title": "Omat näppäimet",
       "description": "Vaihda yksittäisiä näppäimiä sarjassa {name}. Kukin sarja säilyttää omat muutoksensa, tallennettuina tiliisi.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Tee versiosta ajalta {date} nykyinen",
       "restoreHint": "Tee tästä versiosta taas nykyinen (uutena versiona: mitään ei menetetä)",
       "restored": "Versio ajalta {date} on taas nykyinen",
-      "pick": "Valitse tiedosto tai kansio nähdäksesi sen tiedot."
+      "pick": "Valitse tiedosto tai kansio nähdäksesi sen tiedot.",
+      "prev": "Edellinen tiedosto",
+      "next": "Seuraava tiedosto",
+      "position": "Tiedosto {index}/{total} luettelossa"
     },
     "upload": {
       "progress": "{percent} % / {size}",

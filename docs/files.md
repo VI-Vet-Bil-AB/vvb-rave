@@ -50,6 +50,12 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   at the pointer, or those of the selection when the row is one of several selected. Delete puts things in the trash (Undo in the toast); the trash restores
   them, or deletes some or all forever after asking. *Details* (the ⓘ) shows a file's dates,
   where it is, its tags, the mail it came from (a link to the message) and its versions.
+  Under its name, ‹ and › (or `k` and `j`) go to the previous and next file of the list as it
+  is shown: the folder in its order, the search results or a saved view, folders passed over,
+  with where the file is (*3 / 41*); at the end of what is loaded the next page is loaded. The
+  row of the file shown is selected, and on a phone the details sheet steps the same way. Stepping
+  through the preview with ← and → takes the details along, so they show the last file previewed
+  when it closes.
 - **List or grid**: the *List* / *Grid* switch in the header shows a place as tiles, folders
   first, pictures with a thumbnail (made by the server on first view) and other files with their
   type's icon. Selecting, the arrow keys, Enter, Delete, the menus and dragging work as in the

@@ -97,6 +97,8 @@ export interface FilesServerOptions {
   noThumbs?: (string | RegExp)[];
   /** Make searchable (routes/files_searchable.rs): the files it is offered on (the OCR on with them, off without). Jobs start running. */
   searchable?: { candidates?: number[]; rereadable?: number[]; ocr?: boolean; jobs?: SearchableJob[] };
+  /** `GET /settings/display` (e.g. `files_review_tag`); without it the request fails. */
+  displayPrefs?: Record<string, unknown>;
   /** An Immich server connected (capability `immich`): its photos, albums and what the key may do. */
   immich?: {
     assets: ImmichAsset[];
@@ -131,7 +133,7 @@ function isThumb(url: URL, path: string): boolean {
 }
 
 
-export function stubFilesServer({ items = [], groups = [], chatGroups, capabilities = ["files"], editorUrl, texts = {}, noThumbs = [], immich, scanFolders = [], searchable = {} }: FilesServerOptions = {}) {
+export function stubFilesServer({ items = [], groups = [], chatGroups, capabilities = ["files"], editorUrl, texts = {}, noThumbs = [], immich, scanFolders = [], searchable = {}, displayPrefs }: FilesServerOptions = {}) {
   if (immich && !capabilities.includes("immich")) capabilities = [...capabilities, "immich"];
   const state = { items: items.map((i) => ({ ...i, tags: [...i.tags] })), groups, scanFolders: [...scanFolders], tags: [...TAGS], searchableJobs: [...(searchable.jobs ?? [])] };
   const live = () => state.items.filter((i) => i.trashed_at === null);
@@ -274,11 +276,27 @@ export function stubFilesServer({ items = [], groups = [], chatGroups, capabilit
       state.items = state.items.filter((i) => i.trashed_at === null || (ids && !ids.includes(i.id)));
       return json(200, { removed: 1 });
     }
+    if (path === "/settings/display" && method === "GET" && displayPrefs) return json(200, displayPrefs);
     if (path === "/files/search") {
-      const q = (url.searchParams.get("q") ?? "").toLowerCase();
+      const raw = (url.searchParams.get("q") ?? "").toLowerCase();
+      // tag:, correspondent: (a part of it) and doctype: (quoted when with spaces), as the server.
+      const ops: [string, string][] = [];
+      const q = raw.replace(/(^|\s)(\w+):(?:"([^"]*)"|(\S+))/g, (all, lead: string, op: string, quoted?: string, bare?: string) => {
+        if (!["tag", "correspondent", "doctype"].includes(op)) return all;
+        ops.push([op, quoted ?? bare ?? ""]);
+        return lead;
+      });
+      const opsHold = (i: FileEntry) =>
+        ops.every(([op, v]) =>
+          op === "tag"
+            ? i.tags.some((t) => t.name.toLowerCase() === v || t.id === v)
+            : op === "correspondent"
+              ? (i.document?.correspondent ?? "").toLowerCase().includes(v)
+              : (i.document?.doc_type ?? "").toLowerCase() === v,
+        );
       const words = q.split(/\s+/).filter((w) => w && !w.includes(":"));
-      const inName = (i: FileEntry) => words.every((w) => i.name.toLowerCase().includes(w));
-      const inText = (i: FileEntry) => words.length > 0 && words.every((w) => (texts[i.id] ?? "").toLowerCase().includes(w));
+      const inName = (i: FileEntry) => opsHold(i) && words.every((w) => i.name.toLowerCase().includes(w));
+      const inText = (i: FileEntry) => opsHold(i) && words.length > 0 && words.every((w) => (texts[i.id] ?? "").toLowerCase().includes(w));
       // Name matches first, then text matches with a snippet (as the server).
       const hits = [...live().filter(inName), ...live().filter((i) => !inName(i) && inText(i))];
       const withText = (h: FileEntry) => {

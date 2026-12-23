@@ -23,6 +23,7 @@ import { cn } from "@/lib/utils";
 import type { FileEntry, FileVersionEntry } from "@/types/files";
 import { RetentionSection } from "./FolderRetention";
 import { DocumentSection } from "./DocumentSection";
+import { DetailsNavBar, type FileNav } from "./DetailsNav";
 import { FileTags, FileTypeIcon, TagMenu, fileSize, useFileTypeLabel } from "./parts";
 import { useReadAgainAction, useStartSearchableJob } from "./MakeSearchable";
 
@@ -152,9 +153,10 @@ function VersionRow({ file, v }: { file: FileEntry; v: FileVersionEntry }) {
  * A file's or folder's details beside the list (a sheet on phones): size,
  * dates, where it is, its tags, where it came from (a mail, linked) and its
  * versions, each to download, pin or make current again; a conflict
- * version (saved from an older one) is marked.
+ * version (saved from an older one) is marked. With `nav`, the previous and
+ * next file of the list are a click (or `k`, `j`) away.
  */
-export function FileDetails({ id, onClose, className }: { id: number; onClose?: () => void; className?: string }) {
+export function FileDetails({ id, onClose, className, nav = null }: { id: number; onClose?: () => void; className?: string; nav?: FileNav | null }) {
   const t = useTranslations("files.details");
   const tf = useTranslations("files");
   const tc = useTranslations("common");
@@ -185,6 +187,7 @@ export function FileDetails({ id, onClose, className }: { id: number; onClose?: 
           </Button>
         )}
       </div>
+      {file.kind === "file" && <DetailsNavBar file={file} nav={nav} />}
       <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
         <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1.5 text-sm">
           {file.kind === "file" && (

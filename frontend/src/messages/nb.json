@@ -4648,6 +4648,14 @@
       "due": "Forfallsdato",
       "close": "Lukk oppgaven"
     },
+    "filesKeys": {
+      "title": "Filer",
+      "next": "Detaljer: neste fil",
+      "prev": "Detaljer: forrige fil",
+      "trash": "Flytt til papirkurven",
+      "rename": "Gi nytt navn",
+      "up": "Én mappe opp"
+    },
     "custom": {
       "title": "Dine egne taster",
       "description": "Bytt enkelttaster i {name}-settet. Hvert sett beholder sine egne endringer, lagret med kontoen din.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Gjør versjonen fra {date} gjeldende",
       "restoreHint": "Gjør denne versjonen gjeldende igjen (som en ny versjon: ingenting går tapt)",
       "restored": "Versjonen fra {date} er gjeldende igjen",
-      "pick": "Velg en fil eller mappe for å se detaljer."
+      "pick": "Velg en fil eller mappe for å se detaljer.",
+      "prev": "Forrige fil",
+      "next": "Neste fil",
+      "position": "Fil {index} av {total} i listen"
     },
     "upload": {
       "progress": "{percent} % av {size}",

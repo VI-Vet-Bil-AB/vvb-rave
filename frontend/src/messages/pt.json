@@ -4648,6 +4648,14 @@
       "due": "Data limite",
       "close": "Fechar a tarefa"
     },
+    "filesKeys": {
+      "title": "Arquivos",
+      "next": "Detalhes: próximo arquivo",
+      "prev": "Detalhes: arquivo anterior",
+      "trash": "Mover para a lixeira",
+      "rename": "Renomear",
+      "up": "Subir uma pasta"
+    },
     "custom": {
       "title": "Suas próprias teclas",
       "description": "Altere teclas individuais do conjunto {name}. Cada conjunto guarda suas próprias alterações, salvas com sua conta.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Tornar atual a versão de {date}",
       "restoreHint": "Tornar esta versão atual de novo (como uma nova versão: nada se perde)",
       "restored": "A versão de {date} é a atual de novo",
-      "pick": "Selecione um arquivo ou uma pasta para ver os detalhes."
+      "pick": "Selecione um arquivo ou uma pasta para ver os detalhes.",
+      "prev": "Arquivo anterior",
+      "next": "Próximo arquivo",
+      "position": "Arquivo {index} de {total} da lista"
     },
     "upload": {
       "progress": "{percent} % de {size}",

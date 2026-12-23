@@ -4648,6 +4648,14 @@
       "due": "Förfallodatum",
       "close": "Stäng uppgiften"
     },
+    "filesKeys": {
+      "title": "Filer",
+      "next": "Detaljer: nästa fil",
+      "prev": "Detaljer: föregående fil",
+      "trash": "Flytta till papperskorgen",
+      "rename": "Byt namn",
+      "up": "Upp en mapp"
+    },
     "custom": {
       "title": "Egna tangenter",
       "description": "Byt enstaka tangenter i {name}-uppsättningen. Varje uppsättning behåller sina egna ändringar, sparade med ditt konto.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Gör versionen från {date} aktuell",
       "restoreHint": "Gör den här versionen aktuell igen (som en ny version: inget går förlorat)",
       "restored": "Versionen från {date} är aktuell igen",
-      "pick": "Markera en fil eller mapp för att se detaljer."
+      "pick": "Markera en fil eller mapp för att se detaljer.",
+      "prev": "Föregående fil",
+      "next": "Nästa fil",
+      "position": "Fil {index} av {total} i listan"
     },
     "upload": {
       "progress": "{percent} % av {size}",

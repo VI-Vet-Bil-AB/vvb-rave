@@ -4648,6 +4648,14 @@
       "due": "Échéance",
       "close": "Fermer la tâche"
     },
+    "filesKeys": {
+      "title": "Fichiers",
+      "next": "Détails : fichier suivant",
+      "prev": "Détails : fichier précédent",
+      "trash": "Placer dans la corbeille",
+      "rename": "Renommer",
+      "up": "Remonter d’un dossier"
+    },
     "custom": {
       "title": "Vos propres touches",
       "description": "Changez des touches du jeu {name} une à une. Chaque jeu garde ses propres modifications, enregistrées avec votre compte.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Rendre actuelle la version du {date}",
       "restoreHint": "Rendre cette version de nouveau actuelle (en tant que nouvelle version : rien n’est perdu)",
       "restored": "La version du {date} est de nouveau l’actuelle",
-      "pick": "Sélectionnez un fichier ou un dossier pour voir ses détails."
+      "pick": "Sélectionnez un fichier ou un dossier pour voir ses détails.",
+      "prev": "Fichier précédent",
+      "next": "Fichier suivant",
+      "position": "Fichier {index} sur {total} de la liste"
     },
     "upload": {
       "progress": "{percent} % de {size}",

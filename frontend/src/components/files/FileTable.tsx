@@ -474,6 +474,7 @@ export function FileTable({
                   )}
                   data-testid="file-row"
                   data-kind={item.kind}
+                  data-file-id={item.id}
                   draggable={canDrag || undefined}
                   onDragStart={canDrag ? (e) => dragStart(e, item) : undefined}
                   onDragEnd={canDrag ? endFilesDrag : undefined}

@@ -296,6 +296,8 @@ interface AttachmentPreviewerProps {
   actions?: (att: Attachment) => React.ReactNode;
   /** Quick edits of a picture (#107): where Save goes, or null for none. */
   imageEdit?: (att: Attachment) => ImageEditTarget | null;
+  /** Each file as it is shown, the first one too (Files: the details follow it). */
+  onShow?: (att: Attachment) => void;
 }
 
 export function AttachmentPreviewer({
@@ -315,6 +317,7 @@ export function AttachmentPreviewer({
   posterUrlOf,
   actions,
   imageEdit,
+  onShow,
 }: AttachmentPreviewerProps) {
   const [index, setIndex] = useState(initialIndex);
   // A picture being edited keeps the preview on it.
@@ -322,6 +325,17 @@ export function AttachmentPreviewer({
   const t = useTranslations("reader.attachments");
   const tc = useTranslations("common");
   const att = attachments[index];
+  const onShowRef = useRef(onShow);
+  useEffect(() => {
+    onShowRef.current = onShow;
+  });
+  const shownId = att?.id;
+  useEffect(() => {
+    const shown = attachments.find((a) => a.id === shownId);
+    if (shown) onShowRef.current?.(shown);
+    // Once per file shown, not when the list around it changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shownId]);
   const buildUrl = (attId: string, suffix = "") => {
     const local = urlOf && attachments.find((a) => a.id === attId);
     if (local) return urlOf(local);

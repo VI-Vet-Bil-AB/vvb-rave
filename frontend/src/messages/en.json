@@ -4648,6 +4648,14 @@
       "due": "Due date",
       "close": "Close the task"
     },
+    "filesKeys": {
+      "title": "Files",
+      "next": "Details: next file",
+      "prev": "Details: previous file",
+      "trash": "Move to trash",
+      "rename": "Rename",
+      "up": "Up a folder"
+    },
     "custom": {
       "title": "Your own keys",
       "description": "Change single keys of the {name} set. Each set keeps its own changes, saved with your account.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Make the version of {date} current",
       "restoreHint": "Make this version current again (as a new version: nothing is lost)",
       "restored": "The version of {date} is current again",
-      "pick": "Select a file or folder to see its details."
+      "pick": "Select a file or folder to see its details.",
+      "prev": "Previous file",
+      "next": "Next file",
+      "position": "File {index} of {total} in the list"
     },
     "upload": {
       "progress": "{percent} % of {size}",

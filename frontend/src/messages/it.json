@@ -4648,6 +4648,14 @@
       "due": "Scadenza",
       "close": "Chiudi l’attività"
     },
+    "filesKeys": {
+      "title": "File",
+      "next": "Dettagli: file successivo",
+      "prev": "Dettagli: file precedente",
+      "trash": "Sposta nel cestino",
+      "rename": "Rinomina",
+      "up": "Su di una cartella"
+    },
     "custom": {
       "title": "I tuoi tasti",
       "description": "Cambia singoli tasti del set {name}. Ogni set conserva le proprie modifiche, salvate con il tuo account.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Rendi attuale la versione del {date}",
       "restoreHint": "Rendi di nuovo attuale questa versione (come nuova versione: non si perde nulla)",
       "restored": "La versione del {date} è di nuovo quella attuale",
-      "pick": "Seleziona un file o una cartella per vederne i dettagli."
+      "pick": "Seleziona un file o una cartella per vederne i dettagli.",
+      "prev": "File precedente",
+      "next": "File successivo",
+      "position": "File {index} di {total} nell’elenco"
     },
     "upload": {
       "progress": "{percent} % di {size}",

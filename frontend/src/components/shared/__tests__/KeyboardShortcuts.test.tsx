@@ -10,7 +10,7 @@ const { mockUiState } = vi.hoisted(() => ({
     shortcutOverrides: {} as Record<string, Record<string, string[]>>,
     shortcutAdvanced: true,
     setShortcutAdvanced: vi.fn(),
-    viewMode: "mail" as "mail" | "tasks" | "notes",
+    viewMode: "mail" as "mail" | "tasks" | "notes" | "files",
     setShortcutsOpen: vi.fn(),
     setViewMode: vi.fn(),
     setSettingsTab: vi.fn(),
@@ -82,6 +82,19 @@ describe("KeyboardShortcuts dialog", () => {
     mockUiState.viewMode = "mail";
     render(<KeyboardShortcuts />);
     expect(screen.queryByTestId("shortcuts-task-panel")).toBeNull();
+  });
+
+  it("lists Files' keys in the Files view only", () => {
+    mockUiState.viewMode = "files";
+    const { unmount } = render(<KeyboardShortcuts />);
+    const section = screen.getByTestId("shortcuts-files");
+    expect(within(section).getByRole("heading", { name: "Files" })).toBeTruthy();
+    expect(Array.from(section.querySelectorAll("kbd")).map((k) => k.textContent)).toEqual(["j", "k", "Delete", "F2", "Backspace"]);
+    expect(within(section).getByText("Details: next file")).toBeTruthy();
+    unmount();
+    mockUiState.viewMode = "mail";
+    render(<KeyboardShortcuts />);
+    expect(screen.queryByTestId("shortcuts-files")).toBeNull();
   });
 
   it("lists the note tab keys in the Notes view only", () => {

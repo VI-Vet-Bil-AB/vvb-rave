@@ -4648,6 +4648,14 @@
       "due": "Fecha de vencimiento",
       "close": "Cerrar la tarea"
     },
+    "filesKeys": {
+      "title": "Archivos",
+      "next": "Detalles: archivo siguiente",
+      "prev": "Detalles: archivo anterior",
+      "trash": "Mover a la papelera",
+      "rename": "Cambiar nombre",
+      "up": "Subir una carpeta"
+    },
     "custom": {
       "title": "Tus propias teclas",
       "description": "Cambia teclas sueltas del conjunto {name}. Cada conjunto guarda sus propios cambios, con tu cuenta.",
@@ -7363,7 +7371,10 @@
       "restoreVersion": "Hacer actual la versión del {date}",
       "restoreHint": "Volver a hacer actual esta versión (como versión nueva: no se pierde nada)",
       "restored": "La versión del {date} vuelve a ser la actual",
-      "pick": "Selecciona un archivo o una carpeta para ver sus detalles."
+      "pick": "Selecciona un archivo o una carpeta para ver sus detalles.",
+      "prev": "Archivo anterior",
+      "next": "Archivo siguiente",
+      "position": "Archivo {index} de {total} de la lista"
     },
     "upload": {
       "progress": "{percent} % de {size}",

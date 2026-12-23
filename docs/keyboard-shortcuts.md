@@ -264,6 +264,14 @@ own. On a Mac, ⌥+← and ⌥+→ still move by word while you type, and switch
 focus is outside the text; with a single tab, Alt+← keeps its usual meaning (Back). The `?`
 overlay lists these keys when Notes is open.
 
+## Files
+
+In Files, while you are not typing: with a file's details shown (beside the list, or the sheet
+on a phone), `j` and `k` show the next and previous file of the list in them, folders passed
+over (in every set but *Off*). The list's own keys work in every set: Delete moves the selection
+to the trash (Undo in the toast), F2 renames the selected item, and Backspace (or Alt+↑) goes up
+a folder. The `?` overlay lists them when Files is open.
+
 ## Previews
 
 In an attachment's or a file's preview, whatever the shortcut set: ← and → step to the previous
