@@ -7,6 +7,11 @@ import type { DocNote } from "./DocNote";
  */
 export type FileDocument = { file_id: number, fields: Array<DocFieldValue>, notes: Array<DocNote>, 
 /**
+ * Fields that hold what was read from the file (its payment details),
+ * not set by hand: *Read payment details* may replace them.
+ */
+payment_auto: Array<number>, 
+/**
  * The document date, `YYYY-MM-DD`.
  */
 date: string | null, 

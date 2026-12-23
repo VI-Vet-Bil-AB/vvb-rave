@@ -3731,8 +3731,14 @@
           "correspondent": "Korrespondent setzen",
           "tag": "Tag hinzufügen",
           "move": "In Ordner verschieben",
-          "field": "Feld setzen"
-        }
+          "field": "Feld setzen",
+          "field_text": "Feld aus dem Text setzen",
+          "payment": "Zahlungsangaben lesen"
+        },
+        "fieldRegex": "Regulärer Ausdruck",
+        "fieldRegexPlaceholder": "Kundennummer:?\\s*(\\d+)",
+        "fieldTextHint": "Der Teil des ersten Treffers in Klammern ( ) wird der Wert des Felds: Datumsangaben und Beträge werden gelesen, wie sie geschrieben sind.",
+        "paymentHint": "Fälligkeitsdatum, zu zahlender Betrag, Konto, Referenz und Zahlungsempfänger aus QR-Codes, dem Zahlschein und dem Text, in eigene Felder."
       },
       "existing": "Vorhandene Scans durchsuchbar machen",
       "existingHint": "Scans und Fotos von Dokumenten, die schon in Dateien sind: Jeder bekommt ein durchsuchbares PDF als neue Version, im Hintergrund.",
@@ -5085,7 +5091,9 @@
       "externalMailFailed": "Die E-Mail konnte nicht gesendet werden: {detail}",
       "externalNoSender": "Die Einladung konnte nicht gesendet werden: Es gibt keinen Server, über den sie gesendet werden kann. Geben Sie Ihrer Standardadresse unter Senden über in Einstellungen → Absenderidentitäten einen Server.",
       "externalBusy": "Der Server ist ausgelastet. Versuche es gleich noch einmal.",
-      "externalResendLimit": "Die Einladung wurde gerade mehrmals gesendet. Warte ein paar Minuten, bevor du sie erneut sendest."
+      "externalResendLimit": "Die Einladung wurde gerade mehrmals gesendet. Warte ein paar Minuten, bevor du sie erneut sendest.",
+      "docRegexInvalid": "Der reguläre Ausdruck kann nicht verwendet werden.",
+      "docRegexGroup": "Der reguläre Ausdruck braucht eine Gruppe, ( ), um den Wert."
     }
   },
   "compose": {
@@ -7842,7 +7850,12 @@
       "clear": "Leeren",
       "apply": "Anwenden",
       "filterCorrespondent": "Alle Dateien von {name} zeigen",
-      "filterType": "Alle Dateien vom Typ {name} zeigen"
+      "filterType": "Alle Dateien vom Typ {name} zeigen",
+      "readPayment": "Zahlungsangaben lesen",
+      "readPaymentHint": "Fälligkeitsdatum, zu zahlenden Betrag, Konto, Referenz und Zahlungsempfänger aus den QR-Codes und dem Text der Datei in eigene Felder lesen. Von dir gesetzte Werte bleiben.",
+      "paymentRead": "Zahlungsangaben gelesen",
+      "noPaymentFound": "Keine Zahlungsangaben in der Datei gefunden.",
+      "readFromFile": "Aus der Datei gelesen"
     },
     "external": {
       "title": "Mit jemandem außerhalb von Rave teilen",

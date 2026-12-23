@@ -3731,8 +3731,14 @@
           "correspondent": "Sätt korrespondent",
           "tag": "Lägg till etikett",
           "move": "Flytta till mapp",
-          "field": "Sätt fält"
-        }
+          "field": "Sätt fält",
+          "field_text": "Sätt fält från texten",
+          "payment": "Läs betalningsuppgifter"
+        },
+        "fieldRegex": "Reguljärt uttryck",
+        "fieldRegexPlaceholder": "Kundnummer:?\\s*(\\d+)",
+        "fieldTextHint": "Den del av första träffen som står inom parentes ( ) blir fältets värde: datum och belopp läses som de är skrivna.",
+        "paymentHint": "Förfallodatum, belopp att betala, konto, referens och betalningsmottagare från QR-koder, inbetalningskortet och texten, till egna fält."
       },
       "existing": "Gör befintliga skanningar sökbara",
       "existingHint": "Skanningar och foton av dokument som redan finns i Filer: var och en får en sökbar PDF som ny version, i bakgrunden.",
@@ -5085,7 +5091,9 @@
       "externalMailFailed": "Mejlet kunde inte skickas: {detail}",
       "externalNoSender": "Inbjudan kunde inte mejlas: det finns ingen server att skicka genom. Ge din standardadress en server under Skicka via i Inställningar → Avsändaridentiteter.",
       "externalBusy": "Servern är upptagen. Försök igen om en stund.",
-      "externalResendLimit": "Inbjudan har skickats flera gånger nyss. Vänta några minuter innan du skickar den igen."
+      "externalResendLimit": "Inbjudan har skickats flera gånger nyss. Vänta några minuter innan du skickar den igen.",
+      "docRegexInvalid": "Det reguljära uttrycket kan inte användas.",
+      "docRegexGroup": "Det reguljära uttrycket behöver en grupp, ( ), runt värdet."
     }
   },
   "compose": {
@@ -7842,7 +7850,12 @@
       "clear": "Rensa",
       "apply": "Verkställ",
       "filterCorrespondent": "Visa alla filer från {name}",
-      "filterType": "Visa alla filer av typen {name}"
+      "filterType": "Visa alla filer av typen {name}",
+      "readPayment": "Läs betalningsuppgifter",
+      "readPaymentHint": "Läs förfallodatum, belopp att betala, konto, referens och betalningsmottagare från filens QR-koder och text till egna fält. Värden du har satt behålls.",
+      "paymentRead": "Betalningsuppgifterna har lästs",
+      "noPaymentFound": "Inga betalningsuppgifter hittades i filen.",
+      "readFromFile": "Läst från filen"
     },
     "external": {
       "title": "Dela med någon utanför Rave",

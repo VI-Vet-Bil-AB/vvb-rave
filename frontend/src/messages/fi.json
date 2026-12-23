@@ -3731,8 +3731,14 @@
           "correspondent": "Aseta kirjeenvaihtaja",
           "tag": "Lisää tunniste",
           "move": "Siirrä kansioon",
-          "field": "Aseta kenttä"
-        }
+          "field": "Aseta kenttä",
+          "field_text": "Aseta kenttä tekstistä",
+          "payment": "Lue maksutiedot"
+        },
+        "fieldRegex": "Säännöllinen lauseke",
+        "fieldRegexPlaceholder": "Asiakasnumero:?\\s*(\\d+)",
+        "fieldTextHint": "Ensimmäisen osuman sulkeissa ( ) oleva osa tulee kentän arvoksi: päivämäärät ja summat luetaan sellaisina kuin ne on kirjoitettu.",
+        "paymentHint": "Eräpäivä, maksettava summa, tili, viite ja maksunsaaja QR-koodeista, tilisiirtolomakkeesta ja tekstistä omiin kenttiinsä."
       },
       "existing": "Tee olemassa olevista skannauksista haettavia",
       "existingHint": "Skannaukset ja asiakirjojen valokuvat, jotka ovat jo Tiedostoissa: kukin saa uudeksi versioksi haettavan PDF:n taustalla.",
@@ -5085,7 +5091,9 @@
       "externalMailFailed": "Sähköpostia ei voitu lähettää: {detail}",
       "externalNoSender": "Kutsua ei voitu lähettää: lähettämiseen ei ole palvelinta. Anna oletusosoitteellesi palvelin kohdassa Lähetystapa, Asetukset → Lähettäjäidentiteetit.",
       "externalBusy": "Palvelin on varattu. Yritä hetken kuluttua uudelleen.",
-      "externalResendLimit": "Kutsu on juuri lähetetty useita kertoja. Odota muutama minuutti ennen kuin lähetät sen uudelleen."
+      "externalResendLimit": "Kutsu on juuri lähetetty useita kertoja. Odota muutama minuutti ennen kuin lähetät sen uudelleen.",
+      "docRegexInvalid": "Säännöllistä lauseketta ei voi käyttää.",
+      "docRegexGroup": "Säännöllinen lauseke tarvitsee ryhmän, ( ), arvon ympärille."
     }
   },
   "compose": {
@@ -7842,7 +7850,12 @@
       "clear": "Tyhjennä",
       "apply": "Käytä",
       "filterCorrespondent": "Näytä kaikki tiedostot lähettäjältä {name}",
-      "filterType": "Näytä kaikki tiedostot, joiden tyyppi on {name}"
+      "filterType": "Näytä kaikki tiedostot, joiden tyyppi on {name}",
+      "readPayment": "Lue maksutiedot",
+      "readPaymentHint": "Lue eräpäivä, maksettava summa, tili, viite ja maksunsaaja tiedoston QR-koodeista ja tekstistä omiin kenttiinsä. Itse asettamasi arvot säilyvät.",
+      "paymentRead": "Maksutiedot luettu",
+      "noPaymentFound": "Tiedostosta ei löytynyt maksutietoja.",
+      "readFromFile": "Luettu tiedostosta"
     },
     "external": {
       "title": "Jaa jollekulle Raven ulkopuolelle",

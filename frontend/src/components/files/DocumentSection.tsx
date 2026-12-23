@@ -2,7 +2,7 @@
 
 import { useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { toast } from "sonner";
-import { Hash, ListFilter, Plus, ScanText, Trash2, X } from "lucide-react";
+import { Hash, ListFilter, Plus, Receipt, ScanText, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/shared/DateTimeField";
 import {
@@ -13,10 +13,11 @@ import {
   useFileDocument,
   usePatchDocument,
   useReadDocumentDate,
+  useReadPaymentDetails,
 } from "@/hooks/useDocFields";
 import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { formatDateTime } from "@/lib/i18n/format";
-import { useTranslations } from "@/lib/i18n";
+import { useLocale, useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { DocChange, DocFieldDef, DocFieldValue, FileDocument } from "@/types/docFields";
 import { searchTerm } from "./filterQuery";
@@ -181,6 +182,8 @@ export function DocumentSection({ fileId, onFilter }: { fileId: number; onFilter
   const { data: lists } = useDocLists();
   const patch = usePatchDocument();
   const readDate = useReadDocumentDate();
+  const readPayment = useReadPaymentDetails();
+  const locale = useLocale();
   const [adding, setAdding] = useState<number[]>([]);
   if (!doc || !lists) return null;
 
@@ -282,8 +285,13 @@ export function DocumentSection({ fileId, onFilter }: { fileId: number; onFilter
 
         {shownFields.map((def) => (
           <div key={def.id} className="contents" data-testid="doc-field">
-            <span className="truncate text-muted-foreground" title={def.name}>
-              {def.name}
+            <span className="flex min-w-0 items-center gap-1 text-muted-foreground" title={def.name}>
+              <span className="truncate">{def.name}</span>
+              {doc.payment_auto.includes(def.id) && (
+                <span role="img" className="shrink-0" title={t("readFromFile")} aria-label={t("readFromFile")} data-testid="doc-field-auto">
+                  <ScanText className="size-3 opacity-70" aria-hidden />
+                </span>
+              )}
             </span>
             <div className="flex min-w-0 items-center gap-1">
               <FieldEditor
@@ -307,8 +315,9 @@ export function DocumentSection({ fileId, onFilter }: { fileId: number; onFilter
           </div>
         ))}
       </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">
       {addable.length > 0 && (
-        <label className="mt-2 inline-flex items-center gap-1 text-xs text-muted-foreground">
+        <label className="inline-flex items-center gap-1 text-xs text-muted-foreground">
           <Plus className="size-3" aria-hidden />
           <select
             aria-label={t("addField")}
@@ -325,6 +334,26 @@ export function DocumentSection({ fileId, onFilter }: { fileId: number; onFilter
           </select>
         </label>
       )}
+        <button
+          type="button"
+          className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground disabled:opacity-50"
+          title={t("readPaymentHint")}
+          disabled={readPayment.isPending}
+          data-testid="doc-read-payment"
+          onClick={() =>
+            readPayment.mutate(
+              { id: fileId, lang: locale },
+              {
+                onSuccess: () => toast.success(t("paymentRead")),
+                onError: (e) => toast.error(e instanceof ApiRequestError && e.code === "DOC_NO_PAYMENT" ? t("noPaymentFound") : errorMessage(e)),
+              },
+            )
+          }
+        >
+          <Receipt className="size-3" aria-hidden />
+          {t("readPayment")}
+        </button>
+      </div>
       <div className="mt-3">
         <Notes doc={doc} />
       </div>

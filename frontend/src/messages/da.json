@@ -3731,8 +3731,14 @@
           "correspondent": "Angiv korrespondent",
           "tag": "Tilføj etiket",
           "move": "Flyt til mappe",
-          "field": "Angiv felt"
-        }
+          "field": "Angiv felt",
+          "field_text": "Sæt felt fra teksten",
+          "payment": "Læs betalingsoplysninger"
+        },
+        "fieldRegex": "Regulært udtryk",
+        "fieldRegexPlaceholder": "Kundenummer:?\\s*(\\d+)",
+        "fieldTextHint": "Den del af det første match, der står i parentes ( ), bliver feltets værdi: datoer og beløb læses, som de er skrevet.",
+        "paymentHint": "Forfaldsdato, beløb at betale, konto, reference og betalingsmodtager fra QR-koder, indbetalingskortet og teksten, til egne felter."
       },
       "existing": "Gør eksisterende scanninger søgbare",
       "existingHint": "Scanninger og fotos af dokumenter, der allerede er i Filer: hver får en søgbar PDF som ny version, i baggrunden.",
@@ -5085,7 +5091,9 @@
       "externalMailFailed": "E-mailen kunne ikke sendes: {detail}",
       "externalNoSender": "Invitationen kunne ikke sendes: der er ingen server at sende den gennem. Giv din standardadresse en server under Send via i Indstillinger → Afsenderidentiteter.",
       "externalBusy": "Serveren har travlt. Prøv igen om et øjeblik.",
-      "externalResendLimit": "Invitationen er sendt flere gange lige nu. Vent et par minutter, før du sender den igen."
+      "externalResendLimit": "Invitationen er sendt flere gange lige nu. Vent et par minutter, før du sender den igen.",
+      "docRegexInvalid": "Det regulære udtryk kan ikke bruges.",
+      "docRegexGroup": "Det regulære udtryk skal have en gruppe, ( ), om værdien."
     }
   },
   "compose": {
@@ -7842,7 +7850,12 @@
       "clear": "Ryd",
       "apply": "Anvend",
       "filterCorrespondent": "Vis alle filer fra {name}",
-      "filterType": "Vis alle filer af typen {name}"
+      "filterType": "Vis alle filer af typen {name}",
+      "readPayment": "Læs betalingsoplysninger",
+      "readPaymentHint": "Læs forfaldsdato, beløb at betale, konto, reference og betalingsmodtager fra filens QR-koder og tekst til egne felter. Værdier, du har angivet, bevares.",
+      "paymentRead": "Betalingsoplysningerne er læst",
+      "noPaymentFound": "Ingen betalingsoplysninger fundet i filen.",
+      "readFromFile": "Læst fra filen"
     },
     "external": {
       "title": "Del med en person uden for Rave",

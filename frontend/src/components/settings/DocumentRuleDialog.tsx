@@ -8,13 +8,14 @@ import { FolderPickerDialog } from "@/components/files/FolderPickerDialog";
 import { useDocLists, useSaveDocRule } from "@/hooks/useDocFields";
 import { useFileDetail } from "@/hooks/useFiles";
 import { useTags } from "@/hooks/useTags";
+import { errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import type { DocRule, DocRuleAction, DocRuleCondition } from "@/types/docFields";
 
 const FIELD = "rounded-md border border-border bg-background px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50";
 
 const CONDITIONS = ["text", "name", "regex", "sender", "folder"] as const;
-const ACTIONS = ["type", "correspondent", "tag", "move", "field"] as const;
+const ACTIONS = ["type", "correspondent", "tag", "move", "field", "field_text", "payment"] as const;
 
 function FolderButton({ id, onPick }: { id: number | null | undefined; onPick: (id: number | null) => void }) {
   const t = useTranslations("settings.files.docFields");
@@ -129,6 +130,21 @@ function ActionRow({ a, onChange, onRemove }: { a: DocRuleAction; onChange: (a: 
           )}
         </>
       )}
+      {a.kind === "field_text" && (
+        <>
+          {pick(lists?.fields ?? [], a.id, (v) => onChange({ ...a, id: v ? Number(v) : undefined }))}
+          <input
+            className={`${FIELD} min-w-40 flex-1 font-mono text-xs`}
+            aria-label={t("fieldRegex")}
+            placeholder={t("fieldRegexPlaceholder")}
+            value={a.value ?? ""}
+            onChange={(e) => onChange({ ...a, value: e.target.value })}
+            data-testid="doc-rule-field-regex"
+          />
+          <p className="basis-full text-xs text-muted-foreground">{t("fieldTextHint")}</p>
+        </>
+      )}
+      {a.kind === "payment" && <p className="min-w-40 flex-1 text-xs text-muted-foreground">{t("paymentHint")}</p>}
       <button type="button" className="text-muted-foreground hover:text-destructive" aria-label={t("removeAction")} onClick={onRemove}>
         <Trash2 className="size-3.5" />
       </button>
@@ -144,18 +160,21 @@ function ActionRow({ a, onChange, onRemove }: { a: DocRuleAction; onChange: (a: 
 export function DocumentRuleDialog({ rule, onClose }: { rule: DocRule | null; onClose: () => void }) {
   const t = useTranslations("settings.files.docFields");
   const tc = useTranslations("common");
-  const save = useSaveDocRule();
+  const save = useSaveDocRule({ quiet: true });
+  const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState(rule?.name ?? "");
   const [matchAll, setMatchAll] = useState(rule?.match_all ?? true);
   const [stop, setStop] = useState(rule?.stop ?? false);
   const [conditions, setConditions] = useState<DocRuleCondition[]>(rule?.conditions ?? [{ kind: "text", value: "" }]);
   const [actions, setActions] = useState<DocRuleAction[]>(rule?.actions ?? [{ kind: "type" }]);
   const ready = name.trim() !== "" && conditions.length > 0 && actions.length > 0;
-  const submit = () =>
+  const submit = () => {
+    setError(null);
     save.mutate(
       { id: rule?.id, body: { name: name.trim(), enabled: rule?.enabled ?? true, match_all: matchAll, stop, conditions, actions } },
-      { onSuccess: onClose },
+      { onSuccess: onClose, onError: (e) => setError(errorMessage(e)) },
     );
+  };
   const at = <T,>(list: T[], i: number, v: T) => list.map((x, j) => (j === i ? v : x));
 
   return (
@@ -225,6 +244,11 @@ export function DocumentRuleDialog({ rule, onClose }: { rule: DocRule | null; on
         <input type="checkbox" className="accent-primary" checked={stop} onChange={(e) => setStop(e.target.checked)} />
         {t("stop")}
       </label>
+      {error && (
+        <p className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive" role="alert" data-testid="doc-rule-error">
+          {error}
+        </p>
+      )}
       <p className="text-xs text-muted-foreground">{t("rulesHint")}</p>
     </Dialog>
   );

@@ -3731,8 +3731,14 @@
           "correspondent": "Poner corresponsal",
           "tag": "Añadir etiqueta",
           "move": "Mover a carpeta",
-          "field": "Poner campo"
-        }
+          "field": "Poner campo",
+          "field_text": "Poner campo desde el texto",
+          "payment": "Leer datos de pago"
+        },
+        "fieldRegex": "Expresión regular",
+        "fieldRegexPlaceholder": "N.º de cliente:?\\s*(\\d+)",
+        "fieldTextHint": "La parte de la primera coincidencia entre paréntesis ( ) pasa a ser el valor del campo: las fechas y los importes se leen tal como están escritos.",
+        "paymentHint": "Fecha de vencimiento, importe a pagar, cuenta, referencia y beneficiario a partir de códigos QR, el talón de pago y el texto, en campos propios."
       },
       "existing": "Hacer buscables los escaneos existentes",
       "existingHint": "Escaneos y fotos de documentos que ya están en Archivos: cada uno recibe un PDF buscable como nueva versión, en segundo plano.",
@@ -5085,7 +5091,9 @@
       "externalMailFailed": "No se pudo enviar el correo: {detail}",
       "externalNoSender": "No se pudo enviar la invitación: no hay ningún servidor por el que enviarla. Asigna un servidor a tu dirección predeterminada en Enviar a través de, en Ajustes → Identidades de remitente.",
       "externalBusy": "El servidor está ocupado. Inténtalo de nuevo en un momento.",
-      "externalResendLimit": "La invitación se acaba de enviar varias veces. Espera unos minutos antes de volver a enviarla."
+      "externalResendLimit": "La invitación se acaba de enviar varias veces. Espera unos minutos antes de volver a enviarla.",
+      "docRegexInvalid": "La expresión regular no se puede usar.",
+      "docRegexGroup": "La expresión regular necesita un grupo, ( ), alrededor del valor."
     }
   },
   "compose": {
@@ -7842,7 +7850,12 @@
       "clear": "Borrar",
       "apply": "Aplicar",
       "filterCorrespondent": "Mostrar todos los archivos de {name}",
-      "filterType": "Mostrar todos los archivos del tipo {name}"
+      "filterType": "Mostrar todos los archivos del tipo {name}",
+      "readPayment": "Leer datos de pago",
+      "readPaymentHint": "Leer la fecha de vencimiento, el importe a pagar, la cuenta, la referencia y el beneficiario de los códigos QR y el texto del archivo en campos propios. Los valores que hayas puesto se mantienen.",
+      "paymentRead": "Datos de pago leídos",
+      "noPaymentFound": "No se encontraron datos de pago en el archivo.",
+      "readFromFile": "Leído del archivo"
     },
     "external": {
       "title": "Compartir con alguien fuera de Rave",

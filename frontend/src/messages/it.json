@@ -3731,8 +3731,14 @@
           "correspondent": "Imposta corrispondente",
           "tag": "Aggiungi etichetta",
           "move": "Sposta nella cartella",
-          "field": "Imposta campo"
-        }
+          "field": "Imposta campo",
+          "field_text": "Imposta campo dal testo",
+          "payment": "Leggi i dati di pagamento"
+        },
+        "fieldRegex": "Espressione regolare",
+        "fieldRegexPlaceholder": "N. cliente:?\\s*(\\d+)",
+        "fieldTextHint": "La parte della prima corrispondenza tra parentesi ( ) diventa il valore del campo: date e importi vengono letti come sono scritti.",
+        "paymentHint": "Data di scadenza, importo da pagare, conto, riferimento e beneficiario da codici QR, bollettino e testo, in campi appositi."
       },
       "existing": "Rendi ricercabili le scansioni esistenti",
       "existingHint": "Scansioni e foto di documenti già in File: ognuna riceve un PDF ricercabile come nuova versione, in background.",
@@ -5085,7 +5091,9 @@
       "externalMailFailed": "Non è stato possibile inviare l'email: {detail}",
       "externalNoSender": "Non è stato possibile inviare l'invito: non c'è alcun server con cui inviarlo. Assegna un server al tuo indirizzo predefinito in Invia tramite, in Impostazioni → Identità mittente.",
       "externalBusy": "Il server è occupato. Riprova tra un momento.",
-      "externalResendLimit": "L’invito è stato appena inviato più volte. Attendi qualche minuto prima di inviarlo di nuovo."
+      "externalResendLimit": "L’invito è stato appena inviato più volte. Attendi qualche minuto prima di inviarlo di nuovo.",
+      "docRegexInvalid": "L'espressione regolare non può essere usata.",
+      "docRegexGroup": "L'espressione regolare richiede un gruppo, ( ), intorno al valore."
     }
   },
   "compose": {
@@ -7842,7 +7850,12 @@
       "clear": "Cancella",
       "apply": "Applica",
       "filterCorrespondent": "Mostra tutti i file di {name}",
-      "filterType": "Mostra tutti i file del tipo {name}"
+      "filterType": "Mostra tutti i file del tipo {name}",
+      "readPayment": "Leggi i dati di pagamento",
+      "readPaymentHint": "Legge la data di scadenza, l'importo da pagare, il conto, il riferimento e il beneficiario dai codici QR e dal testo del file in campi appositi. I valori impostati da te restano.",
+      "paymentRead": "Dati di pagamento letti",
+      "noPaymentFound": "Nessun dato di pagamento trovato nel file.",
+      "readFromFile": "Letto dal file"
     },
     "external": {
       "title": "Condividi con qualcuno fuori da Rave",
