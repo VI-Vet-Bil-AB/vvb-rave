@@ -19,7 +19,6 @@ import {
   FolderUp,
   Info,
   Loader2,
-  PanelRight,
   Pencil,
   RotateCcw,
   ScanLine,
@@ -36,7 +35,6 @@ import { Sheet } from "@/components/ui/Sheet";
 import { AddFab } from "@/components/shared/AddFab";
 import { TabDrawer } from "@/components/shared/TabDrawer";
 import { useIsMobile } from "@/hooks/useIsMobile";
-import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useWindowPlace } from "@/hooks/useDocumentTitle";
 import { useEditFile } from "@/hooks/useEditor";
 import {
@@ -75,6 +73,7 @@ import { FileGrid, FilesViewToggle } from "./FileGrid";
 import { announceDriveConnectReturn, driveConnectReturn, FilesImportDialog } from "./FilesImport";
 import { FilePreview } from "./FilePreview";
 import { FilePreviewPane } from "./FilePreviewPane";
+import { DetailsButton, PreviewPaneButton, clampPane, useFilesPanes } from "./panes";
 import { SortMenu } from "./SortMenu";
 import { focusNameField } from "./NameField";
 import { FilesSearchBar } from "./FilesSearchBar";
@@ -136,38 +135,17 @@ const OPEN_GUARD_MS = 500;
 /** Read only from event handlers (a click opening a file or folder). */
 const clockMs = () => Date.now();
 
-/** A pane's width: at least `min`, at most a share of the window. */
-function clampPane(w: number, min: number, share: number): number {
-  const max = typeof window === "undefined" ? 800 : window.innerWidth * share;
-  return Math.round(Math.max(min, Math.min(w, Math.max(min, max))));
-}
-
-/** The list beside the preview pane: narrower, and its toolbar no longer fits. */
-const PANE_LIST_MIN = 320;
-/** Windows wide enough for the tree, the list, the preview pane and the details. */
-const PANE_QUERY = "(width >= 75rem)";
-
 export function FilesPanel() {
   const t = useTranslations("files");
   const tc = useTranslations("common");
   const isMobile = useIsMobile();
   // The folder tree and the details can be dragged wider or narrower (a deep tree needs room), like Tasks' panes.
   const sidebarWidth = clampPane(useUiStore((s) => s.filesSidebarWidth), 180, 0.4);
-  const detailWidth = clampPane(useUiStore((s) => s.filesDetailWidth), 260, 0.45);
   const setSidebarWidth = useUiStore((s) => s.setFilesSidebarWidth);
-  const setDetailWidth = useUiStore((s) => s.setFilesDetailWidth);
   const getSidebarWidth = useCallback(() => sidebarWidth, [sidebarWidth]);
   const resizeSidebar = useCallback((w: number) => setSidebarWidth(clampPane(w, 180, 0.4)), [setSidebarWidth]);
-  const getDetailWidth = useCallback(() => detailWidth, [detailWidth]);
-  const resizeDetail = useCallback((w: number) => setDetailWidth(clampPane(w, 260, 0.45)), [setDetailWidth]);
-  // The preview pane (wide windows only): the list beside it has a width of its own.
-  const wide = useMediaQuery(PANE_QUERY);
-  const previewPane = useUiStore((s) => s.filesPreviewPane);
-  const setPreviewPane = useUiStore((s) => s.setFilesPreviewPane);
-  const paneListWidth = clampPane(useUiStore((s) => s.filesPaneListWidth), PANE_LIST_MIN, 0.4);
-  const setPaneListWidth = useUiStore((s) => s.setFilesPaneListWidth);
-  const getPaneListWidth = useCallback(() => paneListWidth, [paneListWidth]);
-  const resizePaneList = useCallback((w: number) => setPaneListWidth(clampPane(w, PANE_LIST_MIN, 0.4)), [setPaneListWidth]);
+  // The details and the preview pane (wide windows only), as for a share's recipient.
+  const { wide, detailWidth, getDetailWidth, resizeDetail, previewPane, togglePreviewPane, paneListWidth, getPaneListWidth, resizePaneList, showDetails, setShowDetails } = useFilesPanes();
   const rawPlace = useUiStore((s) => s.filesPlace);
   const setFilesPlace = useUiStore((s) => s.setFilesPlace);
   const asGrid = useUiStore((s) => s.filesView === "grid");
@@ -185,13 +163,6 @@ export function FilesPanel() {
   const setSortOrder = useUiStore((s) => s.setFilesSort);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [selecting, setSelecting] = useState(false);
-  // The details pane, on or off, kept across reloads.
-  const showDetails = useUiStore((s) => s.filesShowDetails);
-  const storeShowDetails = useUiStore((s) => s.setFilesShowDetails);
-  const setShowDetails = useCallback(
-    (v: boolean | ((prev: boolean) => boolean)) => storeShowDetails(typeof v === "function" ? v(useUiStore.getState().filesShowDetails) : v),
-    [storeShowDetails],
-  );
   const [detailsId, setDetailsId] = useState<number | null>(null);
   const [preview, setPreview] = useState<{ files: FileEntry[]; id: number } | null>(null);
   const [pending, setPending] = useState<Pending>(null);
@@ -849,35 +820,8 @@ export function FilesPanel() {
           )}
           {place.kind === "folder" && <SortMenu sort={sort} order={order} onSort={setSortOrder} />}
           {place.kind !== "immich" && <FilesViewToggle place={place.kind === "mail" || place.kind === "chat" ? place.kind : undefined} />}
-          {wide && !isMobile && !virtual && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-pressed={previewPane}
-              aria-label={t("previewPane.toggle")}
-              title={t("previewPane.toggle")}
-              onClick={() => {
-                // On with the details: the document beside its fields.
-                if (!previewPane) setShowDetails(true);
-                setPreviewPane(!previewPane);
-              }}
-              data-testid="files-preview-pane-toggle"
-            >
-              <PanelRight className="size-4" />
-            </Button>
-          )}
-          {!isMobile && !virtual && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-pressed={showDetails}
-              aria-label={t("details.title")}
-              title={t("details.title")}
-              onClick={() => setShowDetails((s) => !s)}
-            >
-              <Info className="size-4" />
-            </Button>
-          )}
+          {wide && !isMobile && !virtual && <PreviewPaneButton on={previewPane} onToggle={togglePreviewPane} />}
+          {!isMobile && !virtual && <DetailsButton on={showDetails} onToggle={() => setShowDetails((s) => !s)} />}
         </header>
         {/* The selection bar lies over the search bar, so the list does not move when a row is selected. */}
         <div className="relative">
