@@ -1773,13 +1773,18 @@
         "description": "Labels hernoemen, herkleuren, samenvoegen en verwijderen",
         "keywords": "labels, tags, trefwoorden, hernoemen, samenvoegen, kleur"
       },
+      "newTag": {
+        "label": "Nieuw label",
+        "description": "Een label maken voor mail, bestanden en notities",
+        "keywords": "maken, toevoegen, nieuw, labels, tags"
+      },
       "tagsSidebar": {
         "label": "Labels in de zijbalk",
         "description": "Kies welke labels de zijbalk toont",
         "keywords": "verbergen, tonen, labels, tags"
       },
       "archiveAsTags": {
-        "label": "Een map archiveren als labels",
+        "label": "Een mailmap archiveren als labels",
         "description": "Mappen omzetten in labels en hun e-mail naar het archief verplaatsen",
         "keywords": "mappen, labels, tags, omzetten, archief"
       },
@@ -3221,14 +3226,14 @@
     },
     "tags": {
       "title": "Labels",
-      "description": "Je labels zijn IMAP-trefwoorden op de mailserver, dus andere e-mailprogramma's zien ze ook. Namen met “/” vormen een boom.",
+      "description": "Mail, Bestanden en Notities delen deze labels. Bij mail zijn het IMAP-trefwoorden op de mailserver, dus andere e-mailprogramma's zien ze ook. Namen met “/” vormen een boom.",
       "jobsTitle": "Werk op de achtergrond",
       "listTitle": "{count, plural, one {# label} other {# labels}}",
       "sortBy": "Sorteren op",
       "sortName": "Naam",
       "sortCount": "Berichten",
       "loading": "Labels laden…",
-      "empty": "Nog geen labels. Geef een bericht een label, of archiveer hieronder een map als labels.",
+      "empty": "Nog geen labels. Maak er een met Nieuw label, geef een bericht, bestand of notitie een label, of archiveer hieronder een mailmap als labels.",
       "colName": "Naam",
       "colMessages": "Berichten",
       "colSidebar": "Zijbalk",
@@ -3272,13 +3277,19 @@
       "cancelling": "Annuleren…",
       "resumeJob": "Hervatten",
       "dismissJob": "Sluiten",
-      "archiveTitle": "Een map archiveren als labels",
+      "archiveTitle": "Een mailmap archiveren als labels",
       "archiveDescription": "Een map en de submappen omzetten in labels: de berichten krijgen de labels en gaan naar de archiefmap, en de leeggemaakte mappen worden verwijderd.",
       "archiveNoFolders": "Geen mappen die als labels kunnen worden gearchiveerd.",
       "archiveFolder": "Map",
       "archiveButton": "Archiveren als labels…",
       "fileCount": "{count, plural, one {# bestand} other {# bestanden}}",
-      "noteCount": "{count, plural, one {# notitie} other {# notities}}"
+      "noteCount": "{count, plural, one {# notitie} other {# notities}}",
+      "newTag": "Nieuw label",
+      "newTagName": "Naam van het nieuwe label",
+      "newTagColor": "Kleur van het nieuwe label",
+      "newTagHint": "Gebruik “/” om het onder een ander label te zetten, zoals in “Klanten/Acme”.",
+      "newTagExists": "Er is al een label ‘{name}’.",
+      "newTagCreated": "Label ‘{name}’ gemaakt."
     },
     "about": {
       "title": "Over Rave",

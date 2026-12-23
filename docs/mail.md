@@ -322,9 +322,11 @@ key server) and to you; Rave asks before sending when some recipients have none.
   follow the preview, cut short.
   A count such as `+2` shows how many names are hidden when chips are shown. Hover over the chips
   or dots to see every tag name.
-- Settings → Tags lists every tag with its total message count (and how many files and notes have
-  it, when any do), and renames, recolours, merges and hides them in the sidebar. Search finds
-  every tag (`tag:`, `label:`), wherever it is used.
+- Settings → Tags (under *General*, as Mail, Files and Notes share the tags) makes new tags
+  (*New tag*: a name, with `/` to nest it, and a colour) and lists every tag with its total
+  message count (and how many files and notes have it, when any do), and renames, recolours,
+  merges and hides them in the sidebar. Search finds every tag (`tag:`, `label:`), wherever it
+  is used.
 - A folder tree can be archived as tags: the messages are tagged with the folder's path, moved
   to the archive folder and the empty folders deleted; each tag can be restored as a folder.
 - A big archive folder by year: the years sit under it in the folder list with their counts, and

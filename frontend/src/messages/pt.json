@@ -1773,13 +1773,18 @@
         "description": "Renomear, mudar a cor, mesclar e excluir marcadores",
         "keywords": "marcadores, etiquetas, tags, palavras-chave, renomear, mesclar, cor"
       },
+      "newTag": {
+        "label": "Novo marcador",
+        "description": "Criar um marcador para e-mails, arquivos e notas",
+        "keywords": "criar, adicionar, novo, marcadores, etiquetas"
+      },
       "tagsSidebar": {
         "label": "Marcadores na barra lateral",
         "description": "Escolha quais marcadores a barra lateral lista",
         "keywords": "ocultar, mostrar, marcadores, etiquetas"
       },
       "archiveAsTags": {
-        "label": "Arquivar uma pasta como marcadores",
+        "label": "Arquivar uma pasta de e-mail como marcadores",
         "description": "Transformar pastas em marcadores e mover os e-mails delas para o arquivo",
         "keywords": "pastas, marcadores, etiquetas, converter, arquivar"
       },
@@ -3221,14 +3226,14 @@
     },
     "tags": {
       "title": "Marcadores",
-      "description": "Seus marcadores são palavras-chave IMAP no servidor de e-mail, então outros programas de e-mail também os veem. Nomes com “/” formam uma árvore.",
+      "description": "E-mail, Arquivos e Notas compartilham estes marcadores. Nos e-mails, eles são palavras-chave IMAP no servidor de e-mail, então outros programas de e-mail também os veem. Nomes com “/” formam uma árvore.",
       "jobsTitle": "Tarefas em segundo plano",
       "listTitle": "{count, plural, one {# marcador} other {# marcadores}}",
       "sortBy": "Ordenar por",
       "sortName": "Nome",
       "sortCount": "Mensagens",
       "loading": "Carregando marcadores…",
-      "empty": "Nenhum marcador ainda. Aplique um marcador a uma mensagem ou arquive uma pasta como marcadores abaixo.",
+      "empty": "Nenhum marcador ainda. Crie um com Novo marcador, aplique um marcador a uma mensagem, um arquivo ou uma nota, ou arquive abaixo uma pasta de e-mail como marcadores.",
       "colName": "Nome",
       "colMessages": "Mensagens",
       "colSidebar": "Barra lateral",
@@ -3272,13 +3277,19 @@
       "cancelling": "Cancelando…",
       "resumeJob": "Retomar",
       "dismissJob": "Dispensar",
-      "archiveTitle": "Arquivar uma pasta como marcadores",
+      "archiveTitle": "Arquivar uma pasta de e-mail como marcadores",
       "archiveDescription": "Transformar uma pasta e as subpastas dela em marcadores: as mensagens recebem os marcadores e vão para a pasta de arquivo, e as pastas esvaziadas são excluídas.",
       "archiveNoFolders": "Nenhuma pasta que possa ser arquivada como marcadores.",
       "archiveFolder": "Pasta",
       "archiveButton": "Arquivar como marcadores…",
       "fileCount": "{count, plural, one {# arquivo} other {# arquivos}}",
-      "noteCount": "{count, plural, one {# nota} other {# notas}}"
+      "noteCount": "{count, plural, one {# nota} other {# notas}}",
+      "newTag": "Novo marcador",
+      "newTagName": "Nome do novo marcador",
+      "newTagColor": "Cor do novo marcador",
+      "newTagHint": "Use “/” para colocá-lo sob outro marcador, como em “Clientes/Acme”.",
+      "newTagExists": "Já existe um marcador “{name}”.",
+      "newTagCreated": "Marcador “{name}” criado."
     },
     "about": {
       "title": "Sobre o Rave",

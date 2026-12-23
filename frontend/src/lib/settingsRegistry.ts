@@ -133,11 +133,13 @@ const GROUPS: { id: SettingsGroupId; tabs: TabDef[] }[] = [
       { id: "mobile" },
       { id: "search" },
       { id: "notifications" },
+      // Tags: one list for Mail, Files and Notes (archiving a mail folder as tags is on it too).
+      { id: "tags" },
     ],
   },
   {
     id: "mail",
-    tabs: [{ id: "templates" }, { id: "tags" }, { id: "filters" }, { id: "vacation" }],
+    tabs: [{ id: "templates" }, { id: "filters" }, { id: "vacation" }],
   },
   {
     id: "calendar",
@@ -389,11 +391,13 @@ export const SETTINGS_INDEX: IndexDef[] = [
   { tab: "import", id: "setting-export-files", key: "exportFiles", requires: "files_webdav" },
   { tab: "import", id: "setting-export-notes", key: "exportNotes", requires: "notebook" },
   { tab: "import", id: "setting-export-pgp", key: "exportPgp", requires: "pgp" },
-  // Mail
-  { tab: "templates", id: "setting-templates", key: "templates" },
+  // Tags (General)
   { tab: "tags", id: "setting-tags", key: "tags" },
+  { tab: "tags", id: "setting-tags", key: "newTag" },
   { tab: "tags", id: "setting-tags", key: "tagsSidebar" },
   { tab: "tags", id: "setting-archive-as-tags", key: "archiveAsTags" },
+  // Mail
+  { tab: "templates", id: "setting-templates", key: "templates" },
   { tab: "filters", id: "setting-filters", key: "filters" },
   { tab: "filters", id: "setting-filter-suggestions", key: "filterSuggestions" },
   { tab: "vacation", id: "setting-vacation", key: "vacation" },
