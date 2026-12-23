@@ -82,6 +82,9 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
 - **The preview's strip**: the row of files above the full preview shows the same thumbnails
   as the grid (a picture, a PDF's or office document's first page), loaded as the tiles come
   into view, and the type's icon where there is none; *Mail attachments* too.
+- **Thumbnails in the list**: each row of the list shows that thumbnail, small, in place of the
+  type's icon (the icon until it has loaded, and where there is none), fetched as rows come
+  into view.
 - **Tags and dates in the list**: a row's tags sit beside its name, cut with … (the whole name
   on hover) and *+N* for those that do not fit; a narrow list shows them as coloured dots. The
   date column is *Modified*, or, sorted by the document date, *Date*: each file's document date
@@ -229,9 +232,10 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   of a scan or picture. *Copy* copies it; it says which version it was read from (the current
   one). A file not read yet says so, and the text appears once it is read; one where nothing was
   found says that. While a file is read again the text read before stays until the new one is in.
-  A long text shows its first 200 kB and says how much there is. Only for your own files: not
-  for [people outside Rave](#people-outside-rave) nor on shared links (`GET
-  /api/files/{id}/text`). AI agents get the same text with `get_file`.
+  A long text shows its first 200 kB and says how much there is. For your own files (`GET
+  /api/files/{id}/text`) and, read only, for [people outside Rave](#people-outside-rave) on the
+  files shared with them (`GET /api/files/shared-with-me/{share}/text?file=`); not on shared
+  links. AI agents get the same text with `get_file`.
 - **Trash**: deleted files and folders (with what is in them) stay 30 days and can be restored
   where they were, or emptied at once. Deleting a folder for good leaves what was deleted from
   it before: that keeps its own entry in the trash.
@@ -696,22 +700,27 @@ did, and while no mail has gone out, your default sender identity is shown inste
 - **What they see**: on `https://<your Rave>/guest` they sign in with their email address and
   password and see only *Shared with you*: the items shared with them and the folders inside
   (with just one shared folder, it opens at once; *Back* still leads to the list). A shared
-  folder looks much like your own Files, read-only:
-  - **List or grid**, with thumbnails of pictures and the first pages of PDFs in the grid, sorted
-    by name, modified date, document date, size or type; their choice is kept in their browser.
-  - **Preview** with a click, as in Files (PDFs with selectable text, pictures, video and audio,
-    office files as PDF when the server converts them), stepping through the folder with ← →.
+  folder is your own Files, read-only, over the whole width of the window:
+  - **List or grid**, with thumbnails of pictures and the first pages of PDFs (in the list's rows
+    too), sorted by name, modified date, document date, size or type; their choice is kept in
+    their browser.
+  - **Preview** with a click, in the Files viewer (PDFs with selectable text, pictures, video and
+    audio, office files as PDF when the server converts them), stepping through the folder with
+    ← →; on a wide window the **preview pane** shows the selected file beside the list, as in
+    Files.
   - **Download** a file, **several at once** (tick them, or click and shift-click, or select all)
     or a **whole folder** as one zip, made as it downloads. One zip holds at most 5,000 files
     and 4 GB, or 500 picked items; past that they pick fewer.
   - **Search** in the share: names and the text of the files (also text read from scans), with
     the matching words shown; filter on the document date (else the last change), correspondent,
     document type and the tags they may set. Only ever within the share.
-  - **Details** of a file: size, modified, how many versions and when the current one was made,
-    and, unless you turn them off, its document fields (document date, correspondent, type, ASN
-    and custom fields), also as columns in the list. *Show document fields* under each such
-    share in the Share dialog turns these off for that share (on by default). Notes are never
-    shown.
+  - **Details**, the Files details beside the list (a sheet on phones), with ‹ › to the previous
+    and next file: size, where it is, modified, how many versions and when the current one was
+    made (with *Download*), the tags they may set, the *Text* your Files search read from the
+    file, and, unless you turn them off, its document fields (document date, correspondent,
+    type, ASN and custom fields), also as columns in the list. *Show document fields* under
+    each such share in the Share dialog turns these off for that share (on by default). Notes
+    are never shown, and nothing in the details can be changed but those tags.
   - **Their settings**: language, theme, how dates are written, the daily mail below, their
     password, and the browsers signed in to their account (sign out one, or every other one),
     and sign out.
