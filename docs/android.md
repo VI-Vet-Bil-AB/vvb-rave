@@ -76,6 +76,37 @@ or removes it at 0 (see the app's README).
 While the app is open, the page also sends it the count over the bridge (`unread`, below), so
 reading mail in the app updates the icon at once.
 
+### Buttons on notifications
+
+The app's notifications have buttons that act without opening Rave (#170):
+
+- **Mail**: *Mark as read* marks the mails the notification lists. When it lists one mail, also
+  *Reply* (a plain-text reply typed in the notification), *Archive* and *Delete* (to the trash,
+  never for good). Phones show three buttons (Reply, Mark as read, Archive); Delete shows where the
+  system shows more, such as on a watch. A reply goes as the web's Reply writes it: to the
+  Reply-To or the sender, `Re:` subject, `In-Reply-To` and `References`, the original quoted
+  below *On <date>, <sender> wrote:* in the user's language (the date in the calendar's time
+  zone), from the identity the web would pick, through the Outbox after the undo-send delay; it
+  also marks the mail read. Mail in a shared mailbox's folder cannot be answered this way (the
+  server refuses it and the app says it could not; answer it in Rave).
+- **Chat**: *Reply* (shown in the conversation as yours once sent) and *Mark as read* (up to that
+  message).
+- **Calendar**: *Snooze 10 min* hides the reminder and shows it again on the phone ten minutes
+  later (an inexact alarm: Doze may hold it back a little). A task's reminder or a board card's
+  notice: *Done* completes the task.
+
+Mail pushes name their folder and mails (`folder`, `uids`: the latest one, or for a push about
+several the newest unread ones up to it), chat pushes their message (`event`), and every push
+whose account it is (`account`, a short key of the login, as for `rooms`). The app sends the
+request itself with the WebView's cookies, `X-Requested-With` (Rave's CSRF check) and
+`X-Active-Account` for the signed-in account whose key matches (`GET /api/auth/accounts`): mail to
+`POST /api/push/actions/mail` (`{action: read|archive|trash, folder, uids}`) and
+`/api/push/actions/reply` (`{folder, uid, text}`), *Done* to `/api/push/actions/task` (`{id}`),
+chat to the web's own `/api/chat/rooms/{id}/messages` and `/read`. When the session has ended (or
+that account is not signed in in the app), a quiet notification offers to open Rave at the
+message to sign in; other failures say so in a toast and leave the notification. A notification
+adding up pushes from an older server without `uids` has no mail buttons.
+
 ### Privacy
 
 - **Google and the relay see only ciphertext and timing.** No sender, subject, folder or server
