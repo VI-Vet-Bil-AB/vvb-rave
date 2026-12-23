@@ -12,6 +12,7 @@ import { useUiStore } from "@/stores/useUiStore";
 import { useServerCapability } from "@/hooks/usePgp";
 import { useEditFile } from "@/hooks/useEditor";
 import { EditButton } from "./EditButton";
+import { thumbFit, useThumbCaps } from "./FileGrid";
 import type { Attachment } from "@/types/message";
 import type { FileEntry } from "@/types/files";
 
@@ -43,6 +44,7 @@ export function FilePreview({
   const videoTranscode = useServerCapability("video_transcode", false);
   const videoThumbs = useServerCapability("video_thumbs", false);
   const { editorOf, edit } = useEditFile();
+  const thumbCaps = useThumbCaps();
   const t = useTranslations("reader.image");
   const qc = useQueryClient();
   const fileOf = (a: Attachment) => files.find((f) => String(f.id) === a.id);
@@ -76,6 +78,11 @@ export function FilePreview({
       }}
       officeUrlOf={(a) => filePreviewUrl(Number(a.id))}
       videoUrlOf={(a) => fileVideoUrl(Number(a.id))}
+      // The strip's tiles: the grid's thumbnails (cached with them), not the files.
+      thumbUrlOf={(a) => {
+        const file = fileOf(a);
+        return file && thumbFit(file, thumbCaps) ? fileThumbUrl(file) : null;
+      }}
       // A video's thumbnail is its poster (and gives the player its shape before Play).
       posterUrlOf={(a) => {
         const file = fileOf(a);

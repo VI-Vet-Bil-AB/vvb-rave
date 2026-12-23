@@ -27,6 +27,7 @@ import { IcsPreview } from "./IcsPreview";
 import type { Attachment } from "@/types/message";
 import { officeKind } from "@/lib/officeTypes";
 import { usePlayableVideo, useVideoAspect } from "@/hooks/usePlayableVideo";
+import { useThumbnail } from "@/hooks/useThumbnail";
 
 /** HEIC/HEIF (iPhone photos), by type or name: only Safari shows them, so the server converts them to JPEG (capability `heic_preview`). */
 export function isHeic(contentType: string, filename?: string | null): boolean {
@@ -131,6 +132,36 @@ const THUMB_BYTES = 8 * 1024 * 1024;
 function thumbnailShown(thumb: Attachment, i: number, index: number): boolean {
   // A HEIC, PSD or JPEG 2000 picture would need converting on the server: an icon.
   return thumb.content_type.startsWith("image/") && !isHeic(thumb.content_type, thumb.filename) && !isPsd(thumb.content_type, thumb.filename) && !isJp2(thumb.content_type, thumb.filename) && Math.abs(i - index) <= THUMB_WINDOW && thumb.size <= THUMB_BYTES;
+}
+
+/**
+ * A tile of the strip from the server's thumbnail (Files, mail attachments):
+ * fetched only once the tile is near the visible part of the strip, through
+ * the grid's thumbnail cache; the type's icon until it has loaded, and when
+ * there is none.
+ */
+function StripThumb({ src, contentType, filename }: { src: string; contentType: string; filename?: string | null }) {
+  const { target, url, onError } = useThumbnail(src);
+  const [shown, setShown] = useState<string | null>(null);
+  const loaded = !!url && shown === url;
+  return (
+    <span ref={target} className="relative flex size-full items-center justify-center">
+      {!loaded && <ThumbnailIcon contentType={contentType} filename={filename} />}
+      {url && (
+        // eslint-disable-next-line @next/next/no-img-element -- an API thumbnail (object URL)
+        <img
+          src={url}
+          data-src={src}
+          alt={filename ?? ""}
+          decoding="async"
+          onLoad={() => setShown(url)}
+          onError={onError}
+          className={cn("absolute inset-0 size-full object-cover", !loaded && "opacity-0")}
+          data-testid="preview-strip-thumb"
+        />
+      )}
+    </span>
+  );
 }
 
 /** The start of `url` as text, at most `max` bytes, and whether there was more. */
@@ -314,6 +345,12 @@ interface AttachmentPreviewerProps {
   /** Each file as it is shown, the first one too (Files: the details follow it). */
   onShow?: (att: Attachment) => void;
   /**
+   * The server's thumbnail of a file for the strip (Files, mail attachments:
+   * pictures, a PDF's or office document's first page), null for the icon.
+   * With it the strip loads thumbnails as tiles come near view, not the files.
+   */
+  thumbUrlOf?: (att: Attachment) => string | null;
+  /**
    * In the page instead of over it (Files' preview pane): no overlay, no
    * thumbnail strip and no keys of its own (the list beside it has them);
    * `onExpand` opens the full preview.
@@ -340,6 +377,7 @@ export function AttachmentPreviewer({
   actions,
   imageEdit,
   onShow,
+  thumbUrlOf,
   embedded = false,
   onExpand,
 }: AttachmentPreviewerProps) {
@@ -554,7 +592,8 @@ export function AttachmentPreviewer({
         {attachments.length > 1 && !embedded && (
           <div className="flex shrink-0 gap-2 overflow-x-auto border-b border-border bg-muted/30 px-4 py-2">
             {attachments.map((thumb, i) => {
-              const thumbUrl = thumbnailShown(thumb, i, index) ? buildUrl(thumb.id) : "";
+              const serverThumb = thumbUrlOf?.(thumb) ?? null;
+              const thumbUrl = !thumbUrlOf && thumbnailShown(thumb, i, index) ? buildUrl(thumb.id) : "";
               const isActive = i === index;
               return (
                 <button
@@ -569,7 +608,9 @@ export function AttachmentPreviewer({
                   )}
                   title={thumb.filename ?? t("attachmentNumber", { number: i + 1 })}
                 >
-                  {thumbnailShown(thumb, i, index) ? (
+                  {serverThumb ? (
+                    <StripThumb src={serverThumb} contentType={thumb.content_type} filename={thumb.filename} />
+                  ) : thumbUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element -- blob URL thumbnail, not optimizable
                     <img
                       src={thumbUrl}
