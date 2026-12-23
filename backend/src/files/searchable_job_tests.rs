@@ -236,3 +236,19 @@ async fn a_second_start_adds_to_the_running_job_and_a_round_counts_once() {
     assert_eq!((v.state.as_str(), v.done, v.counts.made), ("done", 2, 2));
     assert_eq!(fx.name(b).await, "b.pdf");
 }
+
+/// A check keeps to its budget: while another check's look holds the
+/// worker, its own PDFs stay unknown (asked again later) rather than the
+/// request waiting for the other one to end.
+#[tokio::test]
+async fn a_check_does_not_wait_behind_another_look() {
+    let fx = fixture(0, WORKER);
+    let scan = fx.add(None, "scan.pdf", b"%PDF-1.4 scan").await;
+    let held = probing().lock_owned().await;
+    let started = std::time::Instant::now();
+    let found = tokio::time::timeout(PROBE_BUDGET * 3, check(&fx.env, USER, vec![scan])).await.expect("the check waited on the other look").unwrap();
+    assert_eq!(found[&scan], Status::Unknown);
+    assert!(started.elapsed() < PROBE_BUDGET * 2);
+    drop(held);
+    assert_eq!(check(&fx.env, USER, vec![scan]).await.unwrap()[&scan], Status::Candidate);
+}

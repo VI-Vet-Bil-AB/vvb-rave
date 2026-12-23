@@ -338,7 +338,7 @@ pub async fn checked(env: &Env, user: &str, ids: Vec<i64>) -> Result<Checked, St
             && let (Some(store), Some(sha)) = (&store, &it.sha)
         {
             looked += 1;
-            if let Some(found) = probe(env, user, store, sha, &it.content_type()).await {
+            if let Some(found) = probe(env, user, store, sha, &it.content_type(), started + PROBE_BUDGET).await {
                 let mut seen = it.clone();
                 seen.look = Some(found);
                 status = status_of(&seen, &env.ocr, max_upload, text.as_deref());
@@ -350,12 +350,28 @@ pub async fn checked(env: &Env, user: &str, ids: Vec<i64>) -> Result<Checked, St
 }
 
 /// One quick look at a time, server-wide.
-static PROBING: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(Default::default);
+#[cfg(not(test))]
+fn probing() -> Arc<tokio::sync::Mutex<()>> {
+    static PROBING: LazyLock<Arc<tokio::sync::Mutex<()>>> = LazyLock::new(Arc::default);
+    Arc::clone(&PROBING)
+}
+
+/// Tests: one look at a time on each test's thread (tests running at once
+/// do not wait on each other).
+#[cfg(test)]
+fn probing() -> Arc<tokio::sync::Mutex<()>> {
+    thread_local! {
+        static PROBING: Arc<tokio::sync::Mutex<()>> = Arc::default();
+    }
+    PROBING.with(Arc::clone)
+}
 
 /// Look at the content `sha` (`probe_searchable`) and keep what was found;
-/// `None` when the look failed (it is tried again on the next check).
-async fn probe(env: &Env, user: &str, store: &Store, sha: &str, content_type: &str) -> Option<Look> {
-    let _one = PROBING.lock().await;
+/// `None` when the look failed, or another look (another user's check)
+/// held the worker past `until` (it is tried again on the next check).
+async fn probe(env: &Env, user: &str, store: &Store, sha: &str, content_type: &str, until: std::time::Instant) -> Option<Look> {
+    // Never queued behind looks without end: a check keeps to its budget.
+    let _one = tokio::time::timeout_at(until.into(), probing().lock_owned()).await.ok()?;
     let data = tokio::fs::read(store.blob_path(sha)).await.ok()?;
     let found = match env.ocr.probe_searchable(&data, content_type).await {
         Ok(Ok(())) => Look::Scan,
