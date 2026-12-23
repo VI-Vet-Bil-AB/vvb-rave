@@ -16,6 +16,7 @@ import type { FileEntry, FileSort } from "@/types/files";
 import type { MessageTag } from "@/types/generated/MessageTag";
 import { RetentionMark } from "./FolderRetention";
 import { FileTags, FileTypeIcon, TagChecklist, fileDate, fileSize, useFileTypeLabel } from "./parts";
+import { searchTerm, tagTerm } from "./filterQuery";
 
 /** A document date (`YYYY-MM-DD`) as seconds at local midnight, for `fileDate`. */
 export function docDateSeconds(date: string): number {
@@ -227,6 +228,19 @@ export function useFolderDrop(dropOnFolders: boolean, onMoveInto?: (ids: number[
   return { dropOn, dropProps };
 }
 
+/** A correspondent or document type in the list: with `onFilter` a click searches Files for it. */
+function FilterCell({ value, op, onFilter }: { value: string | null | undefined; op: "correspondent" | "doctype"; onFilter?: (query: string) => void }) {
+  const t = useTranslations("files.document");
+  if (!value) return null;
+  if (!onFilter) return <>{value}</>;
+  const label = t(op === "correspondent" ? "filterCorrespondent" : "filterType", { name: value });
+  return (
+    <button type="button" className="max-w-full truncate text-left hover:text-foreground hover:underline" title={label} onClick={() => onFilter(searchTerm(op, value))}>
+      {value}
+    </button>
+  );
+}
+
 /** Opens the context menu at an item (from the keyboard): over its name. */
 export function openMenuAt(el: HTMLElement) {
   const r = el.getBoundingClientRect();
@@ -329,6 +343,7 @@ export function FileTable({
   dropOnFolders = true,
   onMoveInto,
   menuFor,
+  onFilter,
 }: {
   items: FileEntry[];
   isMobile: boolean;
@@ -352,6 +367,8 @@ export function FileTable({
   onMoveInto?: (ids: number[], target: number | null) => void;
   /** The context menu of a row (desktop); without it the row's ⋯ actions. */
   menuFor?: (item: FileEntry) => RowMenu;
+  /** A click on a row's tag, correspondent or document type searches Files for it. */
+  onFilter?: (query: string) => void;
 }) {
   const t = useTranslations("files");
   const typeLabel = useFileTypeLabel();
@@ -474,6 +491,7 @@ export function FileTable({
                   )}
                   data-testid="file-row"
                   data-kind={item.kind}
+                  data-file-id={item.id}
                   draggable={canDrag || undefined}
                   onDragStart={canDrag ? (e) => dragStart(e, item) : undefined}
                   onDragEnd={canDrag ? endFilesDrag : undefined}
@@ -505,7 +523,7 @@ export function FileTable({
                             {item.name}
                           </button>
                           <RetentionMark item={item} />
-                          {!isMobile && <FileTags tags={item.tags} className="hidden shrink flex-nowrap overflow-hidden xl:flex" />}
+                          {!isMobile && <FileTags tags={item.tags} onPick={onFilter && ((x) => onFilter(tagTerm(x)))} className="hidden shrink flex-nowrap overflow-hidden xl:flex" />}
                         </div>
                         {(isMobile || (showPath && item.path)) && (
                           <div className="truncate text-xs text-muted-foreground">
@@ -551,8 +569,16 @@ export function FileTable({
                       {item.document?.date ? fileDate(docDateSeconds(item.document.date)) : ""}
                     </td>
                   )}
-                  {docCols && <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @4xl/files:table-cell" title={item.document?.correspondent ?? undefined}>{item.document?.correspondent ?? ""}</td>}
-                  {docCols && <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @5xl/files:table-cell">{item.document?.doc_type ?? ""}</td>}
+                  {docCols && (
+                    <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @4xl/files:table-cell" title={item.document?.correspondent ?? undefined}>
+                      <FilterCell value={item.document?.correspondent} op="correspondent" onFilter={onFilter} />
+                    </td>
+                  )}
+                  {docCols && (
+                    <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @5xl/files:table-cell">
+                      <FilterCell value={item.document?.doc_type} op="doctype" onFilter={onFilter} />
+                    </td>
+                  )}
                   <td className="w-10 px-1 py-1">
                     <ActionsMenu item={item} actions={actionsFor(item)} isMobile={isMobile} />
                   </td>

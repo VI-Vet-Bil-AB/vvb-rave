@@ -276,11 +276,14 @@ export function TagMenu({
 export function FileTags({
   tags,
   onRemove,
+  onPick,
   inherited = false,
   className,
 }: {
   tags: MessageTag[];
   onRemove?: (tag: MessageTag) => void;
+  /** A click on a tag's name (the Files search for it). */
+  onPick?: (tag: MessageTag) => void;
   inherited?: boolean;
   className?: string;
 }) {
@@ -297,9 +300,23 @@ export function FileTags({
           onRemove={onRemove ? () => onRemove(tag) : undefined}
           removeLabel={onRemove ? t("removeTag", { tag: tag.name }) : undefined}
         >
-          <span className="truncate" title={inherited ? t("inheritedTag", { tag: tag.name }) : tag.name}>
-            {tag.name}
-          </span>
+          {onPick ? (
+            <button
+              type="button"
+              className="truncate hover:underline"
+              title={t("filterTag", { tag: tag.name })}
+              onClick={(e) => {
+                e.stopPropagation();
+                onPick(tag);
+              }}
+            >
+              {tag.name}
+            </button>
+          ) : (
+            <span className="truncate" title={inherited ? t("inheritedTag", { tag: tag.name }) : tag.name}>
+              {tag.name}
+            </span>
+          )}
         </Chip>
       ))}
       {inherited && <span className="sr-only">{t("inheritedTags")}</span>}

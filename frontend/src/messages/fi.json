@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Ei vielä kirjeenvaihtajia. Ne lisätään myös, kun kirjoitat uuden tiedostoon.",
         "noFields": "Ei vielä omia kenttiä.",
         "noRules": "Ei vielä sääntöjä.",
+        "review": "Uusien tiedostojen läpikäynti",
+        "reviewTag": "Läpikäynnin tunniste",
+        "reviewTagHint": "Tiedosto, jolla on tämä tunniste, saa tietoihinsa Valmis-painikkeen, joka poistaa tunnisteen ja näyttää seuraavan tiedoston. Lisää tunniste uusiin tiedostoihin asiakirjasäännöllä ja tallenna sen haku näkymäksi käydäksesi ne läpi.",
+        "reviewTagNone": "Ei mitään",
         "newType": "Uusi asiakirjatyyppi",
         "newCorrespondent": "Uusi kirjeenvaihtaja",
         "newField": "Uusi kenttä",
@@ -4647,6 +4651,14 @@
       "milestone": "Virstanpylväs",
       "due": "Määräpäivä",
       "close": "Sulje tehtävä"
+    },
+    "filesKeys": {
+      "title": "Tiedostot",
+      "next": "Tiedot: seuraava tiedosto",
+      "prev": "Tiedot: edellinen tiedosto",
+      "trash": "Siirrä roskakoriin",
+      "rename": "Nimeä uudelleen",
+      "up": "Yksi kansio ylöspäin"
     },
     "custom": {
       "title": "Omat näppäimet",
@@ -7217,6 +7229,7 @@
     "savedTo": "{name} tallennettu Tiedostoihin",
     "show": "Näytä",
     "removeTag": "Poista tunniste {tag}",
+    "filterTag": "Näytä kaikki tiedostot, joilla on tunniste {tag}",
     "inheritedTag": "{tag} (viestin tunniste)",
     "inheritedTags": "Viestin tunnisteet",
     "actionsFor": "Toiminnot: {name}",
@@ -7372,7 +7385,13 @@
       "restoreVersion": "Tee versiosta ajalta {date} nykyinen",
       "restoreHint": "Tee tästä versiosta taas nykyinen (uutena versiona: mitään ei menetetä)",
       "restored": "Versio ajalta {date} on taas nykyinen",
-      "pick": "Valitse tiedosto tai kansio nähdäksesi sen tiedot."
+      "pick": "Valitse tiedosto tai kansio nähdäksesi sen tiedot.",
+      "prev": "Edellinen tiedosto",
+      "next": "Seuraava tiedosto",
+      "position": "Tiedosto {index}/{total} luettelossa",
+      "done": "Valmis",
+      "doneHint": "Poista tunniste {tag} ja siirry seuraavaan tiedostoon",
+      "doneToast": "{name} on valmis"
     },
     "upload": {
       "progress": "{percent} % / {size}",
@@ -7806,7 +7825,9 @@
       "bulkDone": "{count, plural, one {# tiedosto päivitetty} other {# tiedostoa päivitetty}}",
       "keep": "Pidä ennallaan",
       "clear": "Tyhjennä",
-      "apply": "Käytä"
+      "apply": "Käytä",
+      "filterCorrespondent": "Näytä kaikki tiedostot lähettäjältä {name}",
+      "filterType": "Näytä kaikki tiedostot, joiden tyyppi on {name}"
     },
     "external": {
       "title": "Jaa jollekulle Raven ulkopuolelle",

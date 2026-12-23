@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Ingen korrespondenter ennå. De legges også til når du skriver en ny på en fil.",
         "noFields": "Ingen egne felt ennå.",
         "noRules": "Ingen regler ennå.",
+        "review": "Gå gjennom nye filer",
+        "reviewTag": "Tagg for gjennomgang",
+        "reviewTagHint": "En fil med denne taggen får Ferdig i detaljene sine, som fjerner taggen og viser neste fil. Sett taggen på nye filer med en dokumentregel, og lagre et søk etter den som visning for å gå gjennom dem.",
+        "reviewTagNone": "Ingen",
         "newType": "Ny dokumenttype",
         "newCorrespondent": "Ny korrespondent",
         "newField": "Nytt felt",
@@ -4647,6 +4651,14 @@
       "milestone": "Milepæl",
       "due": "Forfallsdato",
       "close": "Lukk oppgaven"
+    },
+    "filesKeys": {
+      "title": "Filer",
+      "next": "Detaljer: neste fil",
+      "prev": "Detaljer: forrige fil",
+      "trash": "Flytt til papirkurven",
+      "rename": "Gi nytt navn",
+      "up": "Én mappe opp"
     },
     "custom": {
       "title": "Dine egne taster",
@@ -7217,6 +7229,7 @@
     "savedTo": "{name} lagret i Filer",
     "show": "Vis",
     "removeTag": "Fjern etiketten {tag}",
+    "filterTag": "Vis alle filer med taggen {tag}",
     "inheritedTag": "{tag} (meldingens etikett)",
     "inheritedTags": "Meldingens etiketter",
     "actionsFor": "Handlinger for {name}",
@@ -7372,7 +7385,13 @@
       "restoreVersion": "Gjør versjonen fra {date} gjeldende",
       "restoreHint": "Gjør denne versjonen gjeldende igjen (som en ny versjon: ingenting går tapt)",
       "restored": "Versjonen fra {date} er gjeldende igjen",
-      "pick": "Velg en fil eller mappe for å se detaljer."
+      "pick": "Velg en fil eller mappe for å se detaljer.",
+      "prev": "Forrige fil",
+      "next": "Neste fil",
+      "position": "Fil {index} av {total} i listen",
+      "done": "Ferdig",
+      "doneHint": "Fjern taggen {tag} og gå til neste fil",
+      "doneToast": "{name} er ferdig"
     },
     "upload": {
       "progress": "{percent} % av {size}",
@@ -7806,7 +7825,9 @@
       "bulkDone": "{count, plural, one {# fil} other {# filer}} oppdatert",
       "keep": "Behold",
       "clear": "Tøm",
-      "apply": "Bruk"
+      "apply": "Bruk",
+      "filterCorrespondent": "Vis alle filer fra {name}",
+      "filterType": "Vis alle filer av typen {name}"
     },
     "external": {
       "title": "Del med noen utenfor Rave",

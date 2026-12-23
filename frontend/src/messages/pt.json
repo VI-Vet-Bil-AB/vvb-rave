@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Ainda não há correspondentes. Eles também são adicionados quando você digita um novo em um arquivo.",
         "noFields": "Ainda não há campos próprios.",
         "noRules": "Ainda não há regras.",
+        "review": "Revisar arquivos novos",
+        "reviewTag": "Etiqueta de revisão",
+        "reviewTagHint": "Um arquivo com esta etiqueta tem Concluído nos detalhes, que remove a etiqueta e mostra o próximo arquivo. Adicione a etiqueta a arquivos novos com uma regra de documentos e salve uma busca por ela como visualização para revisá-los.",
+        "reviewTagNone": "Nenhuma",
         "newType": "Novo tipo de documento",
         "newCorrespondent": "Novo correspondente",
         "newField": "Novo campo",
@@ -4647,6 +4651,14 @@
       "milestone": "Marco",
       "due": "Data limite",
       "close": "Fechar a tarefa"
+    },
+    "filesKeys": {
+      "title": "Arquivos",
+      "next": "Detalhes: próximo arquivo",
+      "prev": "Detalhes: arquivo anterior",
+      "trash": "Mover para a lixeira",
+      "rename": "Renomear",
+      "up": "Subir uma pasta"
     },
     "custom": {
       "title": "Suas próprias teclas",
@@ -7217,6 +7229,7 @@
     "savedTo": "{name} salvo em Arquivos",
     "show": "Mostrar",
     "removeTag": "Remover o marcador {tag}",
+    "filterTag": "Mostrar todos os arquivos com a etiqueta {tag}",
     "inheritedTag": "{tag} (marcador da mensagem)",
     "inheritedTags": "Marcadores da mensagem",
     "actionsFor": "Ações para {name}",
@@ -7372,7 +7385,13 @@
       "restoreVersion": "Tornar atual a versão de {date}",
       "restoreHint": "Tornar esta versão atual de novo (como uma nova versão: nada se perde)",
       "restored": "A versão de {date} é a atual de novo",
-      "pick": "Selecione um arquivo ou uma pasta para ver os detalhes."
+      "pick": "Selecione um arquivo ou uma pasta para ver os detalhes.",
+      "prev": "Arquivo anterior",
+      "next": "Próximo arquivo",
+      "position": "Arquivo {index} de {total} da lista",
+      "done": "Concluído",
+      "doneHint": "Remover a etiqueta {tag} e ir para o próximo arquivo",
+      "doneToast": "{name} está concluído"
     },
     "upload": {
       "progress": "{percent} % de {size}",
@@ -7806,7 +7825,9 @@
       "bulkDone": "{count, plural, one {# arquivo atualizado} other {# arquivos atualizados}}",
       "keep": "Manter",
       "clear": "Limpar",
-      "apply": "Aplicar"
+      "apply": "Aplicar",
+      "filterCorrespondent": "Mostrar todos os arquivos de {name}",
+      "filterType": "Mostrar todos os arquivos do tipo {name}"
     },
     "external": {
       "title": "Compartilhar com alguém fora do Rave",

@@ -67,6 +67,7 @@ import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocke
 import { useUiStore } from "@/stores/useUiStore";
 import type { FileEntry, FileSort, UploadConflict } from "@/types/files";
 import { FileDetails } from "./FileDetails";
+import { useFileNav } from "./DetailsNav";
 import { DocumentBulkDialog } from "./DocumentBulkDialog";
 import { FileGrid, FilesViewToggle } from "./FileGrid";
 import { announceDriveConnectReturn, driveConnectReturn, FilesImportDialog } from "./FilesImport";
@@ -477,6 +478,12 @@ export function FilesPanel() {
     }
   };
 
+  /** Folders and search results come a page at a time. */
+  const paged = place.kind === "folder" ? list : place.kind === "search" ? search : null;
+  const more = () => {
+    if (paged?.hasNextPage && !paged.isFetchingNextPage) void paged.fetchNextPage();
+  };
+
   const selectedItems = items.filter((i) => selected.has(i.id));
   const tagCounts = new Map<string, number>();
   for (const i of selectedItems) for (const x of i.tags) tagCounts.set(x.id, (tagCounts.get(x.id) ?? 0) + 1);
@@ -512,6 +519,34 @@ export function FilesPanel() {
   };
 
   const detailsFor = showDetails && !isMobile ? (selected.size === 1 ? [...selected][0] : folderId) : null;
+  /** A file's details instead of the one shown (the row selected, scrolled to; on a phone the sheet). */
+  const showFile = (id: number) => {
+    if (isMobile) {
+      setDetailsId(id);
+      return;
+    }
+    setSelected((s) => (s.size === 1 && s.has(id) ? s : new Set([id])));
+    requestAnimationFrame(() => document.querySelector(`[data-file-id="${id}"]`)?.scrollIntoView?.({ block: "nearest" }));
+  };
+  /**
+   * A tag, correspondent or document type clicked: the Files search for it,
+   * over all of My files (the folder's `in:` is not kept: "all invoices from
+   * them", wherever they were filed).
+   */
+  const filterBy = (query: string) => {
+    setDetailsId(null);
+    goTo({ kind: "search", query });
+  };
+  // Previous and next in the details: the list's files in its order.
+  const nav = useFileNav({
+    items: virtual ? [] : items,
+    current: isMobile ? detailsId : detailsFor,
+    go: showFile,
+    hasMore: !!paged?.hasNextPage,
+    more,
+    totalItems: paged?.data?.total,
+    keys: !preview && !pending,
+  });
   const title =
     place.kind === "folder"
       ? (path[path.length - 1]?.name ?? t("myFiles"))
@@ -637,15 +672,11 @@ export function FilesPanel() {
         dropOnFolders={place.kind === "folder"}
         onMoveInto={inTrash ? undefined : moveInto}
         menuFor={menuFor}
+        onFilter={filterBy}
       />
     );
   };
 
-  /** Folders and search results come a page at a time. */
-  const paged = place.kind === "folder" ? list : place.kind === "search" ? search : null;
-  const more = () => {
-    if (paged?.hasNextPage && !paged.isFetchingNextPage) void paged.fetchNextPage();
-  };
   const listBody = () => {
     const rows = body();
     if (!paged?.data || items.length === 0) return rows;
@@ -888,7 +919,7 @@ export function FilesPanel() {
       {(detailsFor !== null || (showDetails && !isMobile && !virtual)) && <ResizeHandle reverse getSize={getDetailWidth} setSize={resizeDetail} />}
       {detailsFor !== null && (
         <aside className="shrink-0 border-l border-border" style={{ width: detailWidth }} aria-label={t("details.title")}>
-          <FileDetails key={detailsFor} id={detailsFor} onClose={() => setShowDetails(false)} className="h-full" />
+          <FileDetails key={detailsFor} id={detailsFor} onClose={() => setShowDetails(false)} className="h-full" nav={nav} onFilter={filterBy} />
         </aside>
       )}
       {showDetails && !isMobile && detailsFor === null && !virtual && (
@@ -906,7 +937,7 @@ export function FilesPanel() {
       )}
       {isMobile && detailsId !== null && (
         <Sheet open onClose={() => setDetailsId(null)} title={t("details.title")} testId="file-details-sheet" className="max-h-[85dvh]">
-          <FileDetails id={detailsId} />
+          <FileDetails key={detailsId} id={detailsId} nav={nav} onFilter={filterBy} />
         </Sheet>
       )}
       {preview && (
@@ -915,6 +946,8 @@ export function FilesPanel() {
           files={preview.files.map((f) => items.find((i) => i.id === f.id) ?? f)}
           initial={preview.id}
           onClose={() => setPreview(null)}
+          // The details follow the file shown (desktop), so they are on it when the preview closes.
+          onShow={isMobile ? undefined : showFile}
         />
       )}
       {pending?.kind === "newFolder" && (

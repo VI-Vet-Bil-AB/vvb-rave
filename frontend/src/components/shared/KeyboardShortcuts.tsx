@@ -11,6 +11,34 @@ import { ShortcutKeys } from "./ShortcutKeys";
 import { Switch } from "@/components/ui/switch";
 import { useUpdateDisplayPreferences } from "@/hooks/useDisplayPreferences";
 
+/** Files' own keys (FilesPanel, the details' previous and next), the same in every set: shown in the Files view. */
+const FILES_KEYS = [
+  ["j", "next"],
+  ["k", "prev"],
+  ["Delete", "trash"],
+  ["F2", "rename"],
+  ["Backspace", "up"],
+] as const;
+
+function FilesKeys() {
+  const t = useTranslations("shortcuts.filesKeys");
+  return (
+    <section aria-labelledby="shortcut-group-filesKeys" data-testid="shortcuts-files">
+      <h3 id="shortcut-group-filesKeys" className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        {t("title")}
+      </h3>
+      {FILES_KEYS.map(([key, action]) => (
+        <div key={action} className="flex items-center justify-between gap-3 py-1">
+          <span className="max-w-[60%] shrink-0 text-sm text-foreground">{t(action)}</span>
+          <kbd className="inline-flex min-w-[24px] items-center justify-center rounded-md border border-border bg-muted px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
+            {key}
+          </kbd>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 /** The open task's own keys (TaskDetail), the same in every set: shown in the Tasks view. */
 const TASK_PANEL_KEYS = [
   ["e", "edit"],
@@ -135,6 +163,7 @@ export function KeyboardShortcuts() {
             </section>
           ))}
           {viewMode === "tasks" && <TaskPanelKeys />}
+          {viewMode === "files" && <FilesKeys />}
         </div>
       )}
     </Dialog>

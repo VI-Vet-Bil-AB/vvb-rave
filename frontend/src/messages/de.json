@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Noch keine Korrespondenten. Sie werden auch hinzugefügt, wenn du bei einer Datei einen neuen eingibst.",
         "noFields": "Noch keine eigenen Felder.",
         "noRules": "Noch keine Regeln.",
+        "review": "Neue Dateien durchgehen",
+        "reviewTag": "Tag zum Durchsehen",
+        "reviewTagHint": "Eine Datei mit diesem Tag bekommt in ihren Details „Erledigt“, das den Tag entfernt und die nächste Datei zeigt. Setze den Tag mit einer Dokumentregel auf neue Dateien und speichere eine Suche danach als Ansicht, um sie durchzugehen.",
+        "reviewTagNone": "Keiner",
         "newType": "Neuer Dokumenttyp",
         "newCorrespondent": "Neuer Korrespondent",
         "newField": "Neues Feld",
@@ -4647,6 +4651,14 @@
       "milestone": "Meilenstein",
       "due": "Fälligkeitsdatum",
       "close": "Aufgabe schließen"
+    },
+    "filesKeys": {
+      "title": "Dateien",
+      "next": "Details: nächste Datei",
+      "prev": "Details: vorherige Datei",
+      "trash": "In den Papierkorb",
+      "rename": "Umbenennen",
+      "up": "Einen Ordner nach oben"
     },
     "custom": {
       "title": "Eigene Tasten",
@@ -7217,6 +7229,7 @@
     "savedTo": "{name} in Dateien gespeichert",
     "show": "Anzeigen",
     "removeTag": "Tag {tag} entfernen",
+    "filterTag": "Alle Dateien mit dem Tag {tag} zeigen",
     "inheritedTag": "{tag} (Tag der Nachricht)",
     "inheritedTags": "Tags der Nachricht",
     "actionsFor": "Aktionen für {name}",
@@ -7372,7 +7385,13 @@
       "restoreVersion": "Version vom {date} zur aktuellen machen",
       "restoreHint": "Diese Version wieder zur aktuellen machen (als neue Version: nichts geht verloren)",
       "restored": "Die Version vom {date} ist wieder aktuell",
-      "pick": "Wähle eine Datei oder einen Ordner, um Details zu sehen."
+      "pick": "Wähle eine Datei oder einen Ordner, um Details zu sehen.",
+      "prev": "Vorherige Datei",
+      "next": "Nächste Datei",
+      "position": "Datei {index} von {total} in der Liste",
+      "done": "Erledigt",
+      "doneHint": "Tag {tag} entfernen und zur nächsten Datei gehen",
+      "doneToast": "{name} ist erledigt"
     },
     "upload": {
       "progress": "{percent} % von {size}",
@@ -7806,7 +7825,9 @@
       "bulkDone": "{count, plural, one {# Datei} other {# Dateien}} aktualisiert",
       "keep": "Beibehalten",
       "clear": "Leeren",
-      "apply": "Anwenden"
+      "apply": "Anwenden",
+      "filterCorrespondent": "Alle Dateien von {name} zeigen",
+      "filterType": "Alle Dateien vom Typ {name} zeigen"
     },
     "external": {
       "title": "Mit jemandem außerhalb von Rave teilen",

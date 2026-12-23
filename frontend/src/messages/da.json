@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Ingen korrespondenter endnu. De tilføjes også, når du skriver en ny på en fil.",
         "noFields": "Ingen egne felter endnu.",
         "noRules": "Ingen regler endnu.",
+        "review": "Gennemgå nye filer",
+        "reviewTag": "Tag til gennemgang",
+        "reviewTagHint": "En fil med dette tag får Færdig i sine detaljer, som fjerner tagget og viser næste fil. Sæt tagget på nye filer med en dokumentregel, og gem en søgning efter det som visning for at gennemgå dem.",
+        "reviewTagNone": "Intet",
         "newType": "Ny dokumenttype",
         "newCorrespondent": "Ny korrespondent",
         "newField": "Nyt felt",
@@ -4647,6 +4651,14 @@
       "milestone": "Milepæl",
       "due": "Forfaldsdato",
       "close": "Luk opgaven"
+    },
+    "filesKeys": {
+      "title": "Filer",
+      "next": "Detaljer: næste fil",
+      "prev": "Detaljer: forrige fil",
+      "trash": "Flyt til papirkurven",
+      "rename": "Omdøb",
+      "up": "Én mappe op"
     },
     "custom": {
       "title": "Dine egne taster",
@@ -7217,6 +7229,7 @@
     "savedTo": "{name} gemt i Filer",
     "show": "Vis",
     "removeTag": "Fjern etiketten {tag}",
+    "filterTag": "Vis alle filer med tagget {tag}",
     "inheritedTag": "{tag} (beskedens etiket)",
     "inheritedTags": "Beskedens etiketter",
     "actionsFor": "Handlinger for {name}",
@@ -7372,7 +7385,13 @@
       "restoreVersion": "Gør versionen fra {date} aktuel",
       "restoreHint": "Gør denne version aktuel igen (som en ny version: intet går tabt)",
       "restored": "Versionen fra {date} er aktuel igen",
-      "pick": "Vælg en fil eller mappe for at se detaljer."
+      "pick": "Vælg en fil eller mappe for at se detaljer.",
+      "prev": "Forrige fil",
+      "next": "Næste fil",
+      "position": "Fil {index} af {total} på listen",
+      "done": "Færdig",
+      "doneHint": "Fjern tagget {tag} og gå til næste fil",
+      "doneToast": "{name} er færdig"
     },
     "upload": {
       "progress": "{percent} % af {size}",
@@ -7806,7 +7825,9 @@
       "bulkDone": "{count, plural, one {# fil} other {# filer}} opdateret",
       "keep": "Behold",
       "clear": "Ryd",
-      "apply": "Anvend"
+      "apply": "Anvend",
+      "filterCorrespondent": "Vis alle filer fra {name}",
+      "filterType": "Vis alle filer af typen {name}"
     },
     "external": {
       "title": "Del med en person uden for Rave",

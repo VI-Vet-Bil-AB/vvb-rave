@@ -52,6 +52,12 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   them, or deletes some or all forever after asking. *Details* (the ⓘ) shows a file's dates,
   where it is, its tags, the mail it came from (a link to the message), the text read from it
   (see *The text read from a file* below) and its versions.
+  Under its name, ‹ and › (or `k` and `j`) go to the previous and next file of the list as it
+  is shown: the folder in its order, the search results or a saved view, folders passed over,
+  with where the file is (*3 / 41*); at the end of what is loaded the next page is loaded. The
+  row of the file shown is selected, and on a phone the details sheet steps the same way. Stepping
+  through the preview with ← and → takes the details along, so they show the last file previewed
+  when it closes.
 - **List or grid**: the *List* / *Grid* switch in the header shows a place as tiles, folders
   first, pictures with a thumbnail (made by the server on first view) and other files with their
   type's icon. Selecting, the arrow keys, Enter, Delete, the menus and dragging work as in the
@@ -418,6 +424,13 @@ their name and text. All of it is per user and optional.
   type, correspondent or date (or clear them) on all of them.
 - **Columns**: when a folder has files with document fields, the list shows *Date*,
   *Correspondent* and *Document type* as far as its width allows (not on phones).
+- **Click to search**: the filter button beside the correspondent and the document type in
+  *Details*, a correspondent or type in the list's columns, and a tag in *Details* or on a row
+  search Files for it (`correspondent:"Example Energy"`, `doctype:Invoice`, `tag:"To review"`,
+  quoted when the value has spaces), as Paperless' filter buttons do. The search covers all of
+  My files, not only the folder you were in: "everything from this sender" is what such a click
+  is for, wherever the files were filed; add `in:` in the search field to narrow it to a folder.
+  A correspondent's search matches a part of the name, so similar names come too.
 - **Search**: `correspondent:Example` (part of the name), `type:invoice` (a document type when
   it is not one of the file kinds; `doctype:` always means the document type), `asn:42`,
   `field:"Invoice number":2026-17`, `field:Paid:yes`, `field:Status` (has the field),
@@ -436,6 +449,21 @@ their name and text. All of it is per user and optional.
   skipped and the rest goes on; Settings → Server → Activity lists it under *Document rules*
   with the file and the rule. A rule that names something deleted is marked in Settings and can
   still be switched off, renamed or deleted; choose something else in it to make it whole again.
+- **Going through new files**: as Paperless-ngx's inbox tag, with an ordinary tag. Choose it
+  in Settings → Files → *Document fields* → *Review tag* (none by default; it is per user and
+  kept with your settings, on every device). A file with that tag has **Done** beside ‹ and ›
+  at the top of its details: it takes the tag off and shows the next file of the list, with
+  *Undo* in the toast (the tag back on, the file shown again). To set it up:
+  1. Make a tag, *To review* say.
+  2. Add a [document rule](#document-fields) with the condition *Added to folder* (your scan
+     or inbox folder) and the action *Add tag* → *To review*, so each new file there gets it.
+  3. Search `tag:"To review"` and keep it as a [saved view](#working-with-files) with the bookmark (add
+     `sort:oldest` to go through them in the order they came).
+
+  Open the view, select the first file and open *Details* (the ⓘ): set its date,
+  correspondent, type and fields, press *Done*, and the next one is there. Done files leave the
+  view; `j` and `k` step without marking anything done. A tag deleted later leaves no review tag
+  set.
 - **AI agents**: `get_document_fields` (with `files.read`) and `set_document_fields` (with
   `files.write`), see [AI agents](mcp.md#files).
 - **Export**: the user export's files manifest has each file's document fields and notes, and

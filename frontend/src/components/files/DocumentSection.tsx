@@ -2,7 +2,7 @@
 
 import { useState, type InputHTMLAttributes, type KeyboardEvent } from "react";
 import { toast } from "sonner";
-import { Hash, Plus, ScanText, Trash2, X } from "lucide-react";
+import { Hash, ListFilter, Plus, ScanText, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DateTimeField } from "@/components/shared/DateTimeField";
 import {
@@ -19,6 +19,7 @@ import { formatDateTime } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
 import { cn } from "@/lib/utils";
 import type { DocChange, DocFieldDef, DocFieldValue, FileDocument } from "@/types/docFields";
+import { searchTerm } from "./filterQuery";
 
 /**
  * Whether a date field's value is one to save: none, or a whole date. While
@@ -158,13 +159,23 @@ function Notes({ doc }: { doc: FileDocument }) {
   );
 }
 
+/** Searches Files for the value beside it (as Paperless' filter buttons). */
+function FilterButton({ label, onClick }: { label: string; onClick: () => void }) {
+  return (
+    <Button variant="ghost" size="icon-sm" aria-label={label} title={label} onClick={onClick} data-testid="doc-filter">
+      <ListFilter className="size-4" />
+    </Button>
+  );
+}
+
 /**
  * The file's document fields in its details: the document date (read from
  * its text, or set), correspondent (a name, suggested from those used),
  * document type, ASN with the next free number, custom fields and notes.
- * Each saves on its own as it is changed.
+ * Each saves on its own as it is changed. With `onFilter`, the
+ * correspondent and the type have a button that searches Files for them.
  */
-export function DocumentSection({ fileId }: { fileId: number }) {
+export function DocumentSection({ fileId, onFilter }: { fileId: number; onFilter?: (query: string) => void }) {
   const t = useTranslations("files.document");
   const { data: doc } = useFileDocument(fileId);
   const { data: lists } = useDocLists();
@@ -211,31 +222,35 @@ export function DocumentSection({ fileId }: { fileId: number }) {
         <label className="text-muted-foreground" htmlFor={`doc-corr-${fileId}`}>
           {t("correspondent")}
         </label>
-        <div className="min-w-0">
+        <div className="flex min-w-0 items-center gap-1">
           <CommitInput id={`doc-corr-${fileId}`} list={listId} value={doc.correspondent ?? ""} onCommit={(v) => set({ correspondent: v || null })} autoComplete="off" />
           <datalist id={listId}>
             {lists.correspondents.map((c) => (
               <option key={c.id} value={c.name} />
             ))}
           </datalist>
+          {onFilter && doc.correspondent && <FilterButton label={t("filterCorrespondent", { name: doc.correspondent })} onClick={() => onFilter(searchTerm("correspondent", doc.correspondent!))} />}
         </div>
 
         <label className="text-muted-foreground" htmlFor={`doc-type-${fileId}`}>
           {t("type")}
         </label>
-        <select
-          id={`doc-type-${fileId}`}
-          className={FIELD}
-          value={doc.type_id ?? ""}
-          onChange={(e) => set({ type_id: e.target.value ? Number(e.target.value) : null })}
-        >
-          <option value="">{t("none")}</option>
-          {lists.types.map((x) => (
-            <option key={x.id} value={x.id}>
-              {x.name}
-            </option>
-          ))}
-        </select>
+        <div className="flex min-w-0 items-center gap-1">
+          <select
+            id={`doc-type-${fileId}`}
+            className={FIELD}
+            value={doc.type_id ?? ""}
+            onChange={(e) => set({ type_id: e.target.value ? Number(e.target.value) : null })}
+          >
+            <option value="">{t("none")}</option>
+            {lists.types.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+          {onFilter && doc.doc_type && <FilterButton label={t("filterType", { name: doc.doc_type })} onClick={() => onFilter(searchTerm("doctype", doc.doc_type!))} />}
+        </div>
 
         <label className="text-muted-foreground" htmlFor={`doc-asn-${fileId}`} title={t("asnHint")}>
           {t("asn")}

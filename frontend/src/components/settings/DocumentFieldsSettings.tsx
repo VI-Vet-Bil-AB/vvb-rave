@@ -18,10 +18,12 @@ import {
   useUpdateDocField,
   type DocNamedList,
 } from "@/hooks/useDocFields";
+import { useDisplayPreferences, useUpdateDisplayPreferences } from "@/hooks/useDisplayPreferences";
+import { useTags } from "@/hooks/useTags";
 import { useTranslations } from "@/lib/i18n";
 import { DOC_FIELD_KINDS, type DocFieldDef, type DocFieldKind, type DocRule } from "@/types/docFields";
 import { DocumentRuleDialog } from "./DocumentRuleDialog";
-import { SettingsSection } from "./SettingsUi";
+import { SettingsRow, SettingsSection } from "./SettingsUi";
 
 const FIELD = "min-w-0 rounded-md border border-border bg-background px-2 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary/50";
 
@@ -285,6 +287,43 @@ function Rules({ rules }: { rules: DocRule[] }) {
 }
 
 /**
+ * The tag that marks files to go through: a file with it has *Done* in its
+ * details, which takes the tag off and shows the next file. Per user, kept
+ * with the display preferences (`files_review_tag`).
+ */
+function ReviewTag() {
+  const t = useTranslations("settings.files.docFields");
+  const { data: prefs } = useDisplayPreferences();
+  const { data: tags } = useTags();
+  const update = useUpdateDisplayPreferences();
+  const value = prefs?.files_review_tag ?? "";
+  const list = tags?.tags ?? [];
+  // A tag deleted since: none.
+  const shown = list.some((x) => x.id === value) ? value : "";
+  return (
+    <SettingsSection title={t("review")} id="setting-doc-review">
+      <SettingsRow label={<label htmlFor="doc-review-tag">{t("reviewTag")}</label>} description={t("reviewTagHint")}>
+        <select
+          id="doc-review-tag"
+          className={`${FIELD} min-w-40`}
+          value={shown}
+          disabled={!prefs}
+          onChange={(e) => update.mutate({ files_review_tag: e.target.value })}
+          data-testid="doc-review-tag"
+        >
+          <option value="">{t("reviewTagNone")}</option>
+          {list.map((x) => (
+            <option key={x.id} value={x.id}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      </SettingsRow>
+    </SettingsSection>
+  );
+}
+
+/**
  * Settings → Files → Document fields: the document types, correspondents
  * and custom fields files are described with (as in Paperless), and the
  * rules that set them on new files.
@@ -304,6 +343,7 @@ export function DocumentFieldsSettings() {
       <NamedList list="correspondents" title={t("correspondents")} items={data.correspondents} />
       <Fields fields={data.fields} />
       <Rules rules={rules?.rules ?? []} />
+      <ReviewTag />
     </div>
   );
 }

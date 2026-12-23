@@ -16,6 +16,8 @@ const m = vi.hoisted(() => ({
   reorder: vi.fn(),
   fileDetail: vi.fn<(id: number | null) => { data: undefined }>(() => ({ data: undefined })),
   rules: null as unknown[] | null,
+  prefs: { files_review_tag: "" } as { files_review_tag?: string },
+  updatePrefs: vi.fn(),
 }));
 
 const LISTS = {
@@ -46,8 +48,13 @@ vi.mock("@/hooks/useDocFields", () => ({
   useReorderDocRules: () => ({ mutate: m.reorder, isPending: false }),
 }));
 
+vi.mock("@/hooks/useDisplayPreferences", () => ({
+  useDisplayPreferences: () => ({ data: m.prefs }),
+  useUpdateDisplayPreferences: () => ({ mutate: m.updatePrefs, isPending: false }),
+}));
+
 vi.mock("@/hooks/useTags", () => ({
-  useTags: () => ({ data: { tags: [{ id: "t1", name: "Bills" }] } }),
+  useTags: () => ({ data: { tags: [{ id: "t1", name: "Bills" }, { id: "t2", name: "To review" }] } }),
 }));
 
 vi.mock("@/hooks/useFiles", async (orig) => ({
@@ -59,6 +66,26 @@ describe("Settings → Files → Document fields", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     m.rules = null;
+    m.prefs = { files_review_tag: "" };
+  });
+
+  it("chooses the review tag, none by default, and a deleted one shows as none", () => {
+    const { unmount } = render(<DocumentFieldsSettings />);
+    const select = screen.getByLabelText("Review tag") as HTMLSelectElement;
+    expect(select.value).toBe("");
+    expect(Array.from(select.options).map((o) => o.textContent)).toEqual(["None", "Bills", "To review"]);
+    fireEvent.change(select, { target: { value: "t2" } });
+    expect(m.updatePrefs).toHaveBeenLastCalledWith({ files_review_tag: "t2" });
+    fireEvent.change(select, { target: { value: "" } });
+    expect(m.updatePrefs).toHaveBeenLastCalledWith({ files_review_tag: "" });
+    unmount();
+    m.prefs = { files_review_tag: "t2" };
+    const again = render(<DocumentFieldsSettings />);
+    expect((screen.getByLabelText("Review tag") as HTMLSelectElement).value).toBe("t2");
+    again.unmount();
+    m.prefs = { files_review_tag: "t-gone" };
+    render(<DocumentFieldsSettings />);
+    expect((screen.getByLabelText("Review tag") as HTMLSelectElement).value).toBe("");
   });
 
   it("shows a rule that moves to the top of My files without asking for a file 0", () => {

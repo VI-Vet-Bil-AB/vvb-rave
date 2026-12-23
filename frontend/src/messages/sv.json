@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Inga korrespondenter än. De läggs också till när du skriver en ny på en fil.",
         "noFields": "Inga egna fält än.",
         "noRules": "Inga regler än.",
+        "review": "Gå igenom nya filer",
+        "reviewTag": "Tagg för genomgång",
+        "reviewTagHint": "En fil med den här taggen får Klar i sina detaljer, som tar bort taggen och visar nästa fil. Sätt taggen på nya filer med en dokumentregel och spara en sökning på den som vy för att gå igenom dem.",
+        "reviewTagNone": "Ingen",
         "newType": "Ny dokumenttyp",
         "newCorrespondent": "Ny korrespondent",
         "newField": "Nytt fält",
@@ -4647,6 +4651,14 @@
       "milestone": "Milstolpe",
       "due": "Förfallodatum",
       "close": "Stäng uppgiften"
+    },
+    "filesKeys": {
+      "title": "Filer",
+      "next": "Detaljer: nästa fil",
+      "prev": "Detaljer: föregående fil",
+      "trash": "Flytta till papperskorgen",
+      "rename": "Byt namn",
+      "up": "Upp en mapp"
     },
     "custom": {
       "title": "Egna tangenter",
@@ -7217,6 +7229,7 @@
     "savedTo": "{name} sparad i Filer",
     "show": "Visa",
     "removeTag": "Ta bort taggen {tag}",
+    "filterTag": "Visa alla filer med taggen {tag}",
     "inheritedTag": "{tag} (meddelandets tagg)",
     "inheritedTags": "Meddelandets taggar",
     "actionsFor": "Åtgärder för {name}",
@@ -7372,7 +7385,13 @@
       "restoreVersion": "Gör versionen från {date} aktuell",
       "restoreHint": "Gör den här versionen aktuell igen (som en ny version: inget går förlorat)",
       "restored": "Versionen från {date} är aktuell igen",
-      "pick": "Markera en fil eller mapp för att se detaljer."
+      "pick": "Markera en fil eller mapp för att se detaljer.",
+      "prev": "Föregående fil",
+      "next": "Nästa fil",
+      "position": "Fil {index} av {total} i listan",
+      "done": "Klar",
+      "doneHint": "Ta bort taggen {tag} och gå till nästa fil",
+      "doneToast": "{name} är klar"
     },
     "upload": {
       "progress": "{percent} % av {size}",
@@ -7806,7 +7825,9 @@
       "bulkDone": "{count, plural, one {# fil} other {# filer}} uppdaterade",
       "keep": "Behåll",
       "clear": "Rensa",
-      "apply": "Verkställ"
+      "apply": "Verkställ",
+      "filterCorrespondent": "Visa alla filer från {name}",
+      "filterType": "Visa alla filer av typen {name}"
     },
     "external": {
       "title": "Dela med någon utanför Rave",

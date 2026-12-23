@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Aucun correspondant pour l’instant. Ils sont aussi ajoutés quand vous en tapez un nouveau sur un fichier.",
         "noFields": "Aucun champ personnalisé pour l’instant.",
         "noRules": "Aucune règle pour l’instant.",
+        "review": "Passer en revue les nouveaux fichiers",
+        "reviewTag": "Étiquette à revoir",
+        "reviewTagHint": "Un fichier avec cette étiquette a Terminé dans ses détails, qui retire l’étiquette et affiche le fichier suivant. Ajoutez l’étiquette aux nouveaux fichiers par une règle de document et enregistrez une recherche de celle-ci comme vue pour les passer en revue.",
+        "reviewTagNone": "Aucune",
         "newType": "Nouveau type de document",
         "newCorrespondent": "Nouveau correspondant",
         "newField": "Nouveau champ",
@@ -4647,6 +4651,14 @@
       "milestone": "Jalon",
       "due": "Échéance",
       "close": "Fermer la tâche"
+    },
+    "filesKeys": {
+      "title": "Fichiers",
+      "next": "Détails : fichier suivant",
+      "prev": "Détails : fichier précédent",
+      "trash": "Placer dans la corbeille",
+      "rename": "Renommer",
+      "up": "Remonter d’un dossier"
     },
     "custom": {
       "title": "Vos propres touches",
@@ -7217,6 +7229,7 @@
     "savedTo": "{name} enregistré dans Fichiers",
     "show": "Afficher",
     "removeTag": "Retirer l’étiquette {tag}",
+    "filterTag": "Afficher tous les fichiers avec l’étiquette {tag}",
     "inheritedTag": "{tag} (étiquette du message)",
     "inheritedTags": "Étiquettes du message",
     "actionsFor": "Actions pour {name}",
@@ -7372,7 +7385,13 @@
       "restoreVersion": "Rendre actuelle la version du {date}",
       "restoreHint": "Rendre cette version de nouveau actuelle (en tant que nouvelle version : rien n’est perdu)",
       "restored": "La version du {date} est de nouveau l’actuelle",
-      "pick": "Sélectionnez un fichier ou un dossier pour voir ses détails."
+      "pick": "Sélectionnez un fichier ou un dossier pour voir ses détails.",
+      "prev": "Fichier précédent",
+      "next": "Fichier suivant",
+      "position": "Fichier {index} sur {total} de la liste",
+      "done": "Terminé",
+      "doneHint": "Retirer l’étiquette {tag} et passer au fichier suivant",
+      "doneToast": "{name} est terminé"
     },
     "upload": {
       "progress": "{percent} % de {size}",
@@ -7806,7 +7825,9 @@
       "bulkDone": "{count, plural, one {# fichier mis à jour} other {# fichiers mis à jour}}",
       "keep": "Ne pas changer",
       "clear": "Effacer",
-      "apply": "Appliquer"
+      "apply": "Appliquer",
+      "filterCorrespondent": "Afficher tous les fichiers de {name}",
+      "filterType": "Afficher tous les fichiers du type {name}"
     },
     "external": {
       "title": "Partager avec une personne hors de Rave",

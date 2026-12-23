@@ -3653,6 +3653,10 @@
         "noCorrespondents": "No correspondents yet. They are also added when you type a new one on a file.",
         "noFields": "No custom fields yet.",
         "noRules": "No rules yet.",
+        "review": "Going through new files",
+        "reviewTag": "Review tag",
+        "reviewTagHint": "A file with this tag gets Done in its details, which removes the tag and shows the next file. Add the tag to new files with a document rule and save a search for it as a view to go through them.",
+        "reviewTagNone": "None",
         "newType": "New document type",
         "newCorrespondent": "New correspondent",
         "newField": "New field",
@@ -4647,6 +4651,14 @@
       "milestone": "Milestone",
       "due": "Due date",
       "close": "Close the task"
+    },
+    "filesKeys": {
+      "title": "Files",
+      "next": "Details: next file",
+      "prev": "Details: previous file",
+      "trash": "Move to trash",
+      "rename": "Rename",
+      "up": "Up a folder"
     },
     "custom": {
       "title": "Your own keys",
@@ -7217,6 +7229,7 @@
     "savedTo": "{name} saved to Files",
     "show": "Show",
     "removeTag": "Remove the tag {tag}",
+    "filterTag": "Show all files tagged {tag}",
     "inheritedTag": "{tag} (the message's tag)",
     "inheritedTags": "Tags of the message",
     "actionsFor": "Actions for {name}",
@@ -7372,7 +7385,13 @@
       "restoreVersion": "Make the version of {date} current",
       "restoreHint": "Make this version current again (as a new version: nothing is lost)",
       "restored": "The version of {date} is current again",
-      "pick": "Select a file or folder to see its details."
+      "pick": "Select a file or folder to see its details.",
+      "prev": "Previous file",
+      "next": "Next file",
+      "position": "File {index} of {total} in the list",
+      "done": "Done",
+      "doneHint": "Remove the tag {tag} and go to the next file",
+      "doneToast": "{name} is done"
     },
     "upload": {
       "progress": "{percent} % of {size}",
@@ -7806,7 +7825,9 @@
       "bulkDone": "{count, plural, one {# file} other {# files}} updated",
       "keep": "Keep as is",
       "clear": "Clear",
-      "apply": "Apply"
+      "apply": "Apply",
+      "filterCorrespondent": "Show all files from {name}",
+      "filterType": "Show all files of the type {name}"
     },
     "external": {
       "title": "Share with someone outside Rave",

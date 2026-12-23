@@ -19,9 +19,10 @@ import type { FileEntry } from "@/types/files";
  * A file of My files in the attachment viewer (images, PDF in pdf.js, office
  * files converted to PDF, text; otherwise Download), with the other files
  * of the list to step through, and *Edit* when an editor takes it. A
- * picture has quick edits (#107) saved as a new version of it.
+ * picture has quick edits (#107) saved as a new version of it. `onShow`
+ * hears of each file shown (the first one too).
  */
-export function FilePreview({ files, initial, onClose }: { files: FileEntry[]; initial: number; onClose: () => void }) {
+export function FilePreview({ files, initial, onClose, onShow }: { files: FileEntry[]; initial: number; onClose: () => void; onShow?: (id: number) => void }) {
   const officePreview = useServerCapability("office_preview", false);
   const heicPreview = useServerCapability("heic_preview", false);
   const videoTranscode = useServerCapability("video_transcode", false);
@@ -46,6 +47,7 @@ export function FilePreview({ files, initial, onClose }: { files: FileEntry[]; i
       accountId={null}
       initialIndex={index}
       onClose={onClose}
+      onShow={onShow && ((a) => onShow(Number(a.id)))}
       officePreview={officePreview}
       heicPreview={heicPreview}
       videoTranscode={videoTranscode}

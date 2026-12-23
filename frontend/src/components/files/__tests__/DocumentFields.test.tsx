@@ -78,6 +78,26 @@ describe("the Document section of a file's details", () => {
     expect(screen.getByTestId("doc-note").textContent).toContain("alex@example.com");
   });
 
+  it("searches Files for the correspondent and the type, quoted when they have spaces", () => {
+    const onFilter = vi.fn();
+    m.doc.current = doc({ doc_type: "Utility bill" });
+    render(<DocumentSection fileId={7} onFilter={onFilter} />);
+    fireEvent.click(screen.getByRole("button", { name: "Show all files from Example Power" }));
+    expect(onFilter).toHaveBeenLastCalledWith('correspondent:"Example Power"');
+    fireEvent.click(screen.getByRole("button", { name: "Show all files of the type Utility bill" }));
+    expect(onFilter).toHaveBeenLastCalledWith('doctype:"Utility bill"');
+  });
+
+  it("has no search buttons without a value, or without onFilter", () => {
+    m.doc.current = doc({ correspondent: null, correspondent_id: null, type_id: null, doc_type: null });
+    const { unmount } = render(<DocumentSection fileId={7} onFilter={vi.fn()} />);
+    expect(screen.queryAllByTestId("doc-filter")).toHaveLength(0);
+    unmount();
+    m.doc.current = doc();
+    render(<DocumentSection fileId={7} />);
+    expect(screen.queryAllByTestId("doc-filter")).toHaveLength(0);
+  });
+
   it("saves each change on its own", () => {
     render(<DocumentSection fileId={7} />);
     fireEvent.change(screen.getByLabelText("Date"), { target: { value: "2026-04-01" } });
