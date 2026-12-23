@@ -20,8 +20,9 @@ pub(super) const SEARCH_MAIL: ToolDef = ToolDef {
     needs_login: false,
     read_only: true,
     description: "Search the user's mail with Rave's index, using the same query syntax as Rave's search box: words, \
-\"exact phrase\", word* (prefix), from:, to:, subject:, in:<folder>, has:attachment, has:invite, filename:<name>, is:unread, \
-is:read, is:starred, tag:<name>, after:YYYY-MM-DD, before:YYYY-MM-DD, date:YYYY-MM, and a leading - to exclude (-word, \
+\"exact phrase\", word* (prefix), from:, to:, subject:, in:<folder> (in:inbox, in:sent, in:drafts, in:spam, in:trash \
+whatever the folder is called), has:attachment, has:invite, filename:<name>, is:unread, is:read, is:starred, tag:<name> \
+(or label:<name>; label:inbox, label:unread, label:starred, label:sent ... as in Gmail unless a tag has that name), after:YYYY-MM-DD, before:YYYY-MM-DD, date:YYYY-MM, and a leading - to exclude (-word, \
 -from:newsletter). Free words match subject, body, sender, recipients and the text extracted from attachments (PDF, Office); \
 any word may match and better matches rank higher, so a broad word (\"insurance\") also finds newsletters and ads. \
 Tactics: try several specific terms (the document's own words, a policy or invoice number, the sender), word* for \

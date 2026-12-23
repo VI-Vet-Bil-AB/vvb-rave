@@ -49,11 +49,34 @@ struct ParsedQuery {
     not_cc: Vec<String>,
     not_subject: Vec<String>,
     not_folders: Vec<String>,
+    /// `label:` and `in:` words that may name a system label or a folder by
+    /// its role (`label:unread`, `in:sent`), settled with the user's tags and
+    /// folders by [`resolve_roles`].
+    roles: Vec<RoleWord>,
+}
+
+/// A `label:` or `in:` value that may stand for a system label (see
+/// [`ParsedQuery::roles`]).
+struct RoleWord {
+    value: String,
+    negated: bool,
+    /// `label:` (else `in:`).
+    label: bool,
+}
+
+/// Gmail's system labels Rave has as a flag (`label:unread` is `is:unread`);
+/// the folders among them are [`db::folders::SpecialFolder`]s. Gmail's
+/// categories (`label:social`, ...) stay tags.
+const FLAG_LABELS: &[&str] = &["unread", "read", "starred", "flagged"];
+
+fn is_system_label(lower: &str) -> bool {
+    FLAG_LABELS.contains(&lower) || db::folders::SpecialFolder::from_name(lower).is_some()
 }
 
 /// Parse a search query string extracting structured operators like `from:`,
 /// `to:`, `cc:`, `subject:`, `in:`/`folder:`, `date:`, `after:`, `before:`,
-/// `has:attachment`, `filename:`, `is:` and `tag:` (or `label:`). `in:all` searches every
+/// `has:attachment`, `filename:`, `is:` and `tag:` (or `label:`, which also
+/// takes Gmail's system labels: [`resolve_roles`]). `in:all` searches every
 /// folder (as no `in:` does); `folder:All` is a folder named All. Remaining text becomes the free-text
 /// query.
 ///
@@ -89,9 +112,21 @@ fn parse_search_query(input: &str) -> ParsedQuery {
             // `in:all`: every folder (but the trash and spam, as any search),
             // Gmail's All Mail. A folder named All is still `folder:All`.
             ("in", false) if lower == "all" => true,
+            // `in:sent`: the Sent folder, whatever its name (unless a folder
+            // is called exactly that): settled by `resolve_roles`.
+            ("in", n) if db::folders::SpecialFolder::from_name(&lower).is_some() => {
+                p.roles.push(RoleWord { value, negated: n, label: false });
+                true
+            }
             ("in" | "folder", false) => { p.folder = Some(value); true }
             ("in" | "folder", true) => { p.not_folders.push(value); true }
-            // `label:` as in Gmail: Rave's labels are its tags.
+            // `label:` as in Gmail: Rave's labels are its tags, and Gmail's
+            // system labels (`label:inbox`, `label:unread`) are folders and
+            // flags, unless a tag has that name (`resolve_roles`).
+            ("label", n) if is_system_label(&lower) => {
+                p.roles.push(RoleWord { value, negated: n, label: true });
+                true
+            }
             ("tag" | "label", false) => { p.tags.push(value); true }
             ("tag" | "label", true) => { p.not_tags.push(value); true }
             ("date", false) => {
@@ -134,6 +169,65 @@ fn parse_search_query(input: &str) -> ParsedQuery {
 
     p.text = text_parts.join(" ");
     p
+}
+
+/// Settle the words that may name a system label or a role folder
+/// ([`ParsedQuery::roles`]): `label:x` is the tag named x (any case) when
+/// the user has one, else the flag (`is:unread`) or the folder with that role
+/// (`in:inbox`); `in:x` is the folder named exactly x when there is one, else
+/// the folder with that role. Reads the tags and folders only when needed.
+fn resolve_roles(conn: &rusqlite::Connection, p: &mut ParsedQuery) -> Result<(), String> {
+    let words = std::mem::take(&mut p.roles);
+    if words.is_empty() {
+        return Ok(());
+    }
+    let tag_names: Vec<String> = if words.iter().any(|w| w.label) {
+        db::tags::all_tags(conn)?.into_iter().map(|t| t.name.to_lowercase()).collect()
+    } else {
+        Vec::new()
+    };
+    let folder_names: Vec<String> = if words.iter().any(|w| !w.label) {
+        db::folders::get_all_folders(conn)?.into_iter().map(|f| f.name).collect()
+    } else {
+        Vec::new()
+    };
+    for RoleWord { value, negated, label } in words {
+        let lower = value.to_lowercase();
+        if label && tag_names.contains(&lower) {
+            if negated { p.not_tags.push(value) } else { p.tags.push(value) }
+            continue;
+        }
+        let folder = if !label && folder_names.contains(&value) {
+            value
+        } else {
+            match lower.as_str() {
+                "unread" => { p.is_read = Some(negated); continue }
+                "read" => { p.is_read = Some(!negated); continue }
+                "starred" | "flagged" => { p.is_flagged = Some(!negated); continue }
+                _ => match db::folders::SpecialFolder::from_name(&lower) {
+                    Some(kind) => db::folders::special_folder(conn, kind)?,
+                    None => value,
+                },
+            }
+        };
+        if negated { p.not_folders.push(folder) } else { p.folder = Some(folder) }
+    }
+    Ok(())
+}
+
+/// [`parse_search_query`] with its system labels and role folders settled
+/// ([`resolve_roles`]): the database is read only when the query has some.
+async fn parse_for_user(db_pool_manager: &db::pool::DbPoolManager, user_hash: &str, query_text: &str) -> Result<ParsedQuery, AppError> {
+    let mut parsed = parse_search_query(query_text);
+    if parsed.roles.is_empty() {
+        return Ok(parsed);
+    }
+    db::pool::with_user_db(db_pool_manager, user_hash, move |conn| {
+        resolve_roles(conn, &mut parsed)?;
+        Ok(parsed)
+    })
+    .await
+    .map_err(|e| AppError::InternalError(format!("Search error: {e}")))
 }
 
 /// A quoted phrase (a token with spaces: the quotes were taken off) quoted
@@ -491,7 +585,7 @@ pub(crate) async fn search(session: &SessionState, services: &AppServices, param
     let limit = params.limit;
 
     // Parse structured operators from the query string.
-    let parsed = parse_search_query(&query_text);
+    let parsed = parse_for_user(db_pool_manager, &session.user_hash, &query_text).await?;
 
     // params.folder is an encrypted folder ID from the UI folder picker; parsed.folder
     // is a plaintext name from the user-typed `in:INBOX` operator.
@@ -852,9 +946,12 @@ async fn post_filters(
     })
 }
 
-/// The folder a search names with `in:` (or `folder:`), as typed.
-pub(crate) fn named_folder(query_text: &str) -> Option<String> {
-    parse_search_query(query_text).folder
+/// The folder a search names with `in:` (or `folder:`), as typed, or by
+/// its role (`in:sent`, `label:inbox`) as the account calls it.
+pub(crate) fn named_folder(conn: &rusqlite::Connection, query_text: &str) -> Option<String> {
+    let mut parsed = parse_search_query(query_text);
+    resolve_roles(conn, &mut parsed).ok()?;
+    parsed.folder
 }
 
 /// Every message a search matches in Rave's own cache and index (what the
@@ -872,7 +969,7 @@ pub(crate) async fn matching_messages(
     if query_text.is_empty() {
         return Err(AppError::BadRequest("Query parameter 'q' is required and must not be empty".to_string()));
     }
-    let parsed = parse_search_query(query_text);
+    let parsed = parse_for_user(db_pool_manager, user_hash, query_text).await?;
     let (folder, from, to) = (parsed.folder.clone(), parsed.from.clone(), parsed.to.clone());
     let (date_from, date_to, has_attachment) = (parsed.date_from, parsed.date_to, parsed.has_attachment);
     let post = post_filters(db_pool_manager, user_hash, &parsed, has_attachment, parsed.is_read, parsed.is_flagged).await?;
@@ -1157,6 +1254,71 @@ mod tests {
 
     use super::*;
 
+    /// The query parsed, its system labels and role folders settled.
+    fn resolved(conn: &rusqlite::Connection, q: &str) -> ParsedQuery {
+        let mut p = parse_search_query(q);
+        resolve_roles(conn, &mut p).unwrap();
+        p
+    }
+
+    #[test]
+    fn system_labels_are_flags_and_folders() {
+        let conn = crate::db::pool::open_test_db();
+        for (name, flags) in [("INBOX", ""), ("[Gmail]/Sent Mail", "\\Sent"), ("[Gmail]/Drafts", "\\Drafts"), ("[Gmail]/Spam", "\\Junk"), ("[Gmail]/Trash", "\\Trash")] {
+            crate::db::folders::insert_folder_if_new(&conn, name, Some("/"), flags).unwrap();
+        }
+        let p = resolved(&conn, "label:unread report");
+        assert_eq!((p.is_read, p.text.as_str()), (Some(false), "report"));
+        assert!(p.tags.is_empty());
+        assert_eq!(resolved(&conn, "-label:unread").is_read, Some(true));
+        assert_eq!(resolved(&conn, "label:read").is_read, Some(true));
+        assert_eq!(resolved(&conn, "label:STARRED").is_flagged, Some(true));
+        assert_eq!(resolved(&conn, "-label:starred").is_flagged, Some(false));
+        for (q, folder) in [
+            ("label:inbox", "INBOX"),
+            ("label:sent", "[Gmail]/Sent Mail"),
+            ("label:draft", "[Gmail]/Drafts"),
+            ("label:Drafts", "[Gmail]/Drafts"),
+            ("label:spam", "[Gmail]/Spam"),
+            ("label:junk", "[Gmail]/Spam"),
+            ("label:trash", "[Gmail]/Trash"),
+            ("in:inbox", "INBOX"),
+            ("in:sent", "[Gmail]/Sent Mail"),
+        ] {
+            let p = resolved(&conn, q);
+            assert_eq!(p.folder.as_deref(), Some(folder), "{q}");
+            assert!(p.tags.is_empty(), "{q}");
+            let p = resolved(&conn, &format!("-{q}"));
+            assert_eq!((p.folder, p.not_folders.as_slice()), (None, &[folder.to_string()][..]), "-{q}");
+        }
+        // Gmail's categories and other names stay tags.
+        let p = resolved(&conn, "label:social -label:promotions label:work");
+        assert_eq!((p.tags.as_slice(), p.not_tags.as_slice()), (&["social".to_string(), "work".to_string()][..], &["promotions".to_string()][..]));
+        // folder: is always the name as typed.
+        assert_eq!(resolved(&conn, "folder:sent").folder.as_deref(), Some("sent"));
+    }
+
+    #[test]
+    fn a_tag_or_folder_of_that_name_wins() {
+        let conn = crate::db::pool::open_test_db();
+        crate::db::tags::create_tag(&conn, "t1", "Unread", "#000").unwrap();
+        crate::db::tags::create_tag(&conn, "t2", "inbox", "#000").unwrap();
+        crate::db::folders::insert_folder_if_new(&conn, "INBOX", Some("/"), "").unwrap();
+        crate::db::folders::insert_folder_if_new(&conn, "Sent", Some("/"), "").unwrap();
+        crate::db::folders::insert_folder_if_new(&conn, "Skickat", Some("/"), "\\Sent").unwrap();
+        let p = resolved(&conn, "label:unread -label:Inbox label:starred");
+        assert_eq!((p.tags.as_slice(), p.not_tags.as_slice()), (&["unread".to_string()][..], &["Inbox".to_string()][..]));
+        assert_eq!((p.is_read, p.is_flagged, p.folder), (None, Some(true), None));
+        // tag: is never a system label.
+        assert_eq!(resolved(&conn, "tag:starred").tags, ["starred"]);
+        // A folder called exactly what in: names is that folder; label: takes the role.
+        assert_eq!(resolved(&conn, "in:Sent").folder.as_deref(), Some("Sent"));
+        assert_eq!(resolved(&conn, "in:sent").folder.as_deref(), Some("Skickat"));
+        assert_eq!(resolved(&conn, "label:sent").folder.as_deref(), Some("Skickat"));
+        assert_eq!(named_folder(&conn, "label:sent hello").as_deref(), Some("Skickat"));
+        assert_eq!(named_folder(&conn, "label:inbox").as_deref(), None, "a tag called inbox");
+    }
+
     #[test]
     fn parse_plain_text() {
         let p = parse_search_query("hello world");
@@ -1197,7 +1359,7 @@ mod tests {
 
     #[test]
     fn parse_folder_operators() {
-        let p = parse_search_query("in:Sent hello");
+        let p = resolved(&crate::db::pool::open_test_db(), "in:Sent hello");
         assert_eq!(p.folder.as_deref(), Some("Sent"));
         assert_eq!(p.text, "hello");
 
@@ -1271,7 +1433,7 @@ mod tests {
 
     #[test]
     fn parse_multiple_operators() {
-        let p = parse_search_query("from:alice@test.com to:bob@test.com in:INBOX has:attachment meeting");
+        let p = resolved(&crate::db::pool::open_test_db(), "from:alice@test.com to:bob@test.com in:INBOX has:attachment meeting");
         assert_eq!(p.from.as_deref(), Some("alice@test.com"));
         assert_eq!(p.to.as_deref(), Some("bob@test.com"));
         assert_eq!(p.folder.as_deref(), Some("INBOX"));

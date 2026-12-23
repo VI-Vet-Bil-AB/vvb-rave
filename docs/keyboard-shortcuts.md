@@ -177,7 +177,7 @@ saved with your account and is on to begin with.
 | `g` then `d` | Drafts |
 | `g` then `a` | All mail: a search for `in:all`, every folder but the trash and spam (Rave has no All Mail folder) |
 | `g` then Shift+A | Archive (Gmail has no Archive folder; Rave's moved here from `g a`) |
-| `g` then `l` | A tag: the mail search with `label:` typed in, your tags suggested |
+| `g` then `l` | A tag: the mail search with `label:` typed in, your tags (then Gmail's system labels, `inbox`, `unread`, ...) suggested |
 | `g` then `c` | Contacts |
 | `g` then `k` | Tasks |
 
@@ -195,8 +195,10 @@ none); give it one under [Your own keys](#your-own-keys) or use the command pale
 `/` puts the cursor in the mail search, as in Gmail. Enter searches and leaves the field: the
 results are the list, the first one is not opened, and `j`/`k` move through them. Esc leaves the
 field and keeps the search; Esc again (or the × in the field) clears it. `label:` works as
-`tag:` (Rave's tags are Gmail's labels), and `in:all` searches every folder but the trash and
-spam.
+`tag:` (Rave's tags are Gmail's labels), Gmail's system labels included: `label:unread`,
+`label:starred`, `label:inbox`, `label:sent`, `label:drafts`, `label:spam` and `label:trash`
+find what they do in Gmail unless you have a tag of that name. `in:all` searches every folder but
+the trash and spam.
 
 With Settings → Reading → *Mark as read* set to *On open*, a message opened with Enter (or a
 click) is marked read at once; one reached with `j`/`k` or the arrow keys, or the next one shown
