@@ -271,8 +271,19 @@ pub async fn read_payment(
     // A folder or a file gone: as the document's own answer.
     drun(&services, &session, move |c| ds::document(c, id)).await?;
     let text = file_text(&services, &session, id).await;
-    let codes = payment::run::qr_codes(&services.config, &services.db_pool_manager, &session.user_hash, id).await;
-    let d = payment::read(&text, &codes, chrono::Utc::now().date_naive());
+    let today = chrono::Utc::now().date_naive();
+    let codes = payment::found::payment_codes(payment::run::qr_codes(&services.config, &services.db_pool_manager, &session.user_hash, id).await, today);
+    let found = payment::read_found(&text, &codes, today);
+    // Kept for the details' Payment section too.
+    let (f2, t2, c2) = (found.clone(), text.clone(), codes.clone());
+    drun(&services, &session, move |c| {
+        if let Some(sha) = payment::found::current_sha(c, id)? {
+            payment::found::store(c, id, &sha, &t2, Some(c2), &f2)?;
+        }
+        Ok(())
+    })
+    .await?;
+    let d = found.details;
     if d.is_empty() {
         return Err(ops::status(StatusCode::UNPROCESSABLE_ENTITY, codes::NO_PAYMENT, "No payment details found in the file"));
     }
@@ -288,6 +299,22 @@ pub async fn read_payment(
     .await?;
     publish_file(&services, &session, id).await;
     Ok(Json(doc).into_response())
+}
+
+/// `GET /api/files/{id}/document/payment`: the payment details found in
+/// the file (`files::docs::payment::found`), for the *Payment* section of
+/// its details: kept from when its text was read, or read now (its QR codes
+/// too, once per content) and kept. Nothing is written to its fields; an
+/// empty list when nothing is found.
+pub async fn payment_details(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<String>) -> Result<Response, AppError> {
+    use crate::files::docs::payment;
+    let id = parse_id(&id)?;
+    // A folder or a file gone: as the document's own answer.
+    drun(&services, &session, move |c| ds::document(c, id)).await?;
+    let text = file_text(&services, &session, id).await;
+    let found = payment::run::details(&services.config, &services.db_pool_manager, &session.user_hash, id, text).await.map_err(doc_error)?;
+    let found = found.unwrap_or(payment::found::PaymentDetails { file_id: id, items: Vec::new(), strong: false });
+    Ok(Json(found).into_response())
 }
 
 #[derive(Debug, Deserialize)]
@@ -445,6 +472,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/files/document-rules/{id}", put(update_rule).delete(delete_rule))
         .route("/files/{id}/document", get(document).patch(patch_document))
         .route("/files/{id}/document/read-date", post(read_date))
+        .route("/files/{id}/document/payment", get(payment_details))
         .route("/files/{id}/document/read-payment", post(read_payment))
         .route("/files/{id}/notes", post(add_note))
         .route("/files/{id}/notes/{note}", axum::routing::delete(delete_note))

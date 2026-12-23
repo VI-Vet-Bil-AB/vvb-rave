@@ -19,6 +19,8 @@ export type { DocRuleBody } from "./generated/DocRuleBody";
 export type { DocRuleCondition } from "./generated/DocRuleCondition";
 export type { DocRuleAction } from "./generated/DocRuleAction";
 export type { DocRulesResponse } from "./generated/DocRulesResponse";
+export type { PaymentDetails } from "./generated/PaymentDetails";
+export type { PaymentItem } from "./generated/PaymentItem";
 
 /** The kinds of custom field. */
 export const DOC_FIELD_KINDS = ["string", "number", "monetary", "date", "boolean", "url", "select"] as const;

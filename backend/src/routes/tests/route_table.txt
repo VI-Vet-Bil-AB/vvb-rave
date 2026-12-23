@@ -400,6 +400,7 @@ PUT /api/files/{id}/content | restore_sessions csrf auth files | rate - | demo r
 GET /api/files/{id}/document | restore_sessions csrf auth files | rate - | demo read
 PATCH /api/files/{id}/document | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/document/read-date | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/{id}/document/payment | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/{id}/document/read-payment | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/external-shares | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/image-edit | restore_sessions csrf auth files | rate - | demo refused

@@ -243,6 +243,57 @@ async fn invoices_get_their_payment_details_and_the_button_reads_them_again() {
 }
 
 #[tokio::test]
+async fn the_payment_section_shows_what_is_found_and_strong_details_are_written_for_any_file() {
+    let e = env(|_| {});
+    let field = |d: &serde_json::Value, name: &str| d["fields"].as_array().unwrap().iter().find(|f| f["name"] == name).map(|f| f["value"].as_str().unwrap().to_string());
+    // Strong (a checked account and an amount) in a file of no type: written.
+    let statement = upload_one(&e, "", "statement.txt", "Example Energi AB\nAtt betala 250,00 kr\nBankgiro 5050-5056\nOCR 1234567890128\n".as_bytes()).await;
+    // Weak (an amount alone): only shown.
+    let letter = upload_one(&e, "", "letter.txt", b"Hej!\nAtt betala 99,00 kr").await;
+    let empty = upload_one(&e, "", "empty.txt", b"nothing here").await;
+    e.settle().await;
+    let d = ok(&e, "GET", &format!("/api/files/{statement}/document"), None).await;
+    assert_eq!(field(&d, "Payment account").as_deref(), Some("Bankgiro 5050-5056"));
+    assert_eq!(field(&d, "Amount to pay").as_deref(), Some("250.00"));
+    let p = ok(&e, "GET", &format!("/api/files/{statement}/document/payment"), None).await;
+    assert_eq!(p["file_id"], statement);
+    assert_eq!(p["strong"], true);
+    let items = p["items"].as_array().unwrap();
+    let roles: Vec<&str> = items.iter().map(|i| i["role"].as_str().unwrap()).collect();
+    assert_eq!(roles, ["amount", "account", "reference"]);
+    assert_eq!((items[1]["copy"].as_str(), items[1]["kind"].as_str(), items[1]["source"].as_str()), (Some("5050-5056"), Some("bankgiro"), Some("text")));
+    assert!(items.iter().all(|i| i["saved"] == true));
+
+    let d = ok(&e, "GET", &format!("/api/files/{letter}/document"), None).await;
+    assert_eq!(d["fields"], json!([]));
+    let p = ok(&e, "GET", &format!("/api/files/{letter}/document/payment"), None).await;
+    assert_eq!((p["strong"].as_bool(), p["items"][0]["role"].as_str(), p["items"][0]["saved"].as_bool()), (Some(false), Some("amount"), Some(false)));
+    // Saved on request (the section's Save to fields).
+    ok(&e, "POST", &format!("/api/files/{letter}/document/read-payment"), Some(json!({ "lang": "en" }))).await;
+    let p = ok(&e, "GET", &format!("/api/files/{letter}/document/payment"), None).await;
+    assert_eq!(p["items"][0]["saved"], true);
+
+    // Nothing found: an empty list.
+    let p = ok(&e, "GET", &format!("/api/files/{empty}/document/payment"), None).await;
+    assert_eq!(p, json!({ "file_id": empty, "items": [], "strong": false }));
+
+    // Files read before (nothing kept for them): read when first asked, and
+    // kept; nothing written.
+    e.db().execute("DELETE FROM user_meta WHERE key LIKE 'files.payment%'", []).unwrap();
+    e.db().execute("DELETE FROM file_field_values WHERE file_id = ?1", [statement]).unwrap();
+    let p = ok(&e, "GET", &format!("/api/files/{statement}/document/payment"), None).await;
+    assert_eq!((p["items"].as_array().unwrap().len(), p["items"][0]["saved"].as_bool()), (3, Some(false)));
+    let kept: i64 = e.db().query_row("SELECT COUNT(*) FROM user_meta WHERE key = ?1", [format!("files.payment_found.{statement}")], |r| r.get(0)).unwrap();
+    assert_eq!(kept, 1);
+    assert_eq!(ok(&e, "GET", &format!("/api/files/{statement}/document"), None).await["fields"], json!([]));
+
+    // A folder: not a document.
+    let folder = ok(&e, "POST", "/api/files/folders", Some(json!({ "name": "Bills" }))).await["id"].as_i64().unwrap();
+    let (status, _) = e.json("GET", &format!("/api/files/{folder}/document/payment"), None).await;
+    assert!(status.is_client_error(), "{status}");
+}
+
+#[tokio::test]
 async fn a_rule_sets_a_field_from_the_text_and_its_expression_is_checked() {
     let e = env(|_| {});
     let l = ok(&e, "POST", "/api/files/document-fields/fields", Some(json!({ "name": "Customer no", "kind": "string" }))).await;
