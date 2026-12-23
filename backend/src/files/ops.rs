@@ -258,7 +258,11 @@ pub struct FileEntry {
     /// removed.
     #[serde(skip_serializing_if = "Option::is_none")]
     #[cfg_attr(feature = "ts-export", ts(optional))]
-    pub held_until: Option<i64>,
+    pub held_until: Option<i64>,    /// A document's pages (a PDF's, a Word, PowerPoint or OpenDocument
+    /// file's own count), when counted (`crate::files::pages`).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub pages: Option<i64>,
 }
 
 /// `chat:<account>/<room>/<event>` (room IDs hold no `/`; an event ID may).
@@ -314,6 +318,7 @@ pub(crate) fn entry(f: FileRow, tags: Vec<MessageTag>, cipher: &FolderCipher) ->
         document: None,
         retention_years: None,
         held_until: None,
+        pages: None,
     }
 }
 
@@ -344,11 +349,12 @@ pub(crate) fn entries(conn: &Connection, rows: Vec<FileRow>, cipher: &FolderCiph
     let ids = rows.iter().map(|f| f.id).collect::<Vec<_>>();
     let mut tags = fdb::tags_of(conn, &ids)?;
     let mut docs = crate::files::docs::store::summaries(conn, &ids).map_err(doc_db_error)?;
+    let mut pages = fdb::pages_of(conn, &ids)?;
     let mut out: Vec<FileEntry> = rows
         .into_iter()
         .map(|f| {
-            let (t, d) = (tags.remove(&f.id).unwrap_or_default(), docs.remove(&f.id));
-            FileEntry { document: d, ..entry(f, t, cipher) }
+            let (t, d, p) = (tags.remove(&f.id).unwrap_or_default(), docs.remove(&f.id), pages.remove(&f.id));
+            FileEntry { document: d, pages: p, ..entry(f, t, cipher) }
         })
         .collect();
     add_retention(conn, &mut out)?;

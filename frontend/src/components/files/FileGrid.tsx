@@ -126,6 +126,36 @@ export function thumbFit(item: FileEntry, can: ThumbCaps): "cover" | "page" | nu
 }
 
 /**
+ * A small thumbnail in place of a list row's type icon: the same thumbnail
+ * as the grid's (one request, cached with it), the icon until it is here
+ * and when there is none.
+ */
+export function RowThumb({ item, fit, src, className }: { item: FileEntry; fit: "cover" | "page" | null; src: string; className?: string }) {
+  const { target, url, onError } = useThumbnail(fit ? src : null);
+  const [shown, setShown] = useState<string | null>(null);
+  const loaded = !!url && shown === url;
+  return (
+    <span ref={target} className={cn("relative inline-flex shrink-0 items-center justify-center", className)}>
+      {!loaded && <FileTypeIcon type={item.file_type} className="size-full max-h-5 max-w-5" />}
+      {url && (
+        // eslint-disable-next-line @next/next/no-img-element -- an API image, not a static asset
+        <img
+          src={url}
+          alt=""
+          decoding="async"
+          draggable={false}
+          onLoad={() => setShown(url)}
+          onError={onError}
+          // A page shows its top, as a sheet; a picture or a video frame fills the square.
+          className={cn("absolute inset-0 size-full rounded-sm border border-border object-cover", fit === "page" && "bg-white object-top", !loaded && "opacity-0")}
+          data-testid="file-row-thumb"
+        />
+      )}
+    </span>
+  );
+}
+
+/**
  * A thumbnail from the server (a picture, the first page of a PDF or an
  * Office document, a frame of a video) over the type's icon: the icon shows
  * until the thumbnail has loaded (the server may still be making it), and
@@ -352,7 +382,20 @@ export function FileGrid({
           <div role="row" className={GRID_TILES}>
             {items.map((item, index) => {
               const isSel = selected.has(item.id);
-              const meta = item.kind === "folder" ? fileDate(item.modified_at) : `${fileSize(item.size)} · ${fileDate(item.modified_at)}`;
+              // A document's pages rather than its size (as Paperless-ngx's cards); the size on hover.
+              const meta =
+                item.kind === "folder" ? (
+                  fileDate(item.modified_at)
+                ) : item.pages ? (
+                  <>
+                    <span title={fileSize(item.size)} data-testid="file-tile-pages">
+                      {t("pageCount", { count: item.pages })}
+                    </span>
+                    {` · ${fileDate(item.modified_at)}`}
+                  </>
+                ) : (
+                  `${fileSize(item.size)} · ${fileDate(item.modified_at)}`
+                );
               return (
                 <div
                   key={item.id}

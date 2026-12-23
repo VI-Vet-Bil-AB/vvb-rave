@@ -7287,6 +7287,7 @@
       "other": "Autre"
     },
     "preview": "Aperçu",
+    "pageCount": "{count, plural, one {# page} other {# pages}}",
     "saveToFiles": "Enregistrer dans Fichiers",
     "saveToFilesName": "Enregistrer {name} dans Fichiers",
     "showMessage": "Afficher le message",
@@ -8754,8 +8755,6 @@
       "any": "Tous",
       "tag": "Étiquette",
       "clearFilters": "Effacer les filtres",
-      "yes": "Oui",
-      "no": "Non",
       "versionCount": "{count, plural, one {# version} other {# versions}}",
       "currentVersion": "Version actuelle du {date}",
       "bestMatch": "Meilleure correspondance"

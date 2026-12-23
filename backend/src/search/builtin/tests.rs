@@ -708,3 +708,24 @@ fn parity_dump() {
         std::fs::write(format!("{}.rave.txt", path.display()), text).unwrap();
     }
 }
+
+#[test]
+fn page_counts() {
+    // A PDF's page tree, as the worker reads it.
+    let pdf = worker_text(WorkerKind::PdfPages, &fixture("sample.pdf"), 32, later()).unwrap();
+    assert_eq!(pdf, "1");
+    assert!(worker_text(WorkerKind::PdfPages, b"not a pdf", 32, later()).is_err());
+    // Office files: the count their program saved.
+    let app = br#"<?xml version="1.0"?><Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Pages>12</Pages><Words>3</Words></Properties>"#;
+    let docx = make_zip(&[("word/document.xml", b"<w:document/>"), ("docProps/app.xml", app)]);
+    let docx_type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+    assert_eq!(office_pages(&docx, docx_type), Some(12));
+    let slides = br#"<Properties><Slides>7</Slides></Properties>"#;
+    let pptx = make_zip(&[("docProps/app.xml", slides)]);
+    assert_eq!(office_pages(&pptx, "application/vnd.openxmlformats-officedocument.presentationml.presentation"), Some(7));
+    assert_eq!(office_pages(&fixture("sample.odt"), "application/vnd.oasis.opendocument.text"), Some(1));
+    // None saved, a spreadsheet, not a zip.
+    assert_eq!(office_pages(&make_zip(&[("word/document.xml", b"<w:document/>")]), docx_type), None);
+    assert_eq!(office_pages(&fixture("sample.xlsx"), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"), None);
+    assert_eq!(office_pages(b"plain", docx_type), None);
+}

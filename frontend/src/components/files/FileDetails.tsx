@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AlertTriangle, Download, Mail, MessageCircle, Pin, PinOff, Plus, RotateCcw, ScanText, X } from "lucide-react";
@@ -153,6 +154,81 @@ function VersionRow({ file, v }: { file: FileEntry; v: FileVersionEntry }) {
   );
 }
 
+/** A section's heading in the details. */
+export const DETAILS_HEADING = "text-xs font-medium uppercase tracking-wide text-muted-foreground";
+
+/**
+ * The details' frame, the same for My files and a share's recipient: the
+ * item's icon and name with Close, the previous and next file (`nav`;
+ * `review`: *Done* for a file to review, My files only), and the sections
+ * below, scrolled.
+ */
+export function DetailsFrame({
+  file,
+  onClose,
+  className,
+  nav,
+  review = true,
+  children,
+}: {
+  file: FileEntry;
+  onClose?: () => void;
+  className?: string;
+  nav: FileNav | null;
+  review?: boolean;
+  children: ReactNode;
+}) {
+  const tc = useTranslations("common");
+  return (
+    <div className={cn("flex min-h-0 flex-col", className)} data-testid="file-details">
+      <div className="flex items-start gap-2 border-b border-border px-4 py-3">
+        <FileTypeIcon type={file.kind === "folder" ? "folder" : file.file_type} className="mt-0.5 size-5" />
+        <h2 className="min-w-0 flex-1 break-words text-sm font-semibold">{file.name}</h2>
+        {onClose && (
+          <Button variant="ghost" size="icon-sm" aria-label={tc("close")} onClick={onClose}>
+            <X className="size-4" />
+          </Button>
+        )}
+      </div>
+      {file.kind === "file" && <DetailsNavBar file={file} nav={nav} review={review} />}
+      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">{children}</div>
+    </div>
+  );
+}
+
+/** Name (renamed in place with `editableName`), size, type, where it is, modified and created, in the trash since. */
+export function DetailsFacts({ file, where, editableName }: { file: FileEntry; where: string; editableName: boolean }) {
+  const t = useTranslations("files.details");
+  const typeLabel = useFileTypeLabel();
+  return (
+    <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
+      {editableName && <NameField key={file.id} item={file} />}
+      {file.kind === "file" && (
+        <>
+          <dt className="text-muted-foreground">{t("size")}</dt>
+          <dd>{fileSize(file.size)}</dd>
+          <dt className="text-muted-foreground">{t("type")}</dt>
+          <dd className="truncate">{typeLabel(file.file_type)}</dd>
+        </>
+      )}
+      <dt className="text-muted-foreground">{t("where")}</dt>
+      <dd className="truncate" title={where}>
+        {where}
+      </dd>
+      <dt className="text-muted-foreground">{t("modified")}</dt>
+      <dd>{when(file.modified_at)}</dd>
+      <dt className="text-muted-foreground">{t("created")}</dt>
+      <dd>{when(file.created_at)}</dd>
+      {file.trashed_at !== null && (
+        <>
+          <dt className="text-muted-foreground">{t("trashed")}</dt>
+          <dd>{when(file.trashed_at)}</dd>
+        </>
+      )}
+    </dl>
+  );
+}
+
 /**
  * A file's or folder's details beside the list (a sheet on phones): size,
  * dates, where it is, its tags, where it came from (a mail, linked), the
@@ -177,7 +253,6 @@ export function FileDetails({
   const t = useTranslations("files.details");
   const tf = useTranslations("files");
   const tc = useTranslations("common");
-  const typeLabel = useFileTypeLabel();
   const { data, isError, error } = useFileDetail(id);
   const file = data?.file;
   const versions = useFileVersions(file?.kind === "file" ? id : null);
@@ -193,113 +268,77 @@ export function FileDetails({
   const where = data.path.length ? data.path.map((c) => c.name).join(" / ") : tf("myFiles");
 
   return (
-    <div className={cn("flex min-h-0 flex-col", className)} data-testid="file-details">
-      <div className="flex items-start gap-2 border-b border-border px-4 py-3">
-        <FileTypeIcon type={file.file_type} className="mt-0.5 size-5" />
-        <h2 className="min-w-0 flex-1 break-words text-sm font-semibold">{file.name}</h2>
-        {onClose && (
-          <Button variant="ghost" size="icon-sm" aria-label={tc("close")} onClick={onClose}>
-            <X className="size-4" />
-          </Button>
-        )}
-      </div>
-      {file.kind === "file" && <DetailsNavBar file={file} nav={nav} />}
-      <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-3">
-        <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1.5 text-sm">
-          {file.trashed_at === null && <NameField key={file.id} item={file} />}
-          {file.kind === "file" && (
-            <>
-              <dt className="text-muted-foreground">{t("size")}</dt>
-              <dd>{fileSize(file.size)}</dd>
-              <dt className="text-muted-foreground">{t("type")}</dt>
-              <dd className="truncate">{typeLabel(file.file_type)}</dd>
-            </>
-          )}
-          <dt className="text-muted-foreground">{t("where")}</dt>
-          <dd className="truncate" title={where}>
-            {where}
-          </dd>
-          <dt className="text-muted-foreground">{t("modified")}</dt>
-          <dd>{when(file.modified_at)}</dd>
-          <dt className="text-muted-foreground">{t("created")}</dt>
-          <dd>{when(file.created_at)}</dd>
-          {file.trashed_at !== null && (
-            <>
-              <dt className="text-muted-foreground">{t("trashed")}</dt>
-              <dd>{when(file.trashed_at)}</dd>
-            </>
-          )}
-        </dl>
-        <RetentionSection file={file} />
-        {file.source === "attachment" && (
-          <section>
-            <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("source")}</h3>
-            <SourceLink file={file} />
-          </section>
-        )}
-        {file.source === "chat" && (
-          <section>
-            <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("source")}</h3>
-            <ChatSourceLink file={file} />
-          </section>
-        )}
+    <DetailsFrame file={file} onClose={onClose} className={className} nav={nav}>
+      <DetailsFacts file={file} where={where} editableName={file.trashed_at === null} />
+      <RetentionSection file={file} />
+      {file.source === "attachment" && (
         <section>
-          <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("tags")}</h3>
-          <div className="flex flex-wrap items-center gap-1">
-            <FileTags tags={file.tags} onRemove={(x) => tag.mutate({ ids: [file.id], tagId: x.id, on: false })} onPick={onFilter && ((x) => onFilter(tagTerm(x)))} />
-            <TagMenu
-              area="files"
-              applied={applied}
-              onToggle={(x, on) => tag.mutate({ ids: [file.id], tagId: x.id, on })}
-              trigger={
-                <button type="button" className="inline-flex items-center gap-1 rounded-full border border-dashed border-muted-foreground/30 px-2 py-0.5 text-xs text-muted-foreground hover:border-primary hover:text-primary">
-                  <Plus className="size-3" aria-hidden />
-                  {t("addTag")}
-                </button>
-              }
-            />
-          </div>
+          <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("source")}</h3>
+          <SourceLink file={file} />
         </section>
-        {file.kind === "file" && file.trashed_at === null && <DocumentSection fileId={file.id} onFilter={onFilter} />}
-        {file.kind === "file" && file.trashed_at === null && <PaymentSection fileId={file.id} />}
-        {file.kind === "file" && <FileTextSection fileId={file.id} rereadable={check.rereadable.has(id)} />}
-        {file.kind === "file" && (
-          <section>
-            <div className="mb-1 flex items-center justify-between gap-2">
-              <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("versions")}</h3>
-              <div className="flex items-center gap-1">
-                {searchable && (
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    title={t("makeSearchableHint")}
-                    disabled={makeSearchable.pending}
-                    onClick={() => makeSearchable.run({ kind: "files", ids: [file.id] })}
-                    data-testid="file-make-searchable"
-                  >
-                    <ScanText className="size-3.5" />
-                    {tf("searchable.make")}
-                  </Button>
-                )}
-                <Button variant="outline" size="xs" onClick={() => downloadFile(file)}>
-                  <Download className="size-3.5" />
-                  {tc("download")}
+      )}
+      {file.source === "chat" && (
+        <section>
+          <h3 className="mb-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("source")}</h3>
+          <ChatSourceLink file={file} />
+        </section>
+      )}
+      <section>
+        <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("tags")}</h3>
+        <div className="flex flex-wrap items-center gap-1">
+          <FileTags tags={file.tags} onRemove={(x) => tag.mutate({ ids: [file.id], tagId: x.id, on: false })} onPick={onFilter && ((x) => onFilter(tagTerm(x)))} />
+          <TagMenu
+            area="files"
+            applied={applied}
+            onToggle={(x, on) => tag.mutate({ ids: [file.id], tagId: x.id, on })}
+            trigger={
+              <button type="button" className="inline-flex items-center gap-1 rounded-full border border-dashed border-muted-foreground/30 px-2 py-0.5 text-xs text-muted-foreground hover:border-primary hover:text-primary">
+                <Plus className="size-3" aria-hidden />
+                {t("addTag")}
+              </button>
+            }
+          />
+        </div>
+      </section>
+      {file.kind === "file" && file.trashed_at === null && <DocumentSection fileId={file.id} onFilter={onFilter} />}
+      {file.kind === "file" && file.trashed_at === null && <PaymentSection fileId={file.id} />}
+      {file.kind === "file" && <FileTextSection fileId={file.id} rereadable={check.rereadable.has(id)} />}
+      {file.kind === "file" && (
+        <section>
+          <div className="mb-1 flex items-center justify-between gap-2">
+            <h3 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("versions")}</h3>
+            <div className="flex items-center gap-1">
+              {searchable && (
+                <Button
+                  variant="outline"
+                  size="xs"
+                  title={t("makeSearchableHint")}
+                  disabled={makeSearchable.pending}
+                  onClick={() => makeSearchable.run({ kind: "files", ids: [file.id] })}
+                  data-testid="file-make-searchable"
+                >
+                  <ScanText className="size-3.5" />
+                  {tf("searchable.make")}
                 </Button>
-              </div>
+              )}
+              <Button variant="outline" size="xs" onClick={() => downloadFile(file)}>
+                <Download className="size-3.5" />
+                {tc("download")}
+              </Button>
             </div>
-            {versions.isLoading ? (
-              <p className="text-xs text-muted-foreground">{tc("loading")}</p>
-            ) : (
-              <ul className="divide-y divide-border" aria-label={t("versions")}>
-                {(versions.data?.versions ?? []).map((v) => (
-                  <VersionRow key={v.id} file={file} v={v} />
-                ))}
-              </ul>
-            )}
-            <p className="mt-2 text-xs text-muted-foreground">{t("versionsHint")}</p>
-          </section>
-        )}
-      </div>
-    </div>
+          </div>
+          {versions.isLoading ? (
+            <p className="text-xs text-muted-foreground">{tc("loading")}</p>
+          ) : (
+            <ul className="divide-y divide-border" aria-label={t("versions")}>
+              {(versions.data?.versions ?? []).map((v) => (
+                <VersionRow key={v.id} file={file} v={v} />
+              ))}
+            </ul>
+          )}
+          <p className="mt-2 text-xs text-muted-foreground">{t("versionsHint")}</p>
+        </section>
+      )}
+    </DetailsFrame>
   );
 }

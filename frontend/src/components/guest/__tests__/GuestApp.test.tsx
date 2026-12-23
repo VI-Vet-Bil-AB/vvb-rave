@@ -1,9 +1,12 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { act } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderWithIntl } from "@/test/intl";
 import { ApiRequestError } from "@/lib/apiErrors";
+import { useUiStore } from "@/stores/useUiStore";
+import { fakeViewport, resetViewport } from "@/test/viewport";
 import { GuestApp } from "../GuestApp";
 
 const api = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn(), del: vi.fn(), accounts: vi.fn() }));
@@ -48,9 +51,24 @@ function signedIn(shares: object[] = [folderShare, fileShare]) {
     if (path.startsWith("/files/shared-with-me/s1/search?"))
       return Promise.resolve({ items: [{ ...a, etag: "e6", created_at: 1, path: "Receipts", snippet: "paid in january", snippet_highlights: [[0, 4]] }], total: 1, fields: true });
     if (path.startsWith("/files/shared-with-me/s1/zip?")) return Promise.resolve({ files: 2, bytes: 2500, name: "Receipts.zip" });
+    if (path === "/files/shared-with-me/s1/details?file=6")
+      return Promise.resolve({
+        item: { ...a, etag: "e6", created_at: 1, document: { correspondent: "Example Supplies" } },
+        fields_shown: true,
+        fields: [{ name: "Amount", kind: "monetary", value: "12.50", currency: "EUR" }],
+        versions: 2,
+        version_at: 1_700_000_000,
+      });
+    if (path === "/files/shared-with-me/s1/details?file=5") return Promise.resolve({ item: { ...folder, etag: "e5", created_at: 1 }, fields_shown: true, fields: [], versions: 0, version_at: null });
+    if (path === "/files/shared-with-me/s1/text?file=6") return Promise.resolve({ state: "ready", text: "paid in january", truncated: false, total_bytes: 15, version_id: 1, version_created_at: 1_700_000_000, reading_again: false });
     if (path === "/external/sessions") return Promise.resolve({ sessions: [{ id: "x1", user_agent: "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0", created_at: 1_700_000_000, last_active: 1_700_600_000, current: true }, { id: "x2", user_agent: "", created_at: 1_699_000_000, last_active: 1_699_500_000, current: false }] });
     return Promise.reject(new Error(`unexpected ${path}`));
   });
+}
+
+/** Every API path asked for: only the share's own routes, the account's and the server's health, never the owner's Files. */
+function onlyGuestRoutes() {
+  for (const [path] of api.get.mock.calls) expect(String(path)).toMatch(/^\/(files\/shared-with-me|external\/|health$)/);
 }
 
 const row = (name: string) => screen.getAllByTestId("file-row").find((r) => within(r).getByTestId("file-name").textContent === name)!;
@@ -60,6 +78,74 @@ describe("The page of people outside Rave", () => {
     vi.clearAllMocks();
     localStorage.clear();
     window.history.replaceState(null, "", "/guest");
+    act(() => useUiStore.setState({ filesShowDetails: false, filesPreviewPane: false }));
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetViewport();
+  });
+
+  it("shows the Files details, read only: document fields, the text, versions and the allowed tags", async () => {
+    fakeViewport(1280, 800);
+    signedIn();
+    api.put.mockResolvedValue({ ok: true });
+    window.history.replaceState(null, "", "/guest?share=s1");
+    wrap(<GuestApp />);
+    await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(2));
+    fireEvent.click(screen.getByTestId("files-details-toggle"));
+    // Nothing selected: the folder open.
+    const pane = await screen.findByTestId("files-details-pane");
+    await within(pane).findByRole("heading", { name: "Receipts" });
+    expect(within(pane).getByText(/alice@example.com/)).toBeDefined();
+    fireEvent.click(within(row("january.pdf")).getByRole("checkbox"));
+    await within(pane).findByRole("heading", { name: "january.pdf" });
+    const details = within(pane).getByTestId("file-details");
+    expect(within(details).getByText("Example Supplies")).toBeDefined();
+    expect(within(details).getByText("12.50 EUR")).toBeDefined();
+    expect(within(details).getByTestId("guest-details-versions").textContent).toContain("2 versions");
+    // Nothing to change but the tags the share allows.
+    expect(within(details).queryByRole("textbox")).toBeNull();
+    expect(within(details).queryByTestId("file-read-again")).toBeNull();
+    expect(within(details).queryByTestId("file-review-done")).toBeNull();
+    fireEvent.click(within(details).getByRole("button", { name: /Remove Booked|Booked/ }));
+    await waitFor(() => expect(api.del).toHaveBeenCalledWith("/files/shared-with-me/s1/tags/t1?file=6"));
+    // The text the owner's search read, from the share's own route.
+    fireEvent.click(within(details).getByTestId("file-text-toggle"));
+    expect((await within(details).findByTestId("file-text-body")).textContent).toBe("paid in january");
+    // The previous and next file, as in Files.
+    expect(within(details).getByTestId("file-details-position").textContent).toBe("1 / 2");
+    onlyGuestRoutes();
+  });
+
+  it("shows the Files preview pane beside the list, and a file shown there is seen", async () => {
+    fakeViewport(1400, 900);
+    signedIn();
+    api.post.mockResolvedValue({ ok: true });
+    window.history.replaceState(null, "", "/guest?share=s1");
+    wrap(<GuestApp />);
+    await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(2));
+    fireEvent.click(screen.getByTestId("files-preview-pane-toggle"));
+    const pane = await screen.findByTestId("files-preview-pane");
+    expect(within(pane).getByTestId("files-preview-pane-empty")).toBeDefined();
+    // The pane turns the details on too, as in Files.
+    expect(screen.getByTestId("files-details-pane")).toBeDefined();
+    fireEvent.click(within(row("february.pdf")).getByRole("checkbox"));
+    await waitFor(() => expect(within(pane).queryByTestId("files-preview-pane-empty")).toBeNull());
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith("/files/shared-with-me/s1/seen", { file_ids: [7], seen: true }));
+    onlyGuestRoutes();
+  });
+
+  it("shows thumbnails in the list from the share", async () => {
+    signedIn();
+    const fetchMock = vi.fn(() => Promise.resolve(new Response(new Blob(["x"], { type: "image/png" }), { status: 200, headers: { "content-type": "image/png" } })));
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState(null, "", "/guest?share=s1");
+    wrap(<GuestApp />);
+    await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(2));
+    await waitFor(() => expect(screen.getAllByTestId("file-row-thumb")).toHaveLength(2));
+    const asked = fetchMock.mock.calls.map((c) => String((c as unknown[])[0]));
+    expect(asked).toContain("/api/files/shared-with-me/s1/thumb?file=6&v=e6");
+    expect(asked.every((u) => u.startsWith("/api/files/shared-with-me/s1/"))).toBe(true);
   });
 
   it("signs in with email and password on its own endpoint", async () => {
@@ -151,8 +237,14 @@ describe("The page of people outside Rave", () => {
     window.history.replaceState(null, "", "/guest?share=s1");
     wrap(<GuestApp />);
     await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(2));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select all" }));
+    // The Files selection bar: one selected, Select all for the rest; only the guest's actions.
+    fireEvent.click(within(row("january.pdf")).getByRole("checkbox"));
+    const one = await screen.findByTestId("guest-selection-bar");
+    expect(within(one).getByText("1 selected")).toBeDefined();
+    expect(within(one).queryByRole("button", { name: /Move|trash|Tag/i })).toBeNull();
+    fireEvent.click(within(one).getByTestId("selection-select-all"));
     const bar = await screen.findByTestId("guest-selection-bar");
+    expect(within(bar).getByText("2 selected")).toBeDefined();
     fireEvent.click(within(bar).getByTestId("guest-download-zip"));
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/files/shared-with-me/s1/zip?files=6,7&check=1"));
     await waitFor(() => expect((clicks.mock.contexts.at(-1) as HTMLAnchorElement).getAttribute("href")).toBe("/api/files/shared-with-me/s1/zip?files=6,7"));

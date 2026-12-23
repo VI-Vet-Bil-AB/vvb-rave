@@ -19,12 +19,14 @@ import { useReadAgainAction } from "./MakeSearchable";
  * picture), `GET /api/files/{id}/text`. Closed at first and fetched when
  * opened; asked again while it waits to be read. *Read again* (the OCR
  * runs again, no PDF is made) on scans and pictures, in its header.
+ * `path`: where the text is instead (a share's file for its recipient,
+ * who cannot read it again).
  */
-export function FileTextSection({ fileId, rereadable }: { fileId: number; rereadable: boolean }) {
+export function FileTextSection({ fileId, rereadable, path }: { fileId: number; rereadable: boolean; path?: string }) {
   const t = useTranslations("files.details");
   const tc = useTranslations("common");
   const [open, setOpen] = useState(false);
-  const { data, isLoading, isError, error } = useFileText(fileId, open);
+  const { data, isLoading, isError, error } = useFileText(fileId, open, path);
   const readAgain = useReadAgainAction();
   const bodyId = `file-text-${fileId}`;
 

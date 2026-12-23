@@ -2,8 +2,8 @@
 //! what the readers found in it (a document's text, a PDF's text layer, the
 //! OCR of a scan or picture), for the *Text* section of its details. The
 //! same reach as the file's content (`GET /api/files/{id}/content`): the
-//! signed-in user's own files. Not for people outside Rave
-//! (`auth::external_scope` does not list it) nor on public links.
+//! signed-in user's own files. Not on public links; the recipient of a
+//! share reads it through the share (`routes::files_guest`, `.../text`).
 
 use axum::extract::Path;
 use axum::response::{IntoResponse, Response};
@@ -13,7 +13,7 @@ use serde::Serialize;
 use super::AppServices;
 use crate::auth::session::SessionState;
 use crate::error::AppError;
-use crate::files::db as fdb;
+use crate::files::db::{self as fdb, FileRow, VersionRow};
 use crate::files::ops::run;
 use crate::routes::files::parse_id;
 use crate::search::files::{DONE, FileDoc, NONE};
@@ -111,8 +111,15 @@ pub async fn text(Extension(session): Extension<SessionState>, services: AppServ
     })
     .await?;
     let Some(v) = v else { return Ok(Json(TextResponse::empty(TextState::None)).into_response()) };
+    Ok(Json(text_of(&services, &session.user_hash, &f, &v).await).into_response())
+}
+
+/// The text `user`'s Files index read from the file `f` at its current
+/// version `v` (also for the recipient of a share: `routes::files_guest`,
+/// from the owner's index).
+pub(crate) async fn text_of(services: &AppServices, user: &str, f: &FileRow, v: &VersionRow) -> TextResponse {
     let engine = services.search_engine.clone();
-    let user = session.user_hash.clone();
+    let (user, id) = (user.to_string(), f.id);
     let doc = if engine.has_files_index(&user) {
         tokio::task::spawn_blocking(move || engine.open_files_index(&user).ok().and_then(|ix| ix.get(id))).await.ok().flatten()
     } else {
@@ -123,7 +130,7 @@ pub async fn text(Extension(session): Extension<SessionState>, services: AppServ
         out.version_id = Some(v.id);
         out.version_created_at = Some(v.created_at);
     }
-    Ok(Json(out).into_response())
+    out
 }
 
 /// This module's routes (`routes::registry`): signed in, and 404

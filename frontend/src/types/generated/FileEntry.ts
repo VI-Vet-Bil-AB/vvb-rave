@@ -72,4 +72,9 @@ retention_years?: number,
  * it cannot be deleted, moved out of its locked folder or have versions
  * removed.
  */
-held_until?: number, };
+held_until?: number, 
+/**
+ * A document's pages (a PDF's, a Word, PowerPoint or OpenDocument
+ * file's own count), when counted (`crate::files::pages`).
+ */
+pages?: number, };

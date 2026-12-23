@@ -27,10 +27,11 @@ const TEXT_POLL_MS = 5000;
  * waits to be read or is read again; under ["files", ...], so a change to
  * Files (and *Read the text again*) asks again.
  */
-export function useFileText(id: number, enabled: boolean) {
+export function useFileText(id: number, enabled: boolean, path?: string) {
   return useQuery({
-    queryKey: searchableKeys.text(id),
-    queryFn: () => apiGet<FileTextResponse>(`/files/${id}/text`),
+    // `path`: elsewhere than My files (a share's file for its recipient).
+    queryKey: path ? ["files", "text-at", path] : searchableKeys.text(id),
+    queryFn: () => apiGet<FileTextResponse>(path ?? `/files/${id}/text`),
     enabled,
     refetchInterval: (q) => (q.state.data?.state === "pending" || q.state.data?.reading_again ? TEXT_POLL_MS : false),
   });

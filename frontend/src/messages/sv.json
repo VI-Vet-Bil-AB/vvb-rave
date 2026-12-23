@@ -7287,6 +7287,7 @@
       "other": "Annat"
     },
     "preview": "Förhandsgranskning",
+    "pageCount": "{count, plural, one {# sida} other {# sidor}}",
     "saveToFiles": "Spara i Filer",
     "saveToFilesName": "Spara {name} i Filer",
     "showMessage": "Visa meddelandet",
@@ -8754,8 +8755,6 @@
       "any": "Alla",
       "tag": "Tagg",
       "clearFilters": "Rensa filter",
-      "yes": "Ja",
-      "no": "Nej",
       "versionCount": "{count, plural, one {# version} other {# versioner}}",
       "currentVersion": "Nuvarande version från {date}",
       "bestMatch": "Bästa träff"

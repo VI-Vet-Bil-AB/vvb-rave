@@ -7287,6 +7287,7 @@
       "other": "Другое"
     },
     "preview": "Предпросмотр",
+    "pageCount": "{count, plural, one {# страница} few {# страницы} many {# страниц} other {# страницы}}",
     "saveToFiles": "Сохранить в Файлы",
     "saveToFilesName": "Сохранить {name} в Файлы",
     "showMessage": "Показать письмо",
@@ -8754,8 +8755,6 @@
       "any": "Любой",
       "tag": "Метка",
       "clearFilters": "Сбросить фильтры",
-      "yes": "Да",
-      "no": "Нет",
       "versionCount": "{count, plural, one {# версия} few {# версии} many {# версий} other {# версии}}",
       "currentVersion": "Текущая версия от {date}",
       "bestMatch": "Лучшее совпадение"

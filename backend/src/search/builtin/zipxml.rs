@@ -569,6 +569,49 @@ pub fn odf(data: &[u8], out: &mut Out) -> Result<(), Fail> {
     Ok(())
 }
 
+/// Largest metadata part read for a page count.
+const MAX_META_BYTES: u64 = 1 << 20;
+
+/// The page count a Word, PowerPoint or OpenDocument text or presentation
+/// file keeps of itself, as its program saved it: `docProps/app.xml`'s
+/// `Pages` (Word) or `Slides` (PowerPoint), `meta.xml`'s
+/// `meta:document-statistic meta:page-count` (LibreOffice). Only that small
+/// part is inflated; nothing when the file has none (spreadsheets).
+pub(crate) fn office_pages(data: &[u8], kind: super::Kind) -> Option<u32> {
+    use super::Kind;
+    let (part, element, attribute) = match kind {
+        Kind::Docx => ("docProps/app.xml", "Pages", None),
+        Kind::Pptx => ("docProps/app.xml", "Slides", None),
+        Kind::Odf => ("meta.xml", "document-statistic", Some("page-count")),
+        _ => return None,
+    };
+    let mut zip = Zip::open_capped(data, MAX_META_BYTES).ok()?;
+    if !zip.has(part) {
+        return None;
+    }
+    let found = zip
+        .with_part(part, |input| {
+            let mut reader = xml_reader(input);
+            let mut buf = Vec::new();
+            let mut inside = false;
+            loop {
+                match reader.read_event_into(&mut buf) {
+                    Ok(Event::Start(e)) | Ok(Event::Empty(e)) if is(e.local_name().as_ref(), &[element]) => match attribute {
+                        Some(a) => return attr(&e, a),
+                        None => inside = true,
+                    },
+                    Ok(Event::Text(t)) if inside => return Some(t.xml10_content().into_owned()),
+                    Ok(Event::End(_)) => inside = false,
+                    Ok(Event::Eof) | Err(_) => return None,
+                    _ => {}
+                }
+                buf.clear();
+            }
+        })
+        .ok()??;
+    found.trim().parse::<u32>().ok().filter(|n| *n > 0)
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;

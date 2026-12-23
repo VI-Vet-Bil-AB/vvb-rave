@@ -7287,6 +7287,7 @@
       "other": "Overig"
     },
     "preview": "Voorbeeld",
+    "pageCount": "{count, plural, one {# pagina} other {# pagina's}}",
     "saveToFiles": "Opslaan in Bestanden",
     "saveToFilesName": "{name} opslaan in Bestanden",
     "showMessage": "Bericht tonen",
@@ -8754,8 +8755,6 @@
       "any": "Alle",
       "tag": "Label",
       "clearFilters": "Filters wissen",
-      "yes": "Ja",
-      "no": "Nee",
       "versionCount": "{count, plural, one {# versie} other {# versies}}",
       "currentVersion": "Huidige versie van {date}",
       "bestMatch": "Beste overeenkomst"

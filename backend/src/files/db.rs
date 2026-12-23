@@ -291,6 +291,43 @@ pub fn tags_of(conn: &Connection, ids: &[i64]) -> R<HashMap<i64, Vec<MessageTag>
     Ok(out)
 }
 
+/// The page count of each file's current content (`file_blobs.pages`), for
+/// those that have one (counted, more than 0).
+pub fn pages_of(conn: &Connection, ids: &[i64]) -> R<HashMap<i64, i64>> {
+    let mut out = HashMap::new();
+    if ids.is_empty() {
+        return Ok(out);
+    }
+    let mut stmt = conn.prepare_cached(
+        "SELECT b.pages FROM files f JOIN file_versions v ON v.id = f.current_version_id JOIN file_blobs b ON b.sha256 = v.sha256
+         WHERE f.id = ?1 AND b.pages > 0",
+    )?;
+    for id in ids {
+        if let Some(n) = stmt.query_row([id], |r| r.get::<_, i64>(0)).optional()? {
+            out.insert(*id, n);
+        }
+    }
+    Ok(out)
+}
+
+/// Record the page count of the content `sha` (0: none to count).
+pub fn set_pages(conn: &Connection, sha: &str, pages: i64) -> R<()> {
+    conn.execute("UPDATE file_blobs SET pages = ?2 WHERE sha256 = ?1", rusqlite::params![sha, pages])?;
+    Ok(())
+}
+
+/// Up to `limit` contents not counted yet, each with the type and name of a
+/// file that has it (the background count, `crate::files::pages`).
+pub fn uncounted(conn: &Connection, limit: u32) -> R<Vec<(String, String, String, i64)>> {
+    let mut stmt = conn.prepare(
+        "SELECT b.sha256, MIN(f.mime), MIN(f.name), b.size FROM file_blobs b
+         JOIN file_versions v ON v.sha256 = b.sha256 JOIN files f ON f.id = v.file_id
+         WHERE b.pages IS NULL GROUP BY b.sha256 LIMIT ?1",
+    )?;
+    let rows = stmt.query_map([limit], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?.collect::<rusqlite::Result<Vec<_>>>()?;
+    Ok(rows)
+}
+
 /// The tags of every file (the search).
 pub fn all_tags(conn: &Connection) -> R<HashMap<i64, Vec<MessageTag>>> {
     let mut stmt = conn.prepare(
@@ -1450,5 +1487,27 @@ mod tests {
         assert!(replace_placeholder(&conn, q.id, &content("ab", 2), None, 20).unwrap().is_none(), "not WebDAV's");
         let (r, _) = add_file(&conn, None, "old.txt", &empty("webdav"), OnExisting::Fail, None, 10).unwrap();
         assert!(replace_placeholder(&conn, r.id, &content("ab", 2), None, 10 + PLACEHOLDER_SECS).unwrap().is_none(), "too old");
+    }
+
+    #[test]
+    fn page_counts_per_content() {
+        let conn = open_test_db();
+        let (a, _) = add_file(&conn, None, "a.pdf", &content("ab", 10), OnExisting::Rename, None, 1).unwrap();
+        let (b, _) = add_file(&conn, None, "b.pdf", &content("ab", 10), OnExisting::Rename, None, 1).unwrap();
+        let (c, _) = add_file(&conn, None, "c.pdf", &content("cd", 10), OnExisting::Rename, None, 1).unwrap();
+        // Not counted yet: each content once.
+        let todo = uncounted(&conn, 10).unwrap();
+        assert_eq!(todo.len(), 2);
+        assert!(pages_of(&conn, &[a.id, b.id, c.id]).unwrap().is_empty());
+        set_pages(&conn, &"ab".repeat(32), 12).unwrap();
+        set_pages(&conn, &"cd".repeat(32), 0).unwrap();
+        // Both files with that content; none counted is no pages.
+        let got = pages_of(&conn, &[a.id, b.id, c.id]).unwrap();
+        assert_eq!((got.get(&a.id), got.get(&b.id), got.get(&c.id)), (Some(&12), Some(&12), None));
+        assert!(uncounted(&conn, 10).unwrap().is_empty());
+        // A new version of other bytes: its own count.
+        add_version(&conn, a.id, &content("ef", 10), None, false, None, 2).unwrap();
+        assert_eq!(pages_of(&conn, &[a.id]).unwrap().get(&a.id), None);
+        assert_eq!(uncounted(&conn, 10).unwrap().len(), 1);
     }
 }

@@ -7287,6 +7287,7 @@
       "other": "Annet"
     },
     "preview": "Forhåndsvisning",
+    "pageCount": "{count, plural, one {# side} other {# sider}}",
     "saveToFiles": "Lagre i Filer",
     "saveToFilesName": "Lagre {name} i Filer",
     "showMessage": "Vis meldingen",
@@ -8754,8 +8755,6 @@
       "any": "Alle",
       "tag": "Etikett",
       "clearFilters": "Fjern filtre",
-      "yes": "Ja",
-      "no": "Nei",
       "versionCount": "{count, plural, one {# versjon} other {# versjoner}}",
       "currentVersion": "Gjeldende versjon fra {date}",
       "bestMatch": "Beste treff"

@@ -150,14 +150,23 @@ function ReviewDone({ file, nav }: { file: FileEntry; nav: FileNav | null }) {
 
 /**
  * Under the details' header: the previous and next file of the list and
- * where this one is ("3 / 41"), and *Done* for a file to review. Nothing
- * when neither applies.
+ * where this one is ("3 / 41"), and *Done* for a file to review (`review`:
+ * My files; a share's recipient has no review tag). Nothing when neither
+ * applies.
  */
-export function DetailsNavBar({ file, nav }: { file: FileEntry; nav: FileNav | null }) {
-  const t = useTranslations("files.details");
-  const keys = useUiStore((s) => s.shortcutPreset !== "off");
+export function DetailsNavBar({ file, nav, review = true }: { file: FileEntry; nav: FileNav | null; review?: boolean }) {
+  return review ? <ReviewNavBar file={file} nav={nav} /> : <NavBar file={file} nav={nav} reviewing={false} />;
+}
+
+function ReviewNavBar({ file, nav }: { file: FileEntry; nav: FileNav | null }) {
   const { data: prefs } = useDisplayPreferences();
   const reviewing = file.tags.some((x) => x.id === prefs?.files_review_tag) && file.trashed_at === null;
+  return <NavBar file={file} nav={nav} reviewing={reviewing} />;
+}
+
+function NavBar({ file, nav, reviewing }: { file: FileEntry; nav: FileNav | null; reviewing: boolean }) {
+  const t = useTranslations("files.details");
+  const keys = useUiStore((s) => s.shortcutPreset !== "off");
   if (!nav && !reviewing) return null;
   return (
     <div className="flex items-center gap-1 border-b border-border px-3 py-1.5" data-testid="file-details-nav">
@@ -190,7 +199,7 @@ export function DetailsNavBar({ file, nav }: { file: FileEntry; nav: FileNav | n
           </Button>
         </>
       )}
-      <ReviewDone file={file} nav={nav} />
+      {reviewing && <ReviewDone file={file} nav={nav} />}
     </div>
   );
 }

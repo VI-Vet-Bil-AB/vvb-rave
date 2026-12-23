@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, ChevronRight, MoreHorizontal, Tag } from "lucide-re
 import { Sheet } from "@/components/ui/Sheet";
 import { collectDataTransfer, dragHasFiles } from "@/lib/filesUpload";
 import { endFilesDrag, moveDropHandlers, startFilesDrag } from "@/lib/filesDrag";
-import { fileContentPath } from "@/hooks/useFiles";
+import { fileContentPath, fileThumbUrl } from "@/hooks/useFiles";
 import { useTags } from "@/hooks/useTags";
 import { useUploadStore } from "@/stores/useUploadStore";
 import { useTranslations } from "@/lib/i18n";
@@ -18,6 +18,7 @@ import { RetentionMark } from "./FolderRetention";
 import { FileTags, FileTypeIcon, TagChecklist, fileDate, fileSize, useFileTypeLabel } from "./parts";
 import { searchTerm, tagTerm } from "./filterQuery";
 import { RowTags } from "./RowTags";
+import { RowThumb, thumbFit, useThumbCaps } from "./FileGrid";
 import { appLocale } from "@/lib/dateLocale";
 
 /** A document date (`YYYY-MM-DD`) as seconds at local midnight, for `fileDate`. */
@@ -358,6 +359,7 @@ export function FileTable({
   menuFor,
   onFilter,
   badge,
+  thumbUrl = fileThumbUrl,
 }: {
   items: FileEntry[];
   isMobile: boolean;
@@ -385,8 +387,11 @@ export function FileTable({
   onFilter?: (query: string) => void;
   /** A mark after an item's name (a share's recipient: *New*). */
   badge?: (item: FileEntry) => ReactNode;
+  /** A file's thumbnail (the grid's), in place of its type icon; by default one of My files. */
+  thumbUrl?: (item: FileEntry) => string;
 }) {
   const t = useTranslations("files");
+  const thumbsOf = useThumbCaps();
   const typeLabel = useFileTypeLabel();
   const { toggle, selectOne, selectRange, click } = useClickSelect(items, selected, onSelect);
   const [menuItem, setMenuItem] = useState<FileEntry | null>(null);
@@ -547,7 +552,7 @@ export function FileTable({
                   )}
                   <td className={cn("px-2", isMobile ? "py-2" : "py-1.5")}>
                     <div className="flex min-w-0 items-center gap-2.5">
-                      <FileTypeIcon type={item.file_type} className={isMobile ? "size-5" : undefined} />
+                      <RowThumb item={item} fit={thumbFit(item, thumbsOf)} src={thumbUrl(item)} className={isMobile ? "size-9" : "size-6"} />
                       <div className="min-w-0 flex-1">
                         <div className="flex min-w-0 items-center gap-2">
                           <button

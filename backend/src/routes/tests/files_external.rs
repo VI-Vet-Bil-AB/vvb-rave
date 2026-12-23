@@ -646,6 +646,13 @@ async fn the_guest_routes_reach_only_what_is_shared() {
     let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/details?file={deep}"), None).await;
     assert_eq!((s, v["versions"].as_u64()), (StatusCode::OK, Some(1)), "{v}");
     assert!(v.get("notes").is_none() && !v.to_string().contains("note"), "never notes: {v}");
+    // The text the owner's search read from it (read or still waiting).
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/text?file={deep}"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert!(["pending", "ready", "none"].contains(&v["state"].as_str().unwrap()), "{v}");
+    if v["state"] == "ready" {
+        assert_eq!(v["text"], "deep invoice");
+    }
     let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/search?q=invoice"), None).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     let mut found: Vec<&str> = v["items"].as_array().unwrap().iter().map(|i| i["name"].as_str().unwrap()).collect();
@@ -665,7 +672,7 @@ async fn the_guest_routes_reach_only_what_is_shared() {
 
     // Not theirs, by id, by folder, through another share.
     for f in [secret, loose, trashed, other_folder, folder + 10_000] {
-        for route in ["details", "preview.pdf", "preview.jpg", "video.mp4", "thumb", "content"] {
+        for route in ["details", "text", "preview.pdf", "preview.jpg", "video.mp4", "thumb", "content"] {
             let (s, _, _) = e.send(Some(&guest), "GET", &format!("{base}/{route}?file={f}"), &[], Body::empty()).await;
             assert!(s == StatusCode::NOT_FOUND || s == StatusCode::BAD_REQUEST, "{route} {f}: {s}");
             assert_ne!(s, StatusCode::OK);
@@ -679,7 +686,7 @@ async fn the_guest_routes_reach_only_what_is_shared() {
         let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/zip?folder={f}&check=1"), None).await;
         assert_eq!(s, StatusCode::NOT_FOUND, "zip of folder {f}");
     }
-    for route in ["items", "details?file=1", "search?q=invoice", "filters", "zip", "preview.pdf?file=1", "thumb?file=1"] {
+    for route in ["items", "details?file=1", "text?file=1", "search?q=invoice", "filters", "zip", "preview.pdf?file=1", "thumb?file=1"] {
         let (s, _) = e.json(Some(&guest), "GET", &format!("/api/files/shared-with-me/{other_share}/{route}"), None).await;
         assert_eq!(s, StatusCode::NOT_FOUND, "another guest's share: {route}");
     }
@@ -687,10 +694,44 @@ async fn the_guest_routes_reach_only_what_is_shared() {
     // Taken back: nothing of it answers any more.
     let (s, _) = e.json(Some(&e.alice), "DELETE", &format!("/api/files/shares/{share}"), None).await;
     assert!(s.is_success());
-    for route in ["items", &format!("details?file={inside}"), "search?q=invoice", "filters", "zip?check=1", &format!("thumb?file={inside}")] {
+    for route in ["items", &format!("details?file={inside}"), &format!("text?file={inside}"), "search?q=invoice", "filters", "zip?check=1", &format!("thumb?file={inside}")] {
         let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/{route}"), None).await;
         assert_eq!(s, StatusCode::NOT_FOUND, "a share taken back: {route}");
     }
+}
+
+/// A document's page count goes out with the owner's list and the
+/// recipient's items, search and details; nothing for one not counted.
+#[tokio::test]
+async fn page_counts_go_with_the_lists() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Letters").await;
+    let counted = e.upload(Some(folder), "letter-long.pdf", b"%PDF-1.4 long letter").await;
+    let other = e.upload(Some(folder), "letter-short.pdf", b"%PDF-1.4 short letter").await;
+    let alice = e.alice_hash.clone();
+    crate::db::pool::with_user_db(&e.services.db_pool_manager, &alice, move |c| {
+        let sha: String = c
+            .query_row("SELECT v.sha256 FROM files f JOIN file_versions v ON v.id = f.current_version_id WHERE f.id = ?1", [counted], |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        crate::files::db::set_pages(c, &sha, 12).map_err(|e| format!("{e:?}"))
+    })
+    .await
+    .unwrap();
+    let (_, v) = e.json(Some(&e.alice), "GET", &format!("/api/files?parent={folder}"), None).await;
+    let pages = |v: &serde_json::Value, id: i64| v["items"].as_array().unwrap().iter().find(|i| i["id"] == id).unwrap().get("pages").cloned();
+    assert_eq!(pages(&v, counted), Some(json!(12)), "{v}");
+    assert_eq!(pages(&v, other), None);
+
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let base = format!("/api/files/shared-with-me/{}", v["items"][0]["id"].as_str().unwrap());
+    let (_, v) = e.json(Some(&guest), "GET", &format!("{base}/items"), None).await;
+    assert_eq!((pages(&v, counted), pages(&v, other)), (Some(json!(12)), None), "{v}");
+    let (_, v) = e.json(Some(&guest), "GET", &format!("{base}/search?q=letter"), None).await;
+    assert_eq!(pages(&v, counted), Some(json!(12)), "{v}");
+    let (_, v) = e.json(Some(&guest), "GET", &format!("{base}/details?file={counted}"), None).await;
+    assert_eq!(v["item"]["pages"], 12, "{v}");
 }
 
 /// Per share, the owner turns the document fields off: listing, details,
