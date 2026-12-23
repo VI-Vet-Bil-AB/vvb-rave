@@ -8,11 +8,14 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { Maximize2, Minus, Plus } from "lucide-react";
-import type { PDFDocumentProxy, PDFPageProxy, RenderTask } from "pdfjs-dist";
+import type { PDFDocumentProxy, PDFPageProxy, RenderTask, TextLayer } from "pdfjs-dist";
 import { useTranslations } from "@/lib/i18n";
+import { registerTextLayer, unregisterTextLayer } from "./pdfTextSelection";
+import "./pdfTextLayer.css";
 
 /**
  * PDF attachment preview drawn with pdf.js onto canvases, the same on every
@@ -26,6 +29,12 @@ import { useTranslations } from "@/lib/i18n";
  * Pages are laid out as white placeholders at their size; only pages near the
  * viewport are rendered (and at most MAX_RENDERED of them at a time), others
  * give their canvas back, so long documents do not hold every page in memory.
+ *
+ * Over each rendered page lies pdf.js' text layer: the page's text as
+ * transparent spans where it is drawn, so it can be selected and copied
+ * (also the invisible text of a scan made searchable). It is laid out once
+ * per page and follows zoom through CSS (--total-scale-factor), and goes
+ * with the canvas when the page leaves the viewport.
  */
 
 const BASE_PATH = process.env.NEXT_PUBLIC_BASE_PATH || "";
@@ -73,6 +82,11 @@ function pdfjsDir(version: string): string {
 
 function clampZoom(z: number): number {
   return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, z));
+}
+
+function releaseTextLayer(holder: HTMLElement) {
+  for (const layer of holder.querySelectorAll<HTMLElement>(".textLayer")) unregisterTextLayer(layer);
+  holder.replaceChildren();
 }
 
 function releaseCanvases(holder: HTMLElement) {
@@ -339,6 +353,16 @@ function PdfPages({ doc, numPages, firstAspect }: { doc: PDFDocumentProxy; numPa
 
   const pages = useMemo(() => Array.from({ length: numPages }, (_, i) => i + 1), [numPages]);
 
+  // The canvases pdf.js keeps for measuring text go with the preview.
+  useEffect(
+    () => () => {
+      void loadPdfjs()
+        .then((m) => m.TextLayer.cleanup())
+        .catch(() => {});
+    },
+    [],
+  );
+
   const btn =
     "rounded-full p-1.5 text-muted-foreground hover:bg-accent hover:text-foreground disabled:opacity-30";
 
@@ -429,8 +453,11 @@ const PdfPage = memo(function PdfPage({
   onAspect,
 }: PdfPageProps) {
   const holderRef = useRef<HTMLDivElement>(null);
+  const textRef = useRef<HTMLDivElement>(null);
   const pageRef = useRef<PDFPageProxy | null>(null);
   const [failed, setFailed] = useState(false);
+  /** The page's width in PDF points (as shown, rotation applied), once known. */
+  const [pointWidth, setPointWidth] = useState(0);
 
   useEffect(() => {
     const holder = holderRef.current;
@@ -483,6 +510,45 @@ const PdfPage = memo(function PdfPage({
     };
   }, [doc, pageNumber, render, renderWidth, onAspect]);
 
+  // The text layer, laid out at scale 1 once per page: zoom only changes
+  // --total-scale-factor, so a selection survives zooming.
+  useEffect(() => {
+    const holder = textRef.current;
+    if (!holder || !render) return;
+    let cancelled = false;
+    let layer: TextLayer | null = null;
+    (async () => {
+      try {
+        const [{ TextLayer: TextLayerClass }, page] = await Promise.all([loadPdfjs(), doc.getPage(pageNumber)]);
+        if (cancelled) return;
+        const viewport = page.getViewport({ scale: 1 });
+        setPointWidth(viewport.width);
+        const div = document.createElement("div");
+        div.className = "textLayer";
+        layer = new TextLayerClass({
+          textContentSource: page.streamTextContent({ includeMarkedContent: true }),
+          container: div,
+          viewport,
+        });
+        await layer.render();
+        if (cancelled) return;
+        const end = document.createElement("div");
+        end.className = "endOfContent";
+        div.append(end);
+        releaseTextLayer(holder);
+        holder.append(div);
+        registerTextLayer(div, end);
+      } catch {
+        // No text to select; the drawing is shown all the same.
+      }
+    })();
+    return () => {
+      cancelled = true;
+      layer?.cancel();
+      releaseTextLayer(holder);
+    };
+  }, [doc, pageNumber, render]);
+
   useEffect(() => {
     const holder = holderRef.current;
     return () => {
@@ -490,15 +556,19 @@ const PdfPage = memo(function PdfPage({
     };
   }, []);
 
+  const style = { width, height } as CSSProperties & Record<string, string | number>;
+  if (pointWidth > 0) style["--total-scale-factor"] = width / pointWidth;
+
   return (
     <div
       data-page={pageNumber}
       role="img"
       aria-label={label}
       className="relative shrink-0 bg-white shadow-md"
-      style={{ width, height }}
+      style={style}
     >
       <div ref={holderRef} className="absolute inset-0" />
+      <div ref={textRef} className="absolute inset-0" />
       {failed && (
         <p className="absolute inset-0 flex items-center justify-center text-sm text-neutral-500">{failedText}</p>
       )}
