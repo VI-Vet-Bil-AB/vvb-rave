@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Eye } from "lucide-react";
 import { useTranslations } from "@/lib/i18n";
 import type { FileEntry } from "@/types/files";
-import { FilePreview } from "./FilePreview";
+import { FilePreview, FileViewer, type FileUrls } from "./FilePreview";
 
 /** A file stays selected this long before the pane loads it (arrow keys held down do not fetch every file passed). */
 export const PANE_SETTLE_MS = 150;
@@ -15,18 +15,23 @@ export const PANE_SETTLE_MS = 150;
  * Paperless-ngx shows a document beside its fields. A folder, several items
  * or nothing selected: a line saying so. Nothing is fetched until a file
  * has been selected a moment; `suspended` (the full preview open over it)
- * shows nothing, so the file is not held twice.
+ * shows nothing, so the file is not held twice. With `urls`, a share's
+ * files for its recipient (read only); `onShow` hears of each file shown.
  */
 export function FilePreviewPane({
   selection,
   onExpand,
   suspended = false,
+  urls,
+  onShow,
 }: {
   /** The selected items (the list's current version of each). */
   selection: FileEntry[];
   /** Open the full preview of this file. */
   onExpand: (file: FileEntry) => void;
   suspended?: boolean;
+  urls?: FileUrls;
+  onShow?: (id: number) => void;
 }) {
   const t = useTranslations("files.previewPane");
   const file = selection.length === 1 && selection[0].kind === "file" ? selection[0] : null;
@@ -50,7 +55,11 @@ export function FilePreviewPane({
           <p>{note}</p>
         </div>
       ) : shown && !suspended ? (
-        <FilePreview key={shown.id} embedded files={[shown]} initial={shown.id} onClose={() => undefined} onExpand={() => onExpand(shown)} />
+        urls ? (
+          <FileViewer key={shown.id} embedded urls={urls} files={[shown]} initial={shown.id} onClose={() => undefined} onShow={onShow} onExpand={() => onExpand(shown)} />
+        ) : (
+          <FilePreview key={shown.id} embedded files={[shown]} initial={shown.id} onClose={() => undefined} onShow={onShow} onExpand={() => onExpand(shown)} />
+        )
       ) : null}
     </section>
   );

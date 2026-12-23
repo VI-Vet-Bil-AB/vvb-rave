@@ -2,6 +2,8 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiLinkUrl, apiPost } from "@/lib/api";
+import type { FileUrls } from "@/components/files/FilePreview";
+import { sharedContentUrl } from "@/hooks/useFileSharing";
 import type { GuestDetails, GuestFilters, GuestItemsResponse, GuestSearch, GuestSearchResponse, GuestSession, GuestSort, ZipCheck } from "@/types/guestShare";
 
 /*
@@ -73,6 +75,23 @@ export function guestVideoUrl(share: string, file: number): string {
 
 export function guestThumbUrl(share: string, file: { id: number; etag: string }): string {
   return apiLinkUrl(`${base(share)}/thumb?file=${file.id}&v=${encodeURIComponent(file.etag)}`);
+}
+
+/** A share's files for the Files viewer, the preview pane and the thumbnails. */
+export function guestFileUrls(share: string): FileUrls {
+  return {
+    view: (f) => guestViewUrl(share, f.id, f.etag),
+    download: (f) => sharedContentUrl(share, f.id),
+    officePdf: (f) => guestPreviewPdfUrl(share, f.id),
+    heicJpg: (f) => guestPreviewJpgUrl(share, f.id),
+    video: (f) => guestVideoUrl(share, f.id),
+    thumb: (f) => guestThumbUrl(share, f),
+  };
+}
+
+/** Where the text of a share's file is (the *Text* section of its details). */
+export function guestTextPath(share: string, file: number): string {
+  return `${base(share)}/text?file=${file}`;
 }
 
 /** A zip of the picked items (`files`), or of a folder. */
