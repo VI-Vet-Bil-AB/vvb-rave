@@ -693,6 +693,7 @@ async fn a_dry_run_reports_and_writes_nothing() {
     assert_eq!(r.bytes, bytes);
     assert_eq!(r.notes, 1, "the notes the listing names");
     assert_eq!(r.tags.new, ["Bills", "Home", "Guess"]);
+    assert!(r.nested_tags.is_empty());
     assert_eq!(r.types.new, ["Invoice", "Receipt"]);
     assert_eq!(r.fields.new.len(), 9);
     assert!(r.rules.iter().any(|x| x.name == "Paperless tag: Bills" && !x.created && x.reason.is_none()));
@@ -807,6 +808,22 @@ async fn a_stopped_imports_token_is_forgotten_after_a_week() {
     fx.q(move |c| c.execute("UPDATE files_import_jobs SET updated_at = 1 WHERE id = ?1", [other]).map_err(|e| e.to_string())).await;
     fx.q(views).await;
     assert!(fx.job(other).await.token_enc.is_some());
+}
+
+#[tokio::test]
+async fn tags_with_a_slash_become_nested_tags_and_the_dry_run_says_so() {
+    let mut m = paperless();
+    m.lists.get_mut("tags").unwrap().push(json!({"id": 4, "name": "Home/Insurance", "color": "#33a02c", "match": "", "matching_algorithm": 0}));
+    m.docs.get_mut(&2).unwrap().meta["tags"] = json!([4]);
+    let fx = fixture(m).await;
+    let dry = fx.start_with(pp::PaperlessOptions::default(), true, None, TOKEN).await;
+    assert_eq!(fx.run(dry).await, Outcome::Done);
+    assert_eq!(fx.view(dry).await.report.unwrap().nested_tags, ["Home/Insurance"]);
+    let id = fx.start().await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    assert_eq!(fx.view(id).await.report.unwrap().nested_tags, ["Home/Insurance"]);
+    let names: Vec<String> = fx.q(crate::db::tags::all_tags).await.into_iter().map(|t| t.name).collect();
+    assert!(names.contains(&"Home/Insurance".to_string()) && names.contains(&"Home".to_string()));
 }
 
 #[tokio::test]

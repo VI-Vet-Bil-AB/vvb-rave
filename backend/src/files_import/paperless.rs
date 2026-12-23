@@ -227,6 +227,9 @@ pub struct PaperlessReport {
     /// Lists the token may not read (`tags`, `saved_views`, ...).
     #[serde(default)]
     pub not_readable: Vec<String>,
+    /// Tags whose name has a `/`: nested tags here (`A/B` below `A`).
+    #[serde(default)]
+    pub nested_tags: Vec<String>,
 }
 
 fn push_capped<T>(v: &mut Vec<T>, x: T) {
@@ -698,6 +701,9 @@ pub fn setup(c: &Connection, lists: &Lists, _options: &PaperlessOptions, made: &
     report.storage_paths = lists.storage_paths.iter().take(REPORT_MAX).cloned().collect();
     // Tags.
     report.tags.total = lists.tags.len() as u64;
+    for t in lists.tags.values().filter(|t| t.name.contains('/')) {
+        push_capped(&mut report.nested_tags, t.name.clone());
+    }
     for t in lists.tags.values() {
         if crate::db::tags::tag_named(c, &t.name, None).map_err(DocError::Db)?.is_some() {
             continue;

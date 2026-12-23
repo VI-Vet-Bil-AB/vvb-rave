@@ -49,4 +49,8 @@ storage_paths: Array<string>,
 /**
  * Lists the token may not read (`tags`, `saved_views`, ...).
  */
-not_readable: Array<string>, };
+not_readable: Array<string>, 
+/**
+ * Tags whose name has a `/`: nested tags here (`A/B` below `A`).
+ */
+nested_tags: Array<string>, };

@@ -7584,7 +7584,8 @@
         },
         "errTooMany": "För många importer startade på kort tid. Vänta några minuter och försök igen.",
         "errRedirect": "Servern svarade med en omdirigering: ange adressen som Paperless-ngx nås på (kanske https).",
-        "lastFolder": "mappen från den tidigare importen, {name}"
+        "lastFolder": "mappen från den tidigare importen, {name}",
+        "nestedTags": "Taggar med ”/” i namnet, nästlade här (A/B ligger under A)"
       }
     },
     "saveEditedImageHint": "Den redigerade bilden sparas som en ny fil med en länk till sitt meddelande.",

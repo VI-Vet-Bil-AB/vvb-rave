@@ -7584,7 +7584,8 @@
         },
         "errTooMany": "Demasiadas importações iniciadas em pouco tempo. Aguarde alguns minutos e tente novamente.",
         "errRedirect": "O servidor respondeu com um redirecionamento: indique o endereço em que o Paperless-ngx é servido (talvez https).",
-        "lastFolder": "a pasta da importação anterior, {name}"
+        "lastFolder": "a pasta da importação anterior, {name}",
+        "nestedTags": "Etiquetas com «/» no nome, aninhadas aqui (A/B fica sob A)"
       }
     },
     "saveEditedImageHint": "A imagem editada é guardada como um novo ficheiro com uma ligação à sua mensagem.",

@@ -7584,7 +7584,8 @@
         },
         "errTooMany": "Zu viele Importe in kurzer Zeit gestartet. Warte einige Minuten und versuche es erneut.",
         "errRedirect": "Der Server hat mit einer Weiterleitung geantwortet: Gib die Adresse an, unter der Paperless-ngx läuft (vielleicht https).",
-        "lastFolder": "der Ordner des früheren Imports, {name}"
+        "lastFolder": "der Ordner des früheren Imports, {name}",
+        "nestedTags": "Tags mit „/“ im Namen, hier verschachtelt (A/B liegt unter A)"
       }
     },
     "saveEditedImageHint": "Das bearbeitete Bild wird als neue Datei mit einem Link zu seiner Nachricht gespeichert.",

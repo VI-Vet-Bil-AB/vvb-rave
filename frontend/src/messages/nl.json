@@ -7584,7 +7584,8 @@
         },
         "errTooMany": "Te veel imports in korte tijd gestart. Wacht een paar minuten en probeer het opnieuw.",
         "errRedirect": "De server antwoordde met een doorverwijzing: geef het adres waarop Paperless-ngx draait (misschien https).",
-        "lastFolder": "de map van de eerdere import, {name}"
+        "lastFolder": "de map van de eerdere import, {name}",
+        "nestedTags": "Tags met „/” in de naam, hier genest (A/B valt onder A)"
       }
     },
     "saveEditedImageHint": "De bewerkte afbeelding wordt opgeslagen als nieuw bestand met een link naar het bericht.",

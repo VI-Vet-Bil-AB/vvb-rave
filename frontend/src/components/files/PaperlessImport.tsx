@@ -270,6 +270,7 @@ export function PaperlessReportView({ job, report }: { job: FilesImportView; rep
           <Names label={t("viewsLeftOut")} items={viewsLeft.map((v) => `${v.name} — ${why(t, v.reason)}${v.detail ? ` (${v.detail})` : ""}`)} />
           <Names label={t("storagePaths")} items={report.storage_paths} />
           <Names label={t("notReadable")} items={report.not_readable} />
+          <Names label={t("nestedTags")} items={report.nested_tags ?? []} />
           {!dry && rulesMade.length > 0 && <p>{t("rulesOff")}</p>}
         </div>
       )}

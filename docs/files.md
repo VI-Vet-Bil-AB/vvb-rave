@@ -341,7 +341,7 @@ What comes over:
 | Created | The document date (set by hand) |
 | Modified | The file's modification time |
 | Correspondent, document type | Correspondent, document type (made when missing) |
-| Tags | Tags, with their colours (made when missing) |
+| Tags | Tags, with their colours (made when missing); a name with `/` becomes a nested tag (`Home/Insurance` below `Home`), which the dry run lists |
 | ASN | ASN; if another file here has the number, that file keeps it and the import lists the conflict |
 | Custom fields: string, integer, float, monetary, date, boolean, url, select | Text, number, amount with currency (`SEK123.45`), date, yes/no, web address, choice; a text over 2,000 characters becomes a note |
 | Notes | Notes, with their author and time in the text |
