@@ -214,3 +214,23 @@ fn what_the_worker_says_it_skipped() {
     }
     assert_eq!(Look::parse("other"), None);
 }
+
+/// What a look found goes with the bytes: a file deleted for good leaves no
+/// `files_searchable_look:` key behind (they were only cleared when a job
+/// started, so a user who never starts one kept them all).
+#[tokio::test]
+async fn a_look_goes_with_the_bytes() {
+    let fx = fixture(0);
+    let typed = b"%PDF-1.4 typed".to_vec();
+    let f = fx.add("offer.pdf", &typed, typed.len() as u64).await;
+    let s = sha(&typed);
+    let s2 = s.clone();
+    fx.q(move |c| Ok(set_look(c, &s2, Look::Text)?)).await;
+    let id = f.id;
+    fx.q(move |c| {
+        fdb::trash(c, id, 1000)?;
+        fdb::purge(c, &[id])
+    })
+    .await;
+    assert_eq!(fx.q(move |c| Ok(look(c, &s)?)).await, None);
+}

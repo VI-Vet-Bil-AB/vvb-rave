@@ -553,7 +553,8 @@ pub(crate) fn use_blob(conn: &Connection, sha256: &str, size: u64, quota: Option
 }
 
 /// Drop one use of each blob (one entry per version removed). Returns the
-/// blobs no version uses any more (their rows are gone; remove the files).
+/// blobs no version uses any more (their rows are gone, with what was kept
+/// about their bytes; remove the files).
 pub(crate) fn release(conn: &Connection, shas: &[String]) -> R<Vec<String>> {
     let mut gone = Vec::new();
     for sha in shas {
@@ -561,6 +562,8 @@ pub(crate) fn release(conn: &Connection, shas: &[String]) -> R<Vec<String>> {
         let left: Option<i64> = conn.query_row("SELECT refcount FROM file_blobs WHERE sha256 = ?1", [sha], |r| r.get(0)).optional()?;
         if left.is_some_and(|n| n <= 0) {
             conn.execute("DELETE FROM file_blobs WHERE sha256 = ?1", [sha])?;
+            // What *Make searchable* found of these bytes goes with them.
+            super::searchable::forget_look(conn, sha)?;
             gone.push(sha.clone());
         }
     }
