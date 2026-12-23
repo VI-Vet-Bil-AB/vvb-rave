@@ -592,10 +592,29 @@ anyway, and the Share dialog says why (no server to send through, or the mail se
 use *Send link again* in Settings → Sharing once mail works.
 
 - **What they see**: on `https://<your Rave>/guest` they sign in with their email address and
-  password and see only *Shared with you*: the items shared with them, the folders inside, a
-  download of each file, and their settings (language, theme, password, sign out). No mail,
-  calendar, contacts, chat, search or anything else of Rave, and nothing they can change in
-  your files apart from the tags below. Uploading is not there yet.
+  password and see only *Shared with you*: the items shared with them and the folders inside
+  (with just one shared folder, it opens at once; *Back* still leads to the list). A shared
+  folder looks much like your own Files, read-only:
+  - **List or grid**, with thumbnails of pictures and the first pages of PDFs in the grid, sorted
+    by name, modified date, document date, size or type; their choice is kept in their browser.
+  - **Preview** with a click, as in Files (PDFs with selectable text, pictures, video and audio,
+    office files as PDF when the server converts them), stepping through the folder with ← →.
+  - **Download** a file, **several at once** (tick them, or click and shift-click, or select all)
+    or a **whole folder** as one zip, made as it downloads. One zip holds at most 5,000 files
+    and 4 GB, or 500 picked items; past that they pick fewer.
+  - **Search** in the share: names and the text of the files (also text read from scans), with
+    the matching words shown; filter on the document date (else the last change), correspondent,
+    document type and the tags they may set. Only ever within the share.
+  - **Details** of a file: size, modified, how many versions and when the current one was made,
+    and, unless you turn them off, its document fields (document date, correspondent, type, ASN
+    and custom fields), also as columns in the list. *Show document fields* under each such
+    share in the Share dialog turns these off for that share (on by default). Notes are never
+    shown.
+  - **Their settings**: language, theme, how dates are written, their password, and the browsers
+    signed in to their account (sign out one, or every other one), and sign out.
+
+  No mail, calendar, contacts, chat, Rave's own search or anything else of Rave, and nothing
+  they can change in your files apart from the tags below. Uploading is not there yet.
 - **Tags they may set**: under each such share in the Share dialog, pick which of your tags they
   may add and remove on the files in it (none by default), say *Booked* or *Paid*. They see
   only those tags and can toggle them; every change is written to your Files as any tag, and
@@ -629,18 +648,24 @@ use *Send link again* in Settings → Sharing once mail works.
 - **What they can never do**, whatever the page shows (the server refuses it, and a test walks
   every route to keep it so):
   - **No editing**: no editors (documents, spreadsheets, presentations, PDFs), no PDF actions, no
-    *Make searchable*, no conversions that make files. Downloading the current file is all.
+    *Open in*, no *Make searchable*, no conversions that make files. Previews and downloads of
+    the current file (or a zip of several) are all.
   - **The current version only**: no version history, no older version to download or restore.
-  - **Nothing of yours beyond the share**: no folders above what you shared, no notes or other
-    details, no tags but those you allow for the share, no activity, no other shares or links.
+  - **Nothing of yours beyond the share**: no folders above what you shared, nothing in the
+    trash, no notes, no document fields when you turn them off, no tags but those you allow for
+    the share, no saved views, no activity, no other shares or links. Previews, zips and search
+    reach only items inside the share, whatever id, folder or search words they send.
   - **No passing it on or changing it**: no public links, no shares, no copying into files of
     their own (they have none), no upload, new folder, rename, move or delete.
   - **No other ways in**: no WebDAV, app passwords, AI agents (MCP), push notifications, live
     updates, mailing a file or sharing to chat.
   - **Short sessions**: signed out after 30 minutes without use and after 12 hours in all
-    (`FILES_EXTERNAL_IDLE_MINUTES`, `FILES_EXTERNAL_MAX_HOURS`); changing the password signs out
-    their other browsers, and turning them off everywhere signs them out at the next request.
-  - **Downloads are noted**: each download is in your activity for them, with the file and when.
+    (`FILES_EXTERNAL_IDLE_MINUTES`, `FILES_EXTERNAL_MAX_HOURS`); changing the password or *Sign
+    out everywhere else* signs out their other browsers, and turning them off everywhere signs
+    them out at the next request. They see and end only their own sessions.
+  - **Downloads are noted**: each download and zip is in your activity for them, with the file
+    (or the zip's name and how many files) and when; a file they view is noted too, at most once
+    in 10 minutes.
 - **Only their page on the internet**: to let people outside Rave in without exposing the rest of
   Rave, give them a port of their own: `FILES_EXTERNAL_BIND=0.0.0.0:3012` and
   `FILES_EXTERNAL_URL=https://files.example.com` (the address they reach it at, for the links in
