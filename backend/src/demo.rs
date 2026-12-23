@@ -1143,7 +1143,7 @@ mod tests {
         assert_eq!(policy().write_class(&Method::POST, &seg("files/3/image-edit")), None, "picture edits");
         assert_eq!(policy().write_class(&Method::POST, &seg("files/sources/chat-files/save")), None, "chat files saved to Files");
         // Imports bring outside data in.
-        for p in ["files/import/drive", "files/import/takeout", "files/import/4/resume", "files/import/4/stop"] {
+        for p in ["files/import/drive", "files/import/takeout", "files/import/paperless", "files/import/4/resume", "files/import/4/stop"] {
             assert_eq!(policy().write_class(&Method::POST, &seg(p)), None, "{p}");
         }
         assert_eq!(policy().write_class(&Method::DELETE, &seg("files/import/4")), None);

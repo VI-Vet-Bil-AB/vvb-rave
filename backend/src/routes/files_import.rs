@@ -8,6 +8,9 @@
 //!   access at Google first (`/api/calendar/google/connect?drive=1`)
 //! - `POST   /api/files/import/takeout?name=&folder=` a Takeout archive as the raw body
 //!   (at most `FILES_MAX_UPLOAD_MB`), unpacked in the background
+//! - `POST   /api/files/import/paperless`     import (or dry-run, or run again) a Paperless-ngx
+//!   server's documents (`url`, `token`, `folder_id` or `folder`, `archive_current`,
+//!   `per_type`, `dry_run`); the token is checked with the server first
 //! - `POST   /api/files/import/{id}/stop`     stop (what was imported stays)
 //! - `POST   /api/files/import/{id}/resume`   go on where it stood
 //! - `DELETE /api/files/import/{id}`          forget a finished or stopped import (its archive goes)
@@ -91,6 +94,10 @@ pub struct FilesImportListResponse {
     /// The largest Takeout archive one upload may bring (`FILES_MAX_UPLOAD_MB`).
     #[cfg_attr(feature = "ts-export", ts(type = "number"))]
     pub max_archive_bytes: u64,
+    /// Paperless-ngx imports are offered (Files on, not the demo).
+    pub paperless: bool,
+    /// The administrator allows some private hosts (FILES_IMPORT_ALLOWED_PRIVATE_HOSTS).
+    pub paperless_private_hosts: bool,
 }
 
 pub async fn list(Extension(session): Extension<SessionState>, services: AppServices) -> Result<Response, AppError> {
@@ -99,6 +106,8 @@ pub async fn list(Extension(session): Extension<SessionState>, services: AppServ
         jobs,
         google_configured: crate::calendar::google::global().is_some(),
         max_archive_bytes: crate::files::max_upload_bytes(&services.config),
+        paperless: fi::paperless_api::global().is_some(),
+        paperless_private_hosts: fi::paperless_api::global().is_some_and(|p| p.allows_private()),
     })
     .into_response())
 }
@@ -220,6 +229,113 @@ pub async fn takeout(
     Ok((StatusCode::CREATED, Json(job)).into_response())
 }
 
+#[derive(Deserialize, Default)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct PaperlessImportBody {
+    /// The server's address (`https://paperless.example.com`, `/api` or not).
+    pub url: String,
+    /// An API token of the Paperless user (Profile → API Auth Token).
+    pub token: String,
+    /// The Files folder to import into; none: a new folder `folder` at the top.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional, type = "number | null"))]
+    pub folder_id: Option<i64>,
+    /// The new folder's name, in the user's language.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub folder: Option<String>,
+    /// The archive copy as the current version (default on).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub archive_current: Option<bool>,
+    /// A folder per document type (default off).
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub per_type: Option<bool>,
+    /// Read everything and report, write nothing.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub dry_run: Option<bool>,
+}
+
+impl std::fmt::Debug for PaperlessImportBody {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("PaperlessImportBody").field("folder_id", &self.folder_id).field("dry_run", &self.dry_run).finish_non_exhaustive()
+    }
+}
+
+/// "Paperless-ngx (imported 2026-12-22)" (the browser sends it in the user's language).
+fn paperless_root_name(now: i64) -> String {
+    let day = chrono::DateTime::from_timestamp(now, 0).unwrap_or_default().format("%Y-%m-%d");
+    format!("Paperless-ngx (imported {day})")
+}
+
+/// `POST /api/files/import/paperless`: check the address and the token
+/// with the server, then start the import (or the dry run) in the
+/// background. A server imported before is run again: only the documents
+/// not brought yet come.
+pub async fn start_paperless(Extension(session): Extension<SessionState>, services: AppServices, Json(body): Json<PaperlessImportBody>) -> Result<Response, AppError> {
+    use fi::paperless_api::{self as pa, ApiError};
+    let pl = pa::global().ok_or_else(|| status(StatusCode::SERVICE_UNAVAILABLE, pa::codes::UNAVAILABLE, "Paperless-ngx import is not offered on this server"))?;
+    let token = body.token.trim().to_string();
+    if token.is_empty() || token.len() > pa::MAX_TOKEN_LEN || token.chars().any(|c| c.is_whitespace() || c.is_control()) {
+        return Err(status(StatusCode::BAD_REQUEST, pa::codes::BAD_TOKEN, "Give the API token of your Paperless-ngx user"));
+    }
+    let refused = |e: ApiError| {
+        let (st, msg) = match &e {
+            ApiError::Url(c) => (StatusCode::BAD_REQUEST, format!("This address cannot be used ({c})")),
+            ApiError::BadToken => (StatusCode::BAD_REQUEST, "Paperless-ngx did not accept the token".to_string()),
+            ApiError::Forbidden => (StatusCode::BAD_REQUEST, "The token may not read the documents".to_string()),
+            ApiError::NotFound | ApiError::NotPaperless => (StatusCode::BAD_GATEWAY, "The answer is not Paperless-ngx's: check the address".to_string()),
+            ApiError::Unreachable(why) if why == "redirect" => {
+                (StatusCode::BAD_GATEWAY, "The server answered with a redirect: give the address Paperless-ngx is served at".to_string())
+            }
+            ApiError::Unreachable(why) => (StatusCode::BAD_GATEWAY, format!("Paperless-ngx could not be reached ({why})")),
+            ApiError::RateLimited(_) => (StatusCode::BAD_GATEWAY, "Paperless-ngx asked to wait".to_string()),
+        };
+        let detail = match &e {
+            ApiError::Url(c) => Some(c.to_string()),
+            _ => None,
+        };
+        let err = status(st, e.code(), msg);
+        match detail {
+            Some(d) => err.with_detail(d),
+            None => err,
+        }
+    };
+    let base = pl.check_url(&body.url).map_err(refused)?;
+    let (conn, _) = tokio::time::timeout(pa::CHECK_TIMEOUT, pl.connect(base, &token))
+        .await
+        .map_err(|_| refused(ApiError::Unreachable("timeout".into())))?
+        .map_err(refused)?;
+    let now = fi::now();
+    let root = match body.folder_id {
+        Some(id) => {
+            let name = db(&services, &session, move |c| Ok(crate::files::db::get_live(c, id).ok().filter(|f| f.is_folder()).map(|f| f.name))).await?;
+            let name = name.ok_or_else(|| status(StatusCode::NOT_FOUND, crate::files::ops::codes::NOT_FOUND, "No such folder"))?;
+            (Some(id), name)
+        }
+        None => (None, folder_name(body.folder.as_deref(), paperless_root_name(now))?),
+    };
+    let source = pa::source_of(&conn.base);
+    let options = fi::paperless::PaperlessOptions { archive_current: body.archive_current.unwrap_or(true), per_type: body.per_type.unwrap_or(false) };
+    let start = idb::PaperlessStart {
+        token_enc: pl.seal(&session.user_hash, &source, &token),
+        source,
+        url: conn.base.as_str().trim_end_matches('/').to_string(),
+        options: serde_json::to_string(&options).unwrap_or_else(|_| "{}".into()),
+        root_id: root.0,
+        root_name: root.1,
+        dry_run: body.dry_run.unwrap_or(false),
+    };
+    ensure_import_dir(&services, &session).await;
+    let job = db(&services, &session, move |c| idb::start_paperless(c, &start, now)).await?.ok_or_else(busy)?;
+    fi::ensure(&env(&services), &session.user_hash, job.id);
+    let job = view_of(&services, &session, job.id).await?;
+    Ok((StatusCode::CREATED, Json(job)).into_response())
+}
+
 fn parse_id(raw: &str) -> Result<i64, AppError> {
     raw.parse::<i64>().ok().filter(|id| *id > 0).ok_or_else(not_found)
 }
@@ -238,6 +354,10 @@ pub async fn resume(Extension(session): Extension<SessionState>, services: AppSe
     if job.state == idb::state::DONE {
         // A Drive is run again with POST /drive; a Takeout archive is gone once done.
         return Err(status(StatusCode::CONFLICT, codes::FAILED, "This import is done"));
+    }
+    if job.kind == idb::kind::PAPERLESS && job.token_enc.is_none() {
+        // Start it again (POST /paperless) with the token: it goes on where it stood.
+        return Err(status(StatusCode::CONFLICT, fi::paperless_api::codes::TOKEN_NEEDED, "Give the API token again to go on"));
     }
     let now = fi::now();
     if !db(&services, &session, move |c| idb::resume(c, id, now)).await? {
@@ -269,6 +389,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/files/import", get(list))
         .route("/files/import/drive", post(start_drive))
         .route("/files/import/takeout", post(takeout).layer(axum::extract::DefaultBodyLimit::disable()))
+        .route("/files/import/paperless", post(start_paperless))
         .route("/files/import/{id}", axum::routing::delete(self::delete))
         .route("/files/import/{id}/stop", post(stop))
         .route("/files/import/{id}/resume", post(resume))
