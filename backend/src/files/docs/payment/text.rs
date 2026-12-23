@@ -21,6 +21,9 @@ use super::{Account, AccountKind, Amount, Details, Reference, ReferenceKind};
 const COLUMN_REACH: usize = 12;
 /// Longest payee kept.
 const MAX_PAYEE: usize = 120;
+/// Longest hint in brackets passed over after a label (bytes, brackets
+/// included).
+const MAX_HINT: usize = 32;
 
 /// `text` in lower case, each character only when its lower case is as
 /// long (in bytes), so offsets in one are offsets in the other.
@@ -67,11 +70,17 @@ fn value_start(text: &str, lower: &str, mut at: usize) -> usize {
         let skipped = rest.len() - rest.trim_start_matches([' ', '\t', ':', '.', '#', '=', '-', '–', '|', '\u{a0}']).len();
         at += skipped;
         let rest = &lower[at..];
-        let filler = vocab::FILLER.iter().find(|f| {
-            rest.starts_with(**f) && rest[f.len()..].chars().next().is_none_or(|c| !c.is_alphanumeric() || f.ends_with('.') || f.ends_with(')'))
-        });
+        let filler = vocab::FILLER
+            .iter()
+            .find(|f| {
+                rest.starts_with(**f) && rest[f.len()..].chars().next().is_none_or(|c| !c.is_alphanumeric() || f.ends_with('.') || f.ends_with(')'))
+            })
+            .map(|f| f.len())
+            // A hint in brackets (`Betalningsmottagare (endast namn)`,
+            // `Att betala (SEK)`).
+            .or_else(|| rest.starts_with('(').then(|| rest.find(')').filter(|e| *e <= MAX_HINT).map(|e| e + 1)).flatten());
         match filler {
-            Some(f) if skipped > 0 => at += f.len(),
+            Some(n) if skipped > 0 => at += n,
             _ => break,
         }
         if at >= text.len() {
@@ -97,10 +106,24 @@ fn line_end(text: &str, at: usize) -> usize {
     text[at..].find('\n').map_or(text.len(), |i| at + i)
 }
 
+/// How values are looked for after their labels.
+#[derive(Debug, Clone, Copy, Default)]
+struct Look {
+    /// Names: on the line below, a value starts a run of words, not inside
+    /// one (`5050-5056 Example Finans AB` under `Betalningsmottagare`: not
+    /// `Finans AB`, though nearer the label's column).
+    names: bool,
+}
+
 /// The values after each of `labels` (in text order), parsed by `parse`
 /// from the rest of the line after the label, else from the line below in
 /// the label's column. Each label gives one value at most.
 fn after_labels<T>(text: &str, lower: &str, labels: &[&str], parse: &dyn Fn(&str) -> Option<T>) -> Vec<T> {
+    after_labels_with(text, lower, labels, parse, Look::default())
+}
+
+/// [`after_labels`], looking as `look` says.
+fn after_labels_with<T>(text: &str, lower: &str, labels: &[&str], parse: &dyn Fn(&str) -> Option<T>, look: Look) -> Vec<T> {
     let mut out = Vec::new();
     for (start, end) in labels_at(lower, labels) {
         let from = value_start(text, lower, end);
@@ -133,7 +156,7 @@ fn after_labels<T>(text: &str, lower: &str, labels: &[&str], parse: &dyn Fn(&str
         let mut starts: Vec<(usize, usize)> = Vec::new();
         let mut prev_space = true;
         for (ci, (bi, c)) in below.char_indices().enumerate() {
-            if !c.is_whitespace() && prev_space && ci + COLUMN_REACH >= col && ci <= col + width {
+            if !c.is_whitespace() && prev_space && ci + COLUMN_REACH >= col && ci <= col + width && !continues(&below[..bi], look) {
                 starts.push((ci.abs_diff(col), bi));
             }
             prev_space = c.is_whitespace();
@@ -144,6 +167,13 @@ fn after_labels<T>(text: &str, lower: &str, labels: &[&str], parse: &dyn Fn(&str
         }
     }
     out
+}
+
+/// Whether a value starting after `before` would go on the word before
+/// it: a name after letters (as `look` says).
+fn continues(before: &str, look: Look) -> bool {
+    let Some(w) = before.trim_end().rsplit(' ').next().filter(|w| !w.is_empty()) else { return false };
+    look.names && w.chars().all(char::is_alphabetic)
 }
 
 /// A date at the start of `s` that can be a due date (not years away).
@@ -298,11 +328,23 @@ fn reference_at_start(s: &str) -> Option<Reference> {
     ok(first).then(|| Reference { kind: ReferenceKind::Other, value: first.to_string() })
 }
 
-/// A payee's name at the start of `s`: up to a gap of two spaces, a tab or
-/// the end of the line.
+/// A payee's name at the start of `s`: up to a gap of two spaces, a tab,
+/// a label of another value (`Example AB Bankgiro 5050-5056`) or the end
+/// of the line.
 fn payee_at_start(s: &str) -> Option<String> {
     let s = s.trim_start();
-    let end = [s.find("  "), s.find('\t'), s.find(" | ")].into_iter().flatten().min().unwrap_or(s.len());
+    if s.starts_with('(') {
+        return None;
+    }
+    let lower = lower_same(s);
+    let others: [&[&str]; 8] = [vocab::DUE, vocab::AMOUNT, vocab::OCR, vocab::REFERENCE, vocab::BANKGIRO, vocab::PLUSGIRO, vocab::BIC, &["iban"]];
+    let label = others
+        .iter()
+        .flat_map(|list| labels_at(&lower, list))
+        .map(|(at, _)| at)
+        .filter(|at| *at > 0)
+        .min();
+    let end = [s.find("  "), s.find('\t'), s.find(" | "), label].into_iter().flatten().min().unwrap_or(s.len());
     let name = s[..end].trim().trim_end_matches([',', ';', '.']).trim();
     if name.is_empty() || !name.chars().any(char::is_alphabetic) || name.chars().count() > MAX_PAYEE {
         return None;
@@ -401,6 +443,6 @@ pub fn labelled(text: &str, today: NaiveDate) -> Details {
         .into_iter()
         .next()
         .or_else(|| after_labels(text, &lower, vocab::REFERENCE, &reference_at_start).into_iter().next());
-    let payee = after_labels(text, &lower, vocab::PAYEE, &payee_at_start).into_iter().next();
+    let payee = after_labels_with(text, &lower, vocab::PAYEE, &payee_at_start, Look { names: true, ..Look::default() }).into_iter().next();
     Details { due_date, amount, account: None, reference, payee }
 }

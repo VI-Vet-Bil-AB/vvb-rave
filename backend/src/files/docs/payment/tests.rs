@@ -508,3 +508,14 @@ fn an_ocr_number_under_its_label_is_not_a_house_number_beside_it() {
     assert_eq!(text::labelled(text, today()).reference, Some(ocr("1234567890128")));
     assert_eq!(text::labelled("OCR 59", today()).reference, None, "too short");
 }
+
+#[test]
+fn a_payee_ends_at_the_next_label_and_skips_hints() {
+    let p = |t: &str| text::labelled(t, today()).payee;
+    assert_eq!(p("Betalningsmottagare Example Bank AB Bankgiro 5050-5056").as_deref(), Some("Example Bank AB"));
+    // A slip's box: the hint after the label, the name further down.
+    assert_eq!(p("Betalningsmottagare (endast namn)\n\nExample tillhanda senast: 2026-12-30 Example").as_deref(), Some("Example"));
+    // Under its header, after the account: the whole name, not its end
+    // nearer the label's column.
+    assert_eq!(p("Till bankgironr Betalningsmottagare\n5050-5056 Example Finans AB\n").as_deref(), Some("Example Finans AB"));
+}
