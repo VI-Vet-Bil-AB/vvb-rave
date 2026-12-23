@@ -7181,6 +7181,7 @@
       "in": "in {name}",
       "stop": "Anhalten",
       "resume": "Fortsetzen",
+      "retryFailed": "Fehlgeschlagene erneut versuchen",
       "dismiss": "Schließen",
       "progress": "Fortschritt",
       "counts": {

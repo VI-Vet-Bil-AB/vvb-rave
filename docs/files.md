@@ -172,7 +172,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
     background with its progress above the list: *Stop* ends it after the file it is on,
     *Resume* goes on where it stood (also after a restart), and at the end it says how many were
     made searchable, already had text, were not readable scans (signed, encrypted, no text
-    found), too large, did not fit the quota, or failed (those can be tried again). One job runs
+    found), too large, did not fit the quota, or failed (*Try the failed ones again* in the summary
+    tries just those again; *Resume* on a stopped job tries them too). One job runs
     at a time; starting another adds its files to it. It never takes all of the OCR's workers,
     so new files' text is still read meanwhile.
   - **Read the text again**: in the ⋯ menu of a scan or picture (and on its details, and on a

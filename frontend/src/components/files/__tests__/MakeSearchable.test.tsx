@@ -200,6 +200,36 @@ describe("Make searchable in Files", () => {
     await waitFor(() => expect(screen.queryByTestId("searchable-job")).toBeNull());
   });
 
+  it("offers to try the failed files of a done job again", async () => {
+    const { fetchMock } = stubFilesServer({
+      items: ITEMS,
+      searchable: { candidates: [], jobs: [job({ counts: { made: 3, already_text: 2, not_readable: 0, quota_full: 0, too_large: 0, failed: 1 } })] },
+    });
+    renderPanel();
+    const banner = await screen.findByTestId("searchable-job");
+    expect(within(banner).queryByRole("button", { name: "Resume" })).toBeNull();
+    fireEvent.click(within(banner).getByRole("button", { name: "Try the failed ones again" }));
+    await waitFor(() => expect(requests(fetchMock, "POST", "/files/searchable/jobs/j1/resume")).toHaveLength(1));
+    await waitFor(() => expect(within(screen.getByTestId("searchable-job")).getByText("Making scans searchable: 5 of 6")).toBeTruthy());
+  });
+
+  it("announces the headline only, not the buttons", async () => {
+    stubFilesServer({ items: ITEMS, searchable: { candidates: [], jobs: [job({ state: "running", done: 2, finished_at: null })] } });
+    renderPanel();
+    const banner = await screen.findByTestId("searchable-job");
+    const live = within(banner).getByRole("status");
+    expect(live.textContent).toContain("Making scans searchable: 2 of 6");
+    expect(within(live).queryByRole("button")).toBeNull();
+    expect(banner.getAttribute("role")).toBeNull();
+  });
+
+  it("offers no retry on a done job with nothing failed", async () => {
+    stubFilesServer({ items: ITEMS, searchable: { candidates: [], jobs: [job({})] } });
+    renderPanel();
+    const banner = await screen.findByTestId("searchable-job");
+    expect(within(banner).queryByRole("button", { name: "Try the failed ones again" })).toBeNull();
+  });
+
   it("offers Resume on a stopped job", async () => {
     stubFilesServer({ items: ITEMS, searchable: { candidates: [], jobs: [job({ state: "cancelled", done: 2, finished_at: null })] } });
     renderPanel();

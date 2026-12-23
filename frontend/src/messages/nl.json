@@ -7181,6 +7181,7 @@
       "in": "in {name}",
       "stop": "Stoppen",
       "resume": "Hervatten",
+      "retryFailed": "Mislukte opnieuw proberen",
       "dismiss": "Sluiten",
       "progress": "Voortgang",
       "counts": {

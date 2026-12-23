@@ -297,3 +297,49 @@ async fn resume_while_stopping_goes_on() {
     let job = e.ended(&id).await;
     assert_eq!((job["state"].clone(), job["done"].clone()), (json!("done"), json!(4)), "{job}");
 }
+
+/// What a look found (a PDF whose quick look crashed, kept as not
+/// readable) is forgotten by *Read the text again*: it is looked at anew.
+#[tokio::test]
+async fn read_again_forgets_a_failed_look() {
+    let e = env(true);
+    let scan = e.upload(None, "scan.pdf", b"%PDF-1.4 scan").await;
+    let ix = crate::files::text::Indexer::new(e.services.search_engine.clone(), e.services.db_pool_manager.clone(), e.data.clone(), None);
+    ix.sync(&e.hash, crate::search::files::PRIO_BACKFILL).await.unwrap();
+    let sha = crate::files::filter_save::sha256_hex(b"%PDF-1.4 scan");
+    let s = sha.clone();
+    crate::db::pool::with_user_db(&e.services.db_pool_manager, &e.hash, move |c| {
+        crate::files::searchable::set_look(c, &s, crate::files::searchable::Look::NotReadable).map_err(|e| e.to_string())
+    })
+    .await
+    .unwrap();
+    let (_, v) = e.json("POST", "/api/files/searchable/check", Some(json!({ "ids": [scan] }))).await;
+    assert_eq!(v["status"][scan.to_string()], "not_readable", "{v}");
+    let (status, _) = e.json("POST", "/api/files/searchable/read-again", Some(json!({ "ids": [scan] }))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, v) = e.json("POST", "/api/files/searchable/check", Some(json!({ "ids": [scan] }))).await;
+    assert_eq!(v["status"][scan.to_string()], "candidate", "looked at anew: {v}");
+}
+
+/// *Try the failed ones again* (Resume on a done job): refused when none
+/// failed, else the failed files go back in line.
+#[tokio::test]
+async fn resume_on_a_done_job_needs_failed_files() {
+    let e = env(true);
+    let photo = e.upload(None, "receipt.jpg", b"photo of a receipt").await;
+    let broken = e.upload(None, "broken.jpg", b"broken photo").await;
+    let (_, job) = e.json("POST", "/api/files/searchable/jobs", Some(json!({ "kind": "files", "ids": [photo] }))).await;
+    let id = job["id"].as_str().unwrap().to_string();
+    assert_eq!(e.ended(&id).await["state"], "done");
+    let (status, _) = e.json("POST", &format!("/api/files/searchable/jobs/{id}/resume"), None).await;
+    assert_eq!(status, StatusCode::CONFLICT);
+
+    let (_, job) = e.json("POST", "/api/files/searchable/jobs", Some(json!({ "kind": "files", "ids": [broken] }))).await;
+    let id = job["id"].as_str().unwrap().to_string();
+    assert_eq!(e.ended(&id).await["counts"]["failed"], 1);
+    let (status, v) = e.json("POST", &format!("/api/files/searchable/jobs/{id}/resume"), None).await;
+    assert_eq!(status, StatusCode::OK, "{v}");
+    // It fails again (the worker still does), counted once.
+    let job = e.ended(&id).await;
+    assert_eq!((job["state"].clone(), job["done"].clone(), job["counts"]["failed"].clone()), (json!("done"), json!(1), json!(1)), "{job}");
+}

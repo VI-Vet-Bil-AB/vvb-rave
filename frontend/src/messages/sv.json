@@ -7181,6 +7181,7 @@
       "in": "i {name}",
       "stop": "Stoppa",
       "resume": "Fortsätt",
+      "retryFailed": "Försök igen med de som misslyckades",
       "dismiss": "Stäng",
       "progress": "Förlopp",
       "counts": {

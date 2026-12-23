@@ -267,6 +267,14 @@ pub fn max_pdf(len: usize, max: u64) -> usize {
     len.saturating_mul(3).saturating_add(2 << 20).min(usize::try_from(max).unwrap_or(usize::MAX))
 }
 
+/// How long a searchable PDF waits for one of the user's upload slots
+/// (`store::MAX_UPLOADS`), and how often it asks.
+#[cfg(not(test))]
+const SLOT_WAIT: std::time::Duration = std::time::Duration::from_secs(60);
+#[cfg(test)]
+const SLOT_WAIT: std::time::Duration = std::time::Duration::from_secs(1);
+const SLOT_POLL: std::time::Duration = std::time::Duration::from_millis(250);
+
 /// What one try did.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Outcome {
@@ -378,8 +386,17 @@ impl Maker {
     /// (only on file `only`, when given).
     pub async fn store_pdf(&self, user: &str, store: &Store, sha: &str, pdf: Vec<u8>, limits: Limits, only: Option<i64>) -> Outcome {
         let Limits { quota, max } = limits;
-        let Some(mut ingest) = Ingest::begin(Arc::clone(&self.pools), user, store.clone(), quota, max) else {
-            return Outcome::Failed("the user's uploads are busy".into());
+        // The user's upload slots all taken (a big upload): wait a while for
+        // one rather than throw the OCR's work away.
+        let until = std::time::Instant::now() + SLOT_WAIT;
+        let mut ingest = loop {
+            if let Some(ingest) = Ingest::begin(Arc::clone(&self.pools), user, store.clone(), quota, max) {
+                break ingest;
+            }
+            if std::time::Instant::now() >= until {
+                return Outcome::Failed("the user's uploads are busy".into());
+            }
+            tokio::time::sleep(SLOT_POLL).await;
         };
         let new_sha = crate::files::filter_save::sha256_hex(&pdf);
         let staged = match ingest.stage_bytes::<FilesError>(pdf).await {
