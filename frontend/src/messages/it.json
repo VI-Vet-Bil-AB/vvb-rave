@@ -3732,7 +3732,7 @@
           "tag": "Aggiungi etichetta",
           "move": "Sposta nella cartella",
           "field": "Imposta campo",
-          "field_text": "Imposta campo dal testo",
+          "fieldText": "Imposta campo dal testo",
           "payment": "Leggi i dati di pagamento"
         },
         "fieldRegex": "Espressione regolare",

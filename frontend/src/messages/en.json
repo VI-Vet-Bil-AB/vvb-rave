@@ -3732,7 +3732,7 @@
           "tag": "Add tag",
           "move": "Move to folder",
           "field": "Set field",
-          "field_text": "Set field from text",
+          "fieldText": "Set field from text",
           "payment": "Read payment details"
         },
         "fieldRegex": "Regular expression",

@@ -98,7 +98,7 @@ function ActionRow({ a, onChange, onRemove }: { a: DocRuleAction; onChange: (a: 
       <select className={FIELD} aria-label={t("action")} value={a.kind} onChange={(e) => onChange({ kind: e.target.value })}>
         {ACTIONS.map((k) => (
           <option key={k} value={k}>
-            {t(`act.${k}`)}
+            {t(`act.${k === "field_text" ? "fieldText" : k}`)}
           </option>
         ))}
       </select>

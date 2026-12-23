@@ -3732,7 +3732,7 @@
           "tag": "Lisää tunniste",
           "move": "Siirrä kansioon",
           "field": "Aseta kenttä",
-          "field_text": "Aseta kenttä tekstistä",
+          "fieldText": "Aseta kenttä tekstistä",
           "payment": "Lue maksutiedot"
         },
         "fieldRegex": "Säännöllinen lauseke",

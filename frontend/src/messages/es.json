@@ -3732,7 +3732,7 @@
           "tag": "Añadir etiqueta",
           "move": "Mover a carpeta",
           "field": "Poner campo",
-          "field_text": "Poner campo desde el texto",
+          "fieldText": "Poner campo desde el texto",
           "payment": "Leer datos de pago"
         },
         "fieldRegex": "Expresión regular",

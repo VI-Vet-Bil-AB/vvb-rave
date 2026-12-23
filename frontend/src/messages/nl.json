@@ -3732,7 +3732,7 @@
           "tag": "Label toevoegen",
           "move": "Naar map verplaatsen",
           "field": "Veld instellen",
-          "field_text": "Veld uit de tekst invullen",
+          "fieldText": "Veld uit de tekst invullen",
           "payment": "Betaalgegevens lezen"
         },
         "fieldRegex": "Reguliere expressie",

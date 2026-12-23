@@ -3732,7 +3732,7 @@
           "tag": "Legg til etikett",
           "move": "Flytt til mappe",
           "field": "Sett felt",
-          "field_text": "Sett felt fra teksten",
+          "fieldText": "Sett felt fra teksten",
           "payment": "Les betalingsopplysninger"
         },
         "fieldRegex": "Regulært uttrykk",

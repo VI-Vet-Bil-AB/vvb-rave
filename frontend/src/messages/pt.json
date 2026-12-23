@@ -3732,7 +3732,7 @@
           "tag": "Adicionar marcador",
           "move": "Mover para pasta",
           "field": "Definir campo",
-          "field_text": "Definir campo a partir do texto",
+          "fieldText": "Definir campo a partir do texto",
           "payment": "Ler dados de pagamento"
         },
         "fieldRegex": "Expressão regular",
