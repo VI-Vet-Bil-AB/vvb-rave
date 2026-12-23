@@ -81,7 +81,8 @@ impl Env {
         body.extend_from_slice(format!("\r\n--{boundary}--\r\n").as_bytes());
         let mut req = Request::builder()
             .method("POST")
-            .uri(folder.map_or_else(|| "/api/files".to_string(), |f| format!("/api/files?parent={f}")))
+            // Copies of a content are wanted here (no duplicate check).
+            .uri(folder.map_or_else(|| "/api/files?duplicates=allow".to_string(), |f| format!("/api/files?parent={f}&duplicates=allow")))
             .header("x-requested-with", "XMLHttpRequest")
             .header("content-type", format!("multipart/form-data; boundary={boundary}"));
         for (n, v) in auth_headers(&self.auth.0, &self.auth.1, &self.auth.2) {
