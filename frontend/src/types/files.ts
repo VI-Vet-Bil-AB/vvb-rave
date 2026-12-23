@@ -19,6 +19,8 @@ export type { SearchableCheckBody } from "./generated/SearchableCheckBody";
 export type { SearchableCheckResponse } from "./generated/SearchableCheckResponse";
 export type { SearchableJobsResponse } from "./generated/SearchableJobsResponse";
 export type { SearchableReadAgainResponse } from "./generated/SearchableReadAgainResponse";
+export type { FileTextState } from "./generated/FileTextState";
+export type { FileTextResponse } from "./generated/FileTextResponse";
 export type { ScanFolder } from "./generated/ScanFolder";
 export type { ScanFolderInput } from "./generated/ScanFolderInput";
 export type { FileSourceMessage } from "./generated/FileSourceMessage";

@@ -1,5 +1,5 @@
 import { vi } from "vitest";
-import type { ChatFileGroup, ChatFileItem, FileEntry, ScanFolder, ScanFolderInput, SearchableJob, SearchableScope, ImmichAccountView, ImmichAlbum, ImmichAsset, ImmichMonth, ImmichPerson, ImmichProblem, MailAttachmentGroup, MailAttachmentItem } from "@/types/files";
+import type { ChatFileGroup, ChatFileItem, FileEntry, FileTextResponse, ScanFolder, ScanFolderInput, SearchableJob, SearchableScope, ImmichAccountView, ImmichAlbum, ImmichAsset, ImmichMonth, ImmichPerson, ImmichProblem, MailAttachmentGroup, MailAttachmentItem } from "@/types/files";
 
 /*
  * A small Files server for tests (backend routes/files.rs): folders and
@@ -95,6 +95,8 @@ export interface FilesServerOptions {
   texts?: Record<number, string>;
   /** Thumbnail addresses (after /api, with the query) the server has none for: 415. Every other thumbnail is a small PNG. */
   noThumbs?: (string | RegExp)[];
+  /** What `GET /files/{id}/text` answers, by id (routes/files_text.rs); else the file's `texts` (ready), or none. */
+  fileTexts?: Record<number, Partial<FileTextResponse>>;
   /** Make searchable (routes/files_searchable.rs): the files it is offered on (the OCR on with them, off without). Jobs start running. */
   searchable?: { candidates?: number[]; rereadable?: number[]; ocr?: boolean; jobs?: SearchableJob[] };
   /** An Immich server connected (capability `immich`): its photos, albums and what the key may do. */
@@ -131,7 +133,7 @@ function isThumb(url: URL, path: string): boolean {
 }
 
 
-export function stubFilesServer({ items = [], groups = [], chatGroups, capabilities = ["files"], editorUrl, texts = {}, noThumbs = [], immich, scanFolders = [], searchable = {} }: FilesServerOptions = {}) {
+export function stubFilesServer({ items = [], groups = [], chatGroups, capabilities = ["files"], editorUrl, texts = {}, noThumbs = [], immich, scanFolders = [], searchable = {}, fileTexts = {} }: FilesServerOptions = {}) {
   if (immich && !capabilities.includes("immich")) capabilities = [...capabilities, "immich"];
   const state = { items: items.map((i) => ({ ...i, tags: [...i.tags] })), groups, scanFolders: [...scanFolders], tags: [...TAGS], searchableJobs: [...(searchable.jobs ?? [])] };
   const live = () => state.items.filter((i) => i.trashed_at === null);
@@ -409,6 +411,15 @@ export function stubFilesServer({ items = [], groups = [], chatGroups, capabilit
       const f = state.items.find((i) => i.id === Number(m![1]))!;
       f.trashed_at = null;
       return json(200, f);
+    }
+    m = /^\/files\/(\d+)\/text$/.exec(path);
+    if (m) {
+      const id = Number(m[1]);
+      const text = texts[id];
+      const base: FileTextResponse = text
+        ? { state: "ready", text, truncated: false, total_bytes: new TextEncoder().encode(text).length, version_id: id * 10, version_created_at: 1765000000, reading_again: false }
+        : { state: "none", text: null, truncated: false, total_bytes: 0, version_id: null, version_created_at: null, reading_again: false };
+      return json(200, { ...base, ...fileTexts[id] });
     }
     m = /^\/files\/(\d+)\/versions$/.exec(path);
     if (m) {

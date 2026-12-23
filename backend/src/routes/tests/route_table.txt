@@ -396,6 +396,7 @@ POST /api/files/{id}/shares | restore_sessions csrf auth files | rate - | demo r
 GET /api/files/{id}/sharing | restore_sessions csrf auth files | rate - | demo read
 DELETE /api/files/{id}/tags/{tag_id} | restore_sessions csrf auth files | rate - | demo write
 PUT /api/files/{id}/tags/{tag_id} | restore_sessions csrf auth files | rate - | demo write
+GET /api/files/{id}/text | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/{id}/thumb | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/{id}/versions | restore_sessions csrf auth files | rate - | demo read
 PUT /api/files/{id}/versions/{v}/pin | restore_sessions csrf auth files | rate - | demo write

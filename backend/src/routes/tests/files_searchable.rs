@@ -1,7 +1,7 @@
 //! *Make searchable* on files already in Files (`routes::files_searchable`)
 //! through the router: what it is offered on, a file, a folder job's
 //! summary, stopping and resuming, files it does nothing for, and *Read
-//! the text again*.
+//! the text again*, and a file's read text (`routes::files_text`).
 
 use super::*;
 use crate::files::searchable_job as sj;
@@ -342,4 +342,48 @@ async fn resume_on_a_done_job_needs_failed_files() {
     // It fails again (the worker still does), counted once.
     let job = e.ended(&id).await;
     assert_eq!((job["state"].clone(), job["done"].clone(), job["counts"]["failed"].clone()), (json!("done"), json!(1), json!(1)), "{job}");
+}
+
+/// A file's read text (`GET /api/files/{id}/text`): waiting before the
+/// Files search read it, then the text of the current version (or none
+/// found); the old text while it is read again; nothing for a folder; 404
+/// for a file that is not there.
+#[tokio::test]
+async fn a_files_read_text() {
+    use crate::search::files::Outcome;
+    let e = env(true);
+    let photo = e.upload(None, "receipt.jpg", b"photo of a receipt").await;
+    let blank = e.upload(None, "blank.png", b"blank picture").await;
+    let folder = e.folder(None, "Receipts").await;
+
+    let (status, v) = e.json("GET", &format!("/api/files/{photo}/text"), None).await;
+    assert_eq!((status, v["state"].as_str()), (StatusCode::OK, Some("pending")), "{v}");
+
+    let ix = crate::files::text::Indexer::new(e.services.search_engine.clone(), e.services.db_pool_manager.clone(), e.data.clone(), None);
+    ix.sync(&e.hash, crate::search::files::PRIO_BACKFILL).await.unwrap();
+    let files = e.services.search_engine.open_files_index(&e.hash).unwrap();
+    let sha = |b: &[u8]| crate::files::filter_save::sha256_hex(b);
+    files.set_result(&sha(b"photo of a receipt"), &Outcome::Text("Total 12.50".into())).unwrap();
+    files.set_result(&sha(b"blank picture"), &Outcome::Nothing).unwrap();
+
+    let (_, versions) = e.json("GET", &format!("/api/files/{photo}/versions"), None).await;
+    let current = versions["versions"].as_array().unwrap().iter().find(|v| v["current"] == json!(true)).unwrap().clone();
+    let (_, v) = e.json("GET", &format!("/api/files/{photo}/text"), None).await;
+    assert_eq!(v["state"], "ready", "{v}");
+    assert_eq!(v["text"], "Total 12.50");
+    assert_eq!((v["truncated"].clone(), v["total_bytes"].clone(), v["reading_again"].clone()), (json!(false), json!(11), json!(false)));
+    assert_eq!((v["version_id"].clone(), v["version_created_at"].clone()), (current["id"].clone(), current["created_at"].clone()));
+
+    let (_, v) = e.json("GET", &format!("/api/files/{blank}/text"), None).await;
+    assert_eq!((v["state"].as_str(), v["text"].clone()), (Some("none"), json!(null)), "{v}");
+    let (_, v) = e.json("GET", &format!("/api/files/{folder}/text"), None).await;
+    assert_eq!(v["state"], "none", "{v}");
+    let (status, _) = e.json("GET", "/api/files/9999/text", None).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+
+    // Read again: the text read before until the new one is in.
+    let (status, _) = e.json("POST", "/api/files/searchable/read-again", Some(json!({ "ids": [photo] }))).await;
+    assert_eq!(status, StatusCode::OK);
+    let (_, v) = e.json("GET", &format!("/api/files/{photo}/text"), None).await;
+    assert_eq!((v["state"].as_str(), v["text"].as_str(), v["reading_again"].clone()), (Some("ready"), Some("Total 12.50"), json!(true)), "{v}");
 }

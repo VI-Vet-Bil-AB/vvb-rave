@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Loader2, ScanSearch, ScanText, X } from "lucide-react";
+import { Loader2, ScanText, X } from "lucide-react";
 import { AlertDialog } from "@/components/ui/AlertDialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -62,20 +62,20 @@ export function useReadAgainAction() {
 
 /**
  * The actions for the items listed: *Make searchable* on a file it does
- * something for, on a selection with such a file (or a folder), and *Make
- * scans in this folder searchable* on a folder (asked with or without its
- * subfolders). *Read the text again* on scans and pictures, made
- * searchable or not, with text or not (the OCR runs again). Nothing
- * without the server's OCR.
+ * something for (a scan or picture not made searchable yet: it reads the
+ * text and makes the PDF), on a selection with such a file (or a folder),
+ * and *Make scans in this folder searchable* on a folder (asked with or
+ * without its subfolders). Nothing on a file made searchable before, and
+ * no *Read the text again* here: that is in the file's details (its Text
+ * section). Nothing without the server's OCR.
  */
 export function useMakeSearchable(items: FileEntry[], enabled = true) {
   const t = useTranslations("files.searchable");
   const jobs = useSearchableJobs(enabled);
   const ocr = jobs.data?.ocr ?? false;
   const ids = items.filter((i) => i.kind === "file" && i.trashed_at === null).map((i) => i.id);
-  const { candidates, rereadable } = useSearchableCheck(ids, enabled && ocr);
+  const { candidates } = useSearchableCheck(ids, enabled && ocr);
   const { run } = useStartSearchableJob();
-  const readAgain = useReadAgainAction();
   const [folder, setFolder] = useState<{ id: number | null; name: string } | null>(null);
 
   const icon = <ScanText className="size-4" />;
@@ -89,15 +89,8 @@ export function useMakeSearchable(items: FileEntry[], enabled = true) {
     if (!ocr || !selected.some((i) => candidates.has(i.id) || i.kind === "folder")) return null;
     return { key: "searchable", label: t("make"), icon, onSelect: () => run({ kind: "files", ids: selected.map((i) => i.id) }) };
   };
-  const readIcon = <ScanSearch className="size-4" />;
-  const readAgainAction = (item: FileEntry): FileAction | null =>
-    ocr && rereadable.has(item.id) ? { key: "read-again", label: t("readAgain"), icon: readIcon, onSelect: () => readAgain.run([item.id]) } : null;
-  const selectionReadAgainAction = (selected: FileEntry[]): FileAction | null => {
-    const ids = selected.filter((i) => rereadable.has(i.id)).map((i) => i.id);
-    return ocr && ids.length > 0 ? { key: "read-again", label: t("readAgain"), icon: readIcon, onSelect: () => readAgain.run(ids) } : null;
-  };
   const dialog = folder && <FolderQuestion folder={folder} onClose={() => setFolder(null)} />;
-  return { candidates, rereadable, fileAction, folderAction, selectionAction, readAgainAction, selectionReadAgainAction, dialog };
+  return { candidates, fileAction, folderAction, selectionAction, dialog };
 }
 
 /** *Make scans in this folder searchable*: with its subfolders or not. */
