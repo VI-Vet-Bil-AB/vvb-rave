@@ -679,7 +679,9 @@ pub async fn marks(
         for r in &rows {
             if marked.contains(&r.id) {
                 seen.push(r.id);
-            } else if !r.is_folder() && r.created_at > since.unwrap_or(0) {
+            } else if !r.is_folder() && r.created_at >= since.unwrap_or(0) {
+                // Whole seconds: one added in the second of the sign-in is new
+                // (as in `fdb::files_created_since`).
                 new.push(r.id);
             }
         }

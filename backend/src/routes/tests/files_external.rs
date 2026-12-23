@@ -448,6 +448,14 @@ async fn allowed_tags_new_files_and_seen() {
         conn.execute("UPDATE files SET created_at = 1 WHERE id = ?1", [old]).unwrap();
     }
     let fresh = e.upload(Some(folder), "new.pdf", b"new").await;
+    // Times are whole seconds: one added in the second of the last sign-in
+    // is new, not missed.
+    let at: i64 = rusqlite::Connection::open(std::path::Path::new(&e.t.data).join(&e.alice_hash).join("db.sqlite"))
+        .unwrap()
+        .query_row("SELECT created_at FROM files WHERE id = ?1", [fresh], |r| r.get(0))
+        .unwrap();
+    let i = id.clone();
+    e.server(move |c| c.execute("UPDATE external_users SET previous_login_at = ?2 WHERE id = ?1", rusqlite::params![i, at]).map_err(|e| e.to_string())).await;
     let (_, v) = e.json(Some(&guest), "GET", &format!("/api/files/shared-with-me/{share}/new"), None).await;
     let names: Vec<&str> = v["items"].as_array().unwrap().iter().map(|i| i["name"].as_str().unwrap()).collect();
     assert_eq!(names, vec!["new.pdf"]);
