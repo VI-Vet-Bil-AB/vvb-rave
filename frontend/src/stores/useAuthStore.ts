@@ -43,6 +43,8 @@ export interface Account {
   mustChangePassword?: boolean;
   /** Provider ID when this session signed in through SSO, for provider re-confirmation. */
   ssoProvider?: string | null;
+  /** A person outside Rave: sees only the files shared with them (the /guest page). */
+  external?: boolean;
 }
 
 interface AuthState {

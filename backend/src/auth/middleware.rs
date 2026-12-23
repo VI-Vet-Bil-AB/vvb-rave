@@ -122,6 +122,13 @@ pub async fn restore_sessions(req: Request, next: Next) -> Response {
         for (account_id, token) in extract_all_session_cookies(&req) {
             let Some(saved) = store.peek_persisted(&browser_id, &account_id, &token) else { continue };
             let keep = match (&config, &server_db) {
+                (Some(c), Some(sdb))
+                    if matches!(saved.auth_method, crate::auth::session::AuthMethod::External | crate::auth::session::AuthMethod::ExternalListener) =>
+                {
+                    external_restorable(c, sdb, &saved).await
+                }
+                // A user hash only an external account has, without its sign-in method.
+                _ if crate::files::external::is_external_hash(&saved.user_hash) => false,
                 (Some(c), Some(sdb)) => restorable(c, sdb, &saved).await,
                 _ => false,
             };
@@ -133,7 +140,12 @@ pub async fn restore_sessions(req: Request, next: Next) -> Response {
             let disabled = db.as_ref().is_some_and(|db| db.flags().is_disabled(&saved.email));
             let marker_ok = saved.auth_method != crate::auth::session::AuthMethod::Oidc
                 || crate::auth::oidc::parse_mail_secret(&saved.password).is_some();
-            let local_blocked = if saved.auth_method == crate::auth::session::AuthMethod::Oidc {
+            // SSO-only sign-in is for mailbox users: people outside Rave
+            // (`files::external`) have no SSO and keep signing in with a password.
+            let local_blocked = if matches!(
+                saved.auth_method,
+                crate::auth::session::AuthMethod::Oidc | crate::auth::session::AuthMethod::External | crate::auth::session::AuthMethod::ExternalListener
+            ) {
                 false
             } else {
                 let active = match sso_only_active {
@@ -180,6 +192,34 @@ pub async fn restore_sessions(req: Request, next: Next) -> Response {
         }
     }
     next.run(req).await
+}
+
+/// Whether a persisted session of a person outside Rave may come back: the
+/// feature is on and the account can still be used (`files::external::usable`).
+/// Whether a session of a person outside Rave began longer ago than they may
+/// stay signed in (`FILES_EXTERNAL_MAX_HOURS`), however active since.
+fn external_too_old(config: &crate::config::AppConfig, created_ms: i64) -> bool {
+    too_old(config.files_external_max_hours, created_ms)
+}
+
+fn too_old(max_hours: u64, created_ms: i64) -> bool {
+    let max_ms = i64::try_from(max_hours).unwrap_or(i64::MAX / 2).saturating_mul(3_600_000);
+    chrono::Utc::now().timestamp_millis().saturating_sub(created_ms) > max_ms
+}
+
+async fn external_restorable(
+    config: &crate::config::AppConfig,
+    server_db: &crate::db::server::ServerDb,
+    saved: &crate::auth::session_persist::PersistedSession,
+) -> bool {
+    let Some(id) = crate::files::external::id_of(&saved.user_hash).map(str::to_string) else { return false };
+    if !config.files_external_on() || external_too_old(config, saved.created_at) {
+        return false;
+    }
+    let (email, created) = (saved.email.clone(), saved.created_at / 1000);
+    crate::db::server::with_server_db(server_db, move |c| crate::files::external::usable(c, &id))
+        .await
+        .is_ok_and(|u| u.is_ok_and(|u| u.email == email && u.password_set_at.unwrap_or(0) <= created))
 }
 
 /// Whether a persisted session may come back: its data directory is the one
@@ -247,7 +287,9 @@ pub(crate) fn session_from_headers(
     }
     let browser_id = cookie_value_from_headers(headers, BROWSER_COOKIE)?;
     let token = cookie_value_from_headers(headers, &format!("rav_session_{account_id}"))?;
-    store.get_account_session(&browser_id, account_id, &token)
+    // Never a person outside Rave: the routes that look sessions up this
+    // way (linking SSO) are not for them.
+    store.get_account_session(&browser_id, account_id, &token).filter(|s| !s.is_external())
 }
 
 fn extract_active_account_header(req: &Request) -> Option<String> {
@@ -351,6 +393,25 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
         None => return account_expired(&account_id),
     };
 
+    // A person outside Rave: only the routes `external_scope` lists, and only
+    // while the account may still be used (checked on every request, so
+    // disabling or removing it ends its sessions at once). Nothing below is
+    // for them.
+    let on_listener = req.extensions().get::<crate::auth::external_scope::ExternalListener>().is_some();
+    if session.is_external() {
+        let facts = external_request_facts(&req);
+        if let Err(resp) = external_session_verdict(facts, &store, &session).await {
+            return resp;
+        }
+        req.extensions_mut().insert(session);
+        return next.run(req).await;
+    }
+    // Only people outside Rave on their own listener (whose cookies are kept
+    // apart from the main one's anyway).
+    if on_listener {
+        return unauthorized();
+    }
+
     // An OIDC session must hold Rave's sealed session marker and its link and
     // provider must still exist and be enabled. Drop one that does not (for
     // example a persisted session without the marker), and re-check the link
@@ -398,6 +459,86 @@ async fn guard(mut req: Request, next: Next, allow_password_change: bool) -> Res
     req.extensions_mut().insert(session);
 
     next.run(req).await
+}
+
+fn external_not_allowed() -> Response {
+    let body = serde_json::json!({
+        "error": {
+            "code": crate::error::codes::EXTERNAL_NOT_ALLOWED,
+            "message": "Not available to people outside Rave",
+            "status": 403,
+        }
+    });
+    (StatusCode::FORBIDDEN, [("content-type", "application/json")], body.to_string()).into_response()
+}
+
+/// The checks for an external session (`crate::files::external`): the
+/// feature is on, the route is one `external_scope` allows (default deny:
+/// no matched route, no entry), and the account can still be used. A
+/// session whose account cannot is signed out.
+/// What [`external_session_verdict`] needs from the request (read before any
+/// await: a request is not held across one).
+struct ExternalFacts {
+    /// They may sign in and use sessions on this listener.
+    on: bool,
+    /// The request came in on their own listener (`FILES_EXTERNAL_BIND`).
+    on_listener: bool,
+    route_ok: bool,
+    /// The longest they may stay signed in (`FILES_EXTERNAL_MAX_HOURS`).
+    max_hours: u64,
+    server_db: Option<Arc<crate::db::server::ServerDb>>,
+}
+
+fn external_request_facts(req: &Request) -> ExternalFacts {
+    let on_listener = req.extensions().get::<crate::auth::external_scope::ExternalListener>().is_some();
+    let config = req.extensions().get::<Arc<crate::config::AppConfig>>();
+    let on = config.is_some_and(|c| c.files_external_signin_on(on_listener));
+    let matched = req.extensions().get::<axum::extract::MatchedPath>().map(|m| m.as_str().to_string());
+    let route_ok = matched.is_some_and(|m| super::external_scope::allowed(req.method(), &m));
+    let server_db = req.extensions().get::<Arc<crate::db::server::ServerDb>>().cloned();
+    let max_hours = config.map_or(crate::config::DEFAULT_EXTERNAL_MAX_HOURS, |c| c.files_external_max_hours);
+    ExternalFacts { on, on_listener, route_ok, max_hours, server_db }
+}
+
+async fn external_session_verdict(
+    facts: ExternalFacts,
+    store: &SessionStore,
+    session: &crate::auth::session::AccountSession,
+) -> Result<(), Response> {
+    use crate::auth::session::AuthMethod;
+    // A session belongs to the listener it was signed in on: one from the
+    // other listener is not taken (and not ended either: it is still good
+    // where it belongs).
+    let wanted = if facts.on_listener { AuthMethod::ExternalListener } else { AuthMethod::External };
+    if session.auth_method != wanted && matches!(session.auth_method, AuthMethod::External | AuthMethod::ExternalListener) {
+        return Err(account_expired(&session.account_id));
+    }
+    let old = too_old(facts.max_hours, session.created_at);
+    let id = crate::files::external::id_of(&session.user_hash).map(str::to_string);
+    let (true, Some(id), true, false) = (facts.on, id, session.auth_method == wanted, old) else {
+        store.remove_account(&session.account_id);
+        return Err(account_expired(&session.account_id));
+    };
+    if !facts.route_ok {
+        return Err(external_not_allowed());
+    }
+    let Some(server_db) = facts.server_db else {
+        return Err(service_unavailable());
+    };
+    let (email, created) = (session.email.clone(), session.created_at / 1000);
+    match crate::db::server::with_server_db(&server_db, move |c| crate::files::external::usable(c, &id)).await {
+        // A session from before the password was last set (changed, or chosen
+        // again from a new link) is over.
+        Ok(Ok(user)) if user.email == email && user.password_set_at.unwrap_or(0) <= created => Ok(()),
+        Ok(_) => {
+            store.remove_account(&session.account_id);
+            Err(account_expired(&session.account_id))
+        }
+        Err(e) => {
+            tracing::error!(error = %e, "Could not check an external session");
+            Err(service_unavailable())
+        }
+    }
 }
 
 /// An OIDC browser session stays valid only while its link still points to

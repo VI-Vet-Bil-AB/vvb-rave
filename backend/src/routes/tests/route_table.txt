@@ -15,6 +15,10 @@ GET /api/activity | restore_sessions csrf auth | rate - | demo read
 GET /api/activity/sources | restore_sessions csrf auth | rate - | demo read
 GET /api/activity/{id}/messages | restore_sessions csrf auth | rate - | demo read
 GET /api/admin/exports/{token} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+GET /api/admin/external-users | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo read
+DELETE /api/admin/external-users/{id} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+POST /api/admin/external-users/{id}/disable | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
+POST /api/admin/external-users/{id}/enable | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 GET /api/admin/invitations | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 POST /api/admin/invitations | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
 DELETE /api/admin/invitations/{id} | restore_sessions csrf auth admin two_step_session recent_auth | rate - | demo refused
@@ -70,6 +74,9 @@ DELETE /api/admin/users/{login}/sso-links/{provider} | restore_sessions csrf aut
 GET /api/auth/accounts | restore_sessions | rate - | demo read
 DELETE /api/auth/accounts/{id} | restore_sessions csrf | rate - | demo write
 POST /api/auth/demo | restore_sessions csrf | rate 4 | demo write
+POST /api/auth/external/invitation | restore_sessions csrf | rate 4 | demo refused
+POST /api/auth/external/login | restore_sessions csrf | rate 4 | demo refused
+POST /api/auth/external/onboard | restore_sessions csrf | rate 4 | demo refused
 GET /api/auth/invitations/{token} | restore_sessions public_file | rate 19 | demo read
 GET /api/auth/invitations/{token}/start | restore_sessions public_file | rate 19 | demo read
 POST /api/auth/login | restore_sessions csrf | rate 4 | demo refused
@@ -273,6 +280,8 @@ DELETE /api/drafts/{uuid}/attachments/{attachment_id} | restore_sessions csrf au
 GET /api/drafts/{uuid}/attachments/{attachment_id}/content | restore_sessions csrf auth | rate - | demo read
 POST /api/export/mbox | restore_sessions csrf auth | rate - | demo refused
 GET /api/export/mbox/{token} | restore_sessions csrf auth | rate - | demo refused
+GET /api/external/me | restore_sessions csrf auth | rate - | demo read
+POST /api/external/password | restore_sessions csrf auth | rate 4 | demo refused
 GET /api/fetch-accounts | restore_sessions csrf auth | rate - | demo read
 POST /api/fetch-accounts | restore_sessions csrf auth | rate - | demo refused
 GET /api/fetch-accounts/autoconfig | restore_sessions csrf auth | rate - | demo refused
@@ -310,6 +319,11 @@ PUT /api/files/document-rules/order | restore_sessions csrf auth files | rate - 
 DELETE /api/files/document-rules/{id} | restore_sessions csrf auth files | rate - | demo refused
 PUT /api/files/document-rules/{id} | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/documents/bulk | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/external-people | restore_sessions csrf auth files | rate - | demo read
+DELETE /api/files/external-people/{id} | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/external-people/{id}/disable | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/external-people/{id}/enable | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/external-people/{id}/resend | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/folders | restore_sessions csrf auth files | rate - | demo write cap files 300
 GET /api/files/import | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/import/drive | restore_sessions csrf auth files | rate - | demo refused
@@ -335,7 +349,13 @@ PUT /api/files/settings | restore_sessions csrf auth files | rate - | demo refus
 GET /api/files/shared-with-me | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share} | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/content | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/marks | restore_sessions csrf auth files | rate - | demo read
+GET /api/files/shared-with-me/{share}/new | restore_sessions csrf auth files | rate - | demo read
+POST /api/files/shared-with-me/{share}/seen | restore_sessions csrf auth files | rate - | demo refused
+DELETE /api/files/shared-with-me/{share}/tags/{tag} | restore_sessions csrf auth files | rate - | demo refused
+PUT /api/files/shared-with-me/{share}/tags/{tag} | restore_sessions csrf auth files | rate - | demo refused
 DELETE /api/files/shares/{share} | restore_sessions csrf auth files | rate - | demo refused
+PUT /api/files/shares/{share}/tags | restore_sessions csrf auth files | rate - | demo refused
 GET /api/files/sharing | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/sources/chat-files | restore_sessions csrf auth files | rate - | demo read
 POST /api/files/sources/chat-files/save | restore_sessions csrf auth files | rate - | demo refused
@@ -362,6 +382,7 @@ PUT /api/files/{id}/content | restore_sessions csrf auth files | rate - | demo r
 GET /api/files/{id}/document | restore_sessions csrf auth files | rate - | demo read
 PATCH /api/files/{id}/document | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/document/read-date | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/{id}/external-shares | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/image-edit | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/links | restore_sessions csrf auth files | rate - | demo refused
 POST /api/files/{id}/notes | restore_sessions csrf auth files | rate - | demo refused
@@ -663,6 +684,8 @@ GET /api/ws | restore_sessions | rate - | demo read
 ANY /dav | - | rate - | demo read / changes refused
 ANY /dav/ | - | rate - | demo read / changes refused
 ANY /dav/{*rest} | - | rate - | demo read / changes refused
+GET /guest | public_file | rate - | demo read
+GET /guest/ | public_file | rate - | demo read
 GET /mail | - | rate - | demo read
 GET /mail/ | - | rate - | demo read
 GET /onboarding | public_file | rate - | demo read

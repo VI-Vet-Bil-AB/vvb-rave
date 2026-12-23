@@ -167,6 +167,8 @@ pub async fn ws_handler(
             tokens
                 .iter()
                 .any(|(id, token)| id == &a.account_id && store.get_account_session(&browser_id, id, token).is_some())
+                // No events for people outside Rave (`files::external`).
+                && !a.is_external()
                 && !flags.must_change(&a.email)
                 && !flags.is_disabled(&a.email)
                 && !db_pool_manager.gate().is_closed(&a.user_hash)

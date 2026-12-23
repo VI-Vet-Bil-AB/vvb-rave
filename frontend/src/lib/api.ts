@@ -23,6 +23,7 @@ interface AccountsResponse {
     isAdmin?: boolean;
     mustChangePassword?: boolean;
     ssoProvider?: string | null;
+    external?: boolean;
   }>;
   browserSessionExpired?: boolean;
 }
@@ -62,7 +63,10 @@ function handleUnauthorized(status: number, wasLoggedIn: boolean): void {
   fetchAccounts()
     .then((data) => {
       if (data.accounts.length === 0) {
-        window.location.assign(`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/`);
+        // People outside Rave sign in again on their own page.
+        const base = process.env.NEXT_PUBLIC_BASE_PATH || "";
+        const guest = window.location.pathname.replace(/\/$/, "").endsWith("/guest");
+        window.location.assign(guest ? `${base}/guest` : `${base}/`);
       }
     })
     .catch(() => {})

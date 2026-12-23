@@ -2222,6 +2222,16 @@
         "label": "Dokumentregler",
         "description": "Sätt fält, etiketter eller flytta nya filer automatiskt",
         "keywords": "paperless, regler, automatiskt, matchning, arbetsflöde, faktura, kvitto"
+      },
+      "externalPeople": {
+        "label": "Personer utanför Rave",
+        "description": "Personer du delat filer med via e-postadress: åtkomst, senaste inloggning, stäng av eller ta bort",
+        "keywords": "extern, utanför, bokförare, redovisning, gäst, dela med någon utanför, external, outside, bookkeeper, guest"
+      },
+      "adminExternalUsers": {
+        "label": "Personer utanför Rave (alla)",
+        "description": "Alla konton för bara Filer som användare skapat; spärra eller radera",
+        "keywords": "extern, utanför, gäst, bokförare, dela med någon utanför, external, outside, guest"
       }
     },
     "mailbox": {
@@ -5024,7 +5034,14 @@
       "filesRetained": "Ett bevarandelås behåller detta till {detail}: det kan inte raderas eller flyttas ut ur sin mapp innan dess.",
       "filesRetentionFolderOnly": "Bara en mapp kan behålla sina filer i ett antal år.",
       "docNameTaken": "”{detail}” finns redan i listan.",
-      "docAsnTaken": "Det ASN:et finns redan på ”{detail}”."
+      "docAsnTaken": "Det ASN:et finns redan på ”{detail}”.",
+      "externalIsUser": "Adressen har en brevlåda här. Dela med den som användare i stället.",
+      "externalLimit": "Du har delat med så många personer utanför Rave som går.",
+      "externalAccountDisabled": "Kontot är avstängt. Fråga personen som delade med dig.",
+      "externalInviteInvalid": "Länken fungerar inte längre. Be om en ny.",
+      "externalBadPassword": "Lösenordet måste vara 10 till 256 tecken.",
+      "externalMixedBrowser": "Webbläsaren är inloggad med en annan sorts konto. Logga ut från det först, eller använd en annan webbläsare.",
+      "externalMailFailed": "Mejlet kunde inte skickas."
     }
   },
   "compose": {
@@ -5648,7 +5665,8 @@
     "ssoRedirecting": "Omdirigerar till din identitetsleverantör…",
     "ssoSignedOutDescription": "Logga in igen med din identitetsleverantör för att fortsätta.",
     "ssoOnlyDescription": "Endast enkel inloggning är tillåten på den här servern. Fortsätt med din identitetsleverantör för att logga in.",
-    "ssoNoProvider": "Ingen SSO-leverantör är tillgänglig på den här servern."
+    "ssoNoProvider": "Ingen SSO-leverantör är tillgänglig på den här servern.",
+    "guestLink": "Inbjuden att se delade filer? Logga in här"
   },
   "calendar": {
     "title": "Kalender",
@@ -7686,6 +7704,71 @@
       "keep": "Behåll",
       "clear": "Rensa",
       "apply": "Verkställ"
+    },
+    "external": {
+      "title": "Dela med någon utanför Rave",
+      "hint": "De får ett mejl med en länk för att välja lösenord och ser sedan det du delar här, bara läsbart. Inget annat i Rave.",
+      "name": "Namn",
+      "email": "E-postadress",
+      "invite": "Dela",
+      "invited": "Delat med {email}. Ett mejl är på väg.",
+      "notSent": "Delat med {email}, men mejlet kunde inte skickas. Prova Skicka länken igen under Inställningar → Delning.",
+      "stopSharing": "Sluta dela",
+      "tagsMaySet": "Taggar de får sätta:",
+      "status": {
+        "invited": "Inbjuden",
+        "active": "Aktiv",
+        "off": "Avstängd",
+        "disabled": "Spärrad av en administratör"
+      },
+      "peopleTitle": "Personer utanför Rave",
+      "peopleHint": "Personer du delat filer med via e-postadress. De loggar in med eget lösenord och ser bara det du delar med dem.",
+      "nobody": "Du har inte delat filer med någon utanför Rave. Använd Dela… i Filer.",
+      "lastSignIn": "Senast inloggad {date}",
+      "neverSignedIn": "Aldrig inloggad",
+      "noShares": "Ser inget av ditt just nu",
+      "sees": "Ser: {items}",
+      "gone": "(borttagen)",
+      "activity": "Aktivitet",
+      "events": {
+        "invited": "Inbjuden",
+        "onboarded": "Valde lösenord",
+        "signIn": "Loggade in",
+        "download": "Laddade ner",
+        "tagAdded": "Lade till en tagg",
+        "tagRemoved": "Tog bort en tagg",
+        "disabled": "Avstängd",
+        "enabled": "Påslagen",
+        "resent": "Länken skickad igen",
+        "passwordChanged": "Bytte lösenord",
+        "adminDisabled": "Spärrad av en administratör",
+        "adminEnabled": "Spärren hävd av en administratör"
+      },
+      "turnOn": "Slå på",
+      "turnOff": "Stäng av",
+      "resend": "Skicka länken igen",
+      "resendHint": "En ny länk för att välja lösenord, även vid glömt lösenord. Tidigare länkar slutar fungera.",
+      "remove": "Ta bort",
+      "removeConfirm": "Ta bort {name}? Allt du delar med personen upphör, och kontot försvinner när ingen annan delar med hen.",
+      "done": {
+        "disable": "{email} är avstängd",
+        "enable": "{email} är påslagen",
+        "resend": "En ny länk är på väg till {email}",
+        "remove": "{email} borttagen"
+      },
+      "admin": {
+        "hint": "Konton för bara Filer som användare skapat genom att dela med en e-postadress. Spärrar du ett kan personen inte logga in hos någon användare.",
+        "invitedBy": "Delat av {who} · {count, plural, one {# delning} other {# delningar}}",
+        "enable": "Häv spärr",
+        "disable": "Spärra",
+        "delete": "Radera",
+        "deleteConfirm": "Radera {email}? Delningarna och kontot försvinner för alla användare.",
+        "done": {
+          "disable": "Spärrad",
+          "enable": "Spärren hävd",
+          "delete": "Raderad"
+        }
+      }
     }
   },
   "imageMenu": {
@@ -8363,5 +8446,59 @@
     "noSubject": "(inget ämne)",
     "movedTo": "Flyttat till {folder}",
     "confirmDeleteForever": "Radera för gott? Det går inte att ångra."
+  },
+  "guest": {
+    "filesTitle": "Delade filer",
+    "settings": "Inställningar",
+    "signOut": "Logga ut",
+    "signedOut": "Du är utloggad.",
+    "sharedWithYou": "Delat med dig",
+    "lastVisit": "Ditt senaste besök: {when}",
+    "firstVisit": "Välkommen! Allt här är nytt för dig.",
+    "nothingShared": "Inget är delat med dig just nu.",
+    "sharedBy": "från {who}",
+    "back": "Tillbaka",
+    "path": "Plats",
+    "newSinceLastVisit": "Nytt sedan senaste besöket",
+    "markAllSeen": "Markera alla som sedda",
+    "nothingNew": "Inget nytt sedan ditt senaste besök.",
+    "emptyFolder": "Mappen är tom.",
+    "new": "Ny",
+    "addTag": "Lägg till taggen {tag}",
+    "removeTag": "Ta bort taggen {tag}",
+    "markSeen": "Markera som sedd",
+    "markUnseen": "Markera som inte sedd",
+    "download": "Ladda ner",
+    "language": "Språk",
+    "theme": "Tema",
+    "themeAuto": "Samma som enheten",
+    "themeLight": "Ljust",
+    "themeDark": "Mörkt",
+    "changePassword": "Byt lösenord",
+    "changePasswordHint": "Andra webbläsare där du är inloggad loggas ut.",
+    "currentPassword": "Nuvarande lösenord",
+    "newPassword": "Nytt lösenord",
+    "repeatPassword": "Upprepa lösenordet",
+    "passwordTooShort": "Minst {min} tecken.",
+    "passwordsDiffer": "Lösenorden är inte likadana.",
+    "passwordChanged": "Ditt lösenord är bytt.",
+    "signInTitle": "Delade filer",
+    "signInHint": "Logga in med e-postadressen filerna delades med och lösenordet du valde.",
+    "email": "E-postadress",
+    "password": "Lösenord",
+    "signIn": "Logga in",
+    "forgot": "Glömt lösenordet? Be personen som delade med dig att skicka länken igen.",
+    "linkInvalidTitle": "Länken fungerar inte",
+    "linkInvalid": "Den är redan använd, har gått ut eller har ersatts av en nyare. Be personen som delade med dig att skicka den igen.",
+    "goSignIn": "Till inloggningen",
+    "welcome": "Välkommen, {name}",
+    "invitedBy": "{who} har delat filer med dig ({email}). Välj ett lösenord för att se dem.",
+    "newPasswordAgain": "Välj ett nytt lösenord",
+    "choosePassword": "Välj ett lösenord",
+    "setPassword": "Spara och logga in",
+    "passwordSetSignIn": "Ditt lösenord är sparat. Logga in för att se dina filer.",
+    "mailboxTitle": "Du är inloggad i e-posten",
+    "mailboxHint": "Den här webbläsaren är inloggad i en brevlåda. Logga ut från den först, eller använd en annan webbläsare, för att se filer som delats med dig.",
+    "openMail": "Öppna e-posten"
   }
 }

@@ -123,6 +123,24 @@ notifications, no passkeys, no Android app; see the table above). Two ways to ht
   in [Cloudflare Tunnel or an open port](#cloudflare-tunnel-or-an-open-port). The NetBird login it
   can put in front is a login page in front of Rave, with the same catch noted there.
 
+## Only the page for people outside Rave
+
+To let someone outside your VPN at files you share (a bookkeeper, say) without putting Rave on
+the internet, give [people outside Rave](files.md#people-outside-rave) a port of their own
+(`FILES_EXTERNAL_BIND=0.0.0.0:3012`, `FILES_EXTERNAL_URL=https://files.example.com`) and expose
+only that one: with NetBird's reverse proxy `netbird expose 3012` (or *Expose service* for port
+3012 in the dashboard; limit who may reach it there, by country for instance), or a reverse proxy
+of your own for `files.example.com` forwarding to `127.0.0.1:3012`. Rave's own port stays inside
+the VPN. That port serves only their page, sign-in and the files shared with them; every other
+route of Rave is absent there.
+
+Their sign-in limits and wrong-password lockouts go by the client's address. Behind a proxy that
+is the proxy's own address unless it is in `TRUSTED_PROXIES` (and the proxy sends
+`X-Forwarded-For`, or a header named in `CLIENT_IP_HEADER`): without that, everyone reaching
+the port counts as one address, so a stranger's wrong passwords lock the bookkeeper out too. List
+only the proxy's own address there (with NetBird, the address its proxy connects from), not a
+whole range: every address listed may claim any client address, on Rave's own port as well.
+
 ## WireGuard or the router's VPN
 
 Plain WireGuard, or the VPN server many routers have, gives the phone access to your network. It

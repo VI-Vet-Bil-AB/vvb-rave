@@ -34,6 +34,13 @@ pub enum AuthMethod {
     /// administrator's explicit "trusted for administrator two-step" option;
     /// an untrusted SSO administrator still steps up with a local factor.
     Oidc,
+    /// A person outside Rave (`crate::files::external`): an email address
+    /// and a password checked by Rave itself, no mailbox. Such a session
+    /// reaches only the routes `auth::external_scope` allows.
+    External,
+    /// The same, signed in on their own listener (`FILES_EXTERNAL_BIND`):
+    /// valid only there, as [`AuthMethod::External`] only on the main one.
+    ExternalListener,
 }
 
 impl AuthMethod {
@@ -46,7 +53,7 @@ impl AuthMethod {
             AuthMethod::Password => false,
             AuthMethod::PasswordTotp | AuthMethod::PasswordPasskey => true,
             AuthMethod::Passkey => passkey_only,
-            AuthMethod::Oidc => false,
+            AuthMethod::Oidc | AuthMethod::External | AuthMethod::ExternalListener => false,
         }
     }
 }
@@ -123,6 +130,12 @@ impl AccountSession {
             || self.local_step_up.is_some_and(|method| method.is_two_step(passkey_only))
     }
 
+    /// Whether this is a session of a person outside Rave (by how it was
+    /// signed in, or by its user hash, which no mailbox user can have).
+    pub fn is_external(&self) -> bool {
+        matches!(self.auth_method, AuthMethod::External | AuthMethod::ExternalListener) || crate::files::external::is_external_hash(&self.user_hash)
+    }
+
     /// Whether an AI agent acts through this session (an MCP tool call), not
     /// the user: such actions are not taken as the user's habits (#89).
     pub fn is_agent(&self) -> bool {
@@ -191,11 +204,16 @@ pub struct SessionStore {
     account_to_session: Arc<DashMap<AccountId, SessionId>>,
     account_to_browser: Arc<DashMap<AccountId, BrowserId>>,
     timeout: Duration,
+    /// The idle timeout of people outside Rave (`FILES_EXTERNAL_IDLE_MINUTES`).
+    external_timeout: Duration,
     /// Encrypted on-disk copies of sessions (SESSION_PERSIST), see session_persist.rs.
     persist: Option<Arc<SessionPersist>>,
     /// When each persisted session's file was last touched (throttles disk writes).
     persist_touched: Arc<DashMap<SessionId, Instant>>,
 }
+
+/// The idle timeout of people outside Rave unless configured.
+pub const DEFAULT_EXTERNAL_IDLE: Duration = Duration::from_secs(30 * 60);
 
 /// Persisted sessions record activity on disk at most this often.
 const PERSIST_TOUCH_INTERVAL: Duration = Duration::from_secs(300);
@@ -208,6 +226,7 @@ impl SessionStore {
             account_to_session: Arc::new(DashMap::new()),
             account_to_browser: Arc::new(DashMap::new()),
             timeout,
+            external_timeout: DEFAULT_EXTERNAL_IDLE,
             persist: None,
             persist_touched: Arc::new(DashMap::new()),
         }
@@ -216,6 +235,18 @@ impl SessionStore {
     /// Whether sessions are persisted (restore attempts are pointless otherwise).
     pub fn persists(&self) -> bool {
         self.persist.is_some()
+    }
+
+    /// The idle timeout for people outside Rave (`files::external`).
+    pub fn with_external_timeout(mut self, idle: Duration) -> Self {
+        self.external_timeout = idle;
+        self
+    }
+
+    /// How long a session may sit unused: its own override, else the
+    /// shorter one of people outside Rave, else the server's.
+    fn timeout_for(&self, s: &AccountSession) -> Duration {
+        s.timeout_override.unwrap_or(if s.is_external() { self.external_timeout } else { self.timeout })
     }
 
     /// Keep encrypted copies of sessions on disk so they survive a restart.
@@ -265,6 +296,18 @@ impl SessionStore {
         self.restore_unless(browser_id, account_id, token, |_| false)
     }
 
+    /// A saved session, unless idle longer than its kind may be (people
+    /// outside Rave: their own, shorter timeout, also across a restart).
+    fn load_persisted(&self, p: &SessionPersist, token: &str) -> Option<PersistedSession> {
+        let saved = p.load(token, self.timeout)?;
+        let external = matches!(saved.auth_method, AuthMethod::External | AuthMethod::ExternalListener)
+            || crate::files::external::is_external_hash(&saved.user_hash);
+        if external && self.external_timeout < self.timeout {
+            return p.load(token, self.external_timeout);
+        }
+        Some(saved)
+    }
+
     /// What was saved of a session that is not in memory (after a restart),
     /// if its browser and account match, without restoring it: so the caller
     /// can look things up (asynchronously) before deciding with
@@ -273,7 +316,7 @@ impl SessionStore {
         if self.account_to_session.contains_key(account_id) {
             return None;
         }
-        let saved = self.persist.as_ref()?.load(token, self.timeout)?;
+        let saved = self.load_persisted(self.persist.as_ref()?, token)?;
         (saved.browser_id == browser_id && saved.account_id == account_id).then_some(saved)
     }
 
@@ -291,7 +334,7 @@ impl SessionStore {
             return true;
         }
         let Some(p) = &self.persist else { return false };
-        let Some(saved) = p.load(token, self.timeout) else { return false };
+        let Some(saved) = self.load_persisted(p, token) else { return false };
         if saved.browser_id != browser_id || saved.account_id != account_id {
             return false;
         }
@@ -360,6 +403,30 @@ impl SessionStore {
         imap: ServerEndpoint,
         smtp: ServerEndpoint,
     ) -> (SessionId, AccountId) {
+        self.add_account_with_method(browser_id, (email, password, user_hash), imap, smtp, AuthMethod::Password)
+    }
+
+    /// A session of a person outside Rave (`crate::files::external`): no
+    /// password kept, no mail server, [`AuthMethod::External`] from the start
+    /// (also in its persisted copy).
+    /// `on_listener`: signed in on their own listener ([`AuthMethod::ExternalListener`]).
+    pub fn add_external_account(&self, browser_id: &str, email: String, user_hash: String, on_listener: bool) -> (SessionId, AccountId) {
+        debug_assert!(crate::files::external::is_external_hash(&user_hash));
+        let none = || ServerEndpoint { host: String::new(), port: 0, tls: true };
+        let method = if on_listener { AuthMethod::ExternalListener } else { AuthMethod::External };
+        self.add_account_with_method(browser_id, (email, String::new(), user_hash), none(), none(), method)
+    }
+
+    /// `who`: (email, password, user hash).
+    fn add_account_with_method(
+        &self,
+        browser_id: &str,
+        who: (String, String, String),
+        imap: ServerEndpoint,
+        smtp: ServerEndpoint,
+        auth_method: AuthMethod,
+    ) -> (SessionId, AccountId) {
+        let (email, password, user_hash) = who;
         let ServerEndpoint { host: imap_host, port: imap_port, tls: imap_tls } = imap;
         let ServerEndpoint { host: smtp_host, port: smtp_port, tls: smtp_tls } = smtp;
         let token = Self::generate_token();
@@ -380,7 +447,7 @@ impl SessionStore {
             last_accessed: Instant::now(),
             timeout_override: None,
             folder_key: derive_folder_key(&token),
-            auth_method: AuthMethod::Password,
+            auth_method,
             local_step_up: None,
         };
 
@@ -579,7 +646,7 @@ impl SessionStore {
         self.sessions
             .iter()
             .filter(|e| e.user_hash == user_hash)
-            .filter(|e| now.duration_since(e.last_accessed) <= e.timeout_override.unwrap_or(self.timeout))
+            .filter(|e| now.duration_since(e.last_accessed) <= self.timeout_for(e))
             .map(|e| LiveSession {
                 id: Self::public_id(e.key()),
                 account_id: e.account_id.clone(),
@@ -780,7 +847,7 @@ impl SessionStore {
     pub fn get(&self, token: &str) -> Option<AccountSession> {
         let mut entry = self.sessions.get_mut(token)?;
         let now = Instant::now();
-        let effective_timeout = entry.timeout_override.unwrap_or(self.timeout);
+        let effective_timeout = self.timeout_for(&entry);
         if now.duration_since(entry.last_accessed) > effective_timeout {
             let account_id = entry.account_id.clone();
             drop(entry);
@@ -833,7 +900,7 @@ impl SessionStore {
         let mut expired_accounts = Vec::new();
         let mut expired_tokens = Vec::new();
         self.sessions.retain(|token, state| {
-            let effective_timeout = state.timeout_override.unwrap_or(self.timeout);
+            let effective_timeout = self.timeout_for(state);
             let alive = now.duration_since(state.last_accessed) <= effective_timeout;
             if !alive {
                 expired_accounts.push(state.account_id.clone());
@@ -1281,6 +1348,18 @@ mod tests {
         assert_eq!(store.account_to_session.len(), 0);
         // Browser entry is removed when its account list becomes empty.
         assert!(!store.browser_exists(&browser));
+    }
+
+    #[test]
+    fn people_outside_rave_have_their_own_idle_timeout() {
+        let store = SessionStore::new(Duration::from_secs(3600)).with_external_timeout(Duration::from_millis(30));
+        let browser = store.create_browser();
+        let (mail, _) = add_test_account(&store, &browser, "user@example.com");
+        let other = store.create_browser();
+        let (guest, _) = store.add_external_account(&other, "guest@example.net".into(), format!("ext-{}", "0".repeat(32)), false);
+        thread::sleep(Duration::from_millis(60));
+        assert!(store.get(&mail).is_some(), "a mailbox session keeps the server's timeout");
+        assert!(store.get(&guest).is_none(), "theirs ends after its own");
     }
 
     #[test]

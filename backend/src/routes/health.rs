@@ -32,10 +32,24 @@ pub async fn health_check(
     Extension(config): Extension<Arc<AppConfig>>,
     Extension(fetch): Extension<Option<Arc<crate::fetch::FetchService>>>,
     Extension(office): Extension<Option<Arc<crate::office_preview::OfficePreview>>>,
+    listener: Option<Extension<crate::auth::external_scope::ExternalListener>>,
 ) -> Json<HealthResponse> {
+    // The listener of people outside Rave (FILES_EXTERNAL_BIND) tells nothing
+    // about the server but that they can sign in there.
+    if listener.is_some() {
+        let mut capabilities = vec![];
+        if config.files_external_signin_on(true) {
+            capabilities.extend(["files_external", "files_external_signin"]);
+        }
+        return Json(HealthResponse { status: "ok".to_string(), capabilities, native_push_relay: None, demo_home_url: None, office_editor_url: None });
+    }
+    let mut capabilities = capabilities(&config, fetch.is_some(), office.is_some());
+    if config.files_external_signin_on(false) {
+        capabilities.push("files_external_signin");
+    }
     Json(HealthResponse {
         status: "ok".to_string(),
-        capabilities: capabilities(&config, fetch.is_some(), office.is_some()),
+        capabilities,
         native_push_relay: crate::native_push::relay_url(&config),
         demo_home_url: demo_home_url(&config),
         office_editor_url: config.office_editor().map(|e| e.url),
@@ -132,6 +146,11 @@ pub fn capabilities(config: &AppConfig, fetch: bool, office_preview: bool) -> Ve
     }
     if config.files_sharing_on() {
         capabilities.push("files_sharing");
+    }
+    // Sharing with people outside Rave (FILES_EXTERNAL_USERS): the sign-in
+    // page links to their page, the Share dialog offers it.
+    if config.files_external_on() {
+        capabilities.push("files_external");
     }
     // Files over WebDAV (/dav/files/, app passwords); never in the demo.
     if config.files_enabled && !config.demo.mode {

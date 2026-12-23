@@ -2222,6 +2222,16 @@
         "label": "Document rules",
         "description": "Set fields, tag or move new files automatically",
         "keywords": "paperless, rules, automatic, matching, workflow, consume, invoice, receipt"
+      },
+      "externalPeople": {
+        "label": "People outside Rave",
+        "description": "People you shared files with by email address: access, last sign-in, turn off or remove",
+        "keywords": "external, outside, bookkeeper, guest, share with someone outside, accountant, client, invite"
+      },
+      "adminExternalUsers": {
+        "label": "People outside Rave (all)",
+        "description": "Every Files-only account users made; block or delete",
+        "keywords": "external, outside, guest, bookkeeper, share with someone outside, files-only"
       }
     },
     "mailbox": {
@@ -5024,7 +5034,14 @@
       "filesRetained": "A retention lock keeps this until {detail}: it can't be deleted or moved out of its folder before then.",
       "filesRetentionFolderOnly": "Only a folder can keep its files for a number of years.",
       "docNameTaken": "“{detail}” is already in the list.",
-      "docAsnTaken": "That ASN is already on “{detail}”."
+      "docAsnTaken": "That ASN is already on “{detail}”.",
+      "externalIsUser": "That address has a mailbox here. Share with it as a user instead.",
+      "externalLimit": "You have shared with as many people outside Rave as you can.",
+      "externalAccountDisabled": "This account is turned off. Ask the person who shared with you.",
+      "externalInviteInvalid": "This link does not work any more. Ask for a new one.",
+      "externalBadPassword": "The password must be 10 to 256 characters.",
+      "externalMixedBrowser": "This browser is signed in to another kind of account. Sign out of it first, or use another browser.",
+      "externalMailFailed": "The email could not be sent."
     }
   },
   "compose": {
@@ -5648,7 +5665,8 @@
     "ssoRedirecting": "Redirecting to your identity provider…",
     "ssoSignedOutDescription": "Sign in again with your identity provider to continue.",
     "ssoOnlyDescription": "Only single sign-on is allowed on this server. Continue with your identity provider to sign in.",
-    "ssoNoProvider": "No SSO provider is available on this server."
+    "ssoNoProvider": "No SSO provider is available on this server.",
+    "guestLink": "Invited to see shared files? Sign in here"
   },
   "calendar": {
     "title": "Calendar",
@@ -7686,6 +7704,71 @@
       "keep": "Keep as is",
       "clear": "Clear",
       "apply": "Apply"
+    },
+    "external": {
+      "title": "Share with someone outside Rave",
+      "hint": "They get an email with a link to choose a password, then see what you share here, read only. Nothing else of Rave.",
+      "name": "Name",
+      "email": "Email address",
+      "invite": "Share",
+      "invited": "Shared with {email}. An email is on its way.",
+      "notSent": "Shared with {email}, but the email could not be sent. Try Send link again in Settings → Sharing.",
+      "stopSharing": "Stop sharing",
+      "tagsMaySet": "Tags they may set:",
+      "status": {
+        "invited": "Invited",
+        "active": "Active",
+        "off": "Turned off",
+        "disabled": "Blocked by an administrator"
+      },
+      "peopleTitle": "People outside Rave",
+      "peopleHint": "People you shared files with by email address. They sign in with their own password and see only what you share with them.",
+      "nobody": "You have not shared files with anyone outside Rave. Use Share… in Files.",
+      "lastSignIn": "Last signed in {date}",
+      "neverSignedIn": "Never signed in",
+      "noShares": "Sees nothing of yours now",
+      "sees": "Sees: {items}",
+      "gone": "(deleted)",
+      "activity": "Activity",
+      "events": {
+        "invited": "Invited",
+        "onboarded": "Chose a password",
+        "signIn": "Signed in",
+        "download": "Downloaded",
+        "tagAdded": "Added a tag",
+        "tagRemoved": "Removed a tag",
+        "disabled": "Turned off",
+        "enabled": "Turned on",
+        "resent": "Link sent again",
+        "passwordChanged": "Changed their password",
+        "adminDisabled": "Blocked by an administrator",
+        "adminEnabled": "Unblocked by an administrator"
+      },
+      "turnOn": "Turn on",
+      "turnOff": "Turn off",
+      "resend": "Send link again",
+      "resendHint": "A new link to choose a password, also for a forgotten one. Earlier links stop working.",
+      "remove": "Remove",
+      "removeConfirm": "Remove {name}? Everything you share with them stops, and their account goes when nobody else shares with them.",
+      "done": {
+        "disable": "{email} is turned off",
+        "enable": "{email} is turned on",
+        "resend": "A new link is on its way to {email}",
+        "remove": "{email} removed"
+      },
+      "admin": {
+        "hint": "Files-only accounts users made by sharing with an email address. Blocking one stops their sign-in for every user who shares with them.",
+        "invitedBy": "Shared by {who} · {count, plural, one {# share} other {# shares}}",
+        "enable": "Unblock",
+        "disable": "Block",
+        "delete": "Delete",
+        "deleteConfirm": "Delete {email}? Their shares and account go for every user.",
+        "done": {
+          "disable": "Blocked",
+          "enable": "Unblocked",
+          "delete": "Deleted"
+        }
+      }
     }
   },
   "imageMenu": {
@@ -8363,5 +8446,59 @@
     "noSubject": "(no subject)",
     "movedTo": "Moved to {folder}",
     "confirmDeleteForever": "Delete this for good? This can't be undone."
+  },
+  "guest": {
+    "filesTitle": "Shared files",
+    "settings": "Settings",
+    "signOut": "Sign out",
+    "signedOut": "You are signed out.",
+    "sharedWithYou": "Shared with you",
+    "lastVisit": "Your last visit: {when}",
+    "firstVisit": "Welcome! Everything here is new to you.",
+    "nothingShared": "Nothing is shared with you right now.",
+    "sharedBy": "from {who}",
+    "back": "Back",
+    "path": "Location",
+    "newSinceLastVisit": "New since last visit",
+    "markAllSeen": "Mark all as seen",
+    "nothingNew": "Nothing new since your last visit.",
+    "emptyFolder": "This folder is empty.",
+    "new": "New",
+    "addTag": "Add the tag {tag}",
+    "removeTag": "Remove the tag {tag}",
+    "markSeen": "Mark as seen",
+    "markUnseen": "Mark as not seen",
+    "download": "Download",
+    "language": "Language",
+    "theme": "Theme",
+    "themeAuto": "Same as the device",
+    "themeLight": "Light",
+    "themeDark": "Dark",
+    "changePassword": "Change password",
+    "changePasswordHint": "Other browsers where you are signed in are signed out.",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "repeatPassword": "Repeat the password",
+    "passwordTooShort": "At least {min} characters.",
+    "passwordsDiffer": "The passwords are not the same.",
+    "passwordChanged": "Your password is changed.",
+    "signInTitle": "Shared files",
+    "signInHint": "Sign in with the email address files were shared with and the password you chose.",
+    "email": "Email address",
+    "password": "Password",
+    "signIn": "Sign in",
+    "forgot": "Forgot your password? Ask the person who shared with you to send the link again.",
+    "linkInvalidTitle": "This link does not work",
+    "linkInvalid": "It was used already, has expired or was replaced by a newer one. Ask the person who shared with you to send it again.",
+    "goSignIn": "Go to sign-in",
+    "welcome": "Welcome, {name}",
+    "invitedBy": "{who} shared files with you ({email}). Choose a password to see them.",
+    "newPasswordAgain": "Choose a new password",
+    "choosePassword": "Choose a password",
+    "setPassword": "Save and sign in",
+    "passwordSetSignIn": "Your password is saved. Sign in to see your files.",
+    "mailboxTitle": "You are signed in to mail",
+    "mailboxHint": "This browser is signed in to a mailbox. Sign out of it first, or use another browser, to see files shared with you.",
+    "openMail": "Open mail"
   }
 }

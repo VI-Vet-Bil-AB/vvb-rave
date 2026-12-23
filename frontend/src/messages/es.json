@@ -2222,6 +2222,16 @@
         "label": "Reglas de documentos",
         "description": "Poner campos, etiquetas o mover archivos nuevos automáticamente",
         "keywords": "paperless, reglas, automático, coincidencia, flujo de trabajo, factura, recibo"
+      },
+      "externalPeople": {
+        "label": "Personas fuera de Rave",
+        "description": "Personas con las que compartiste archivos por dirección de correo: acceso, último inicio de sesión, desactivar o quitar",
+        "keywords": "externo, fuera, contable, invitado, compartir con alguien de fuera, external, outside, bookkeeper, guest"
+      },
+      "adminExternalUsers": {
+        "label": "Personas fuera de Rave (todas)",
+        "description": "Todas las cuentas solo de Archivos que crearon los usuarios; bloquear o eliminar",
+        "keywords": "externo, fuera, invitado, contable, compartir con alguien de fuera, external, outside, guest"
       }
     },
     "mailbox": {
@@ -5024,7 +5034,14 @@
       "filesRetained": "Un bloqueo de conservación lo guarda hasta el {detail}: no se puede eliminar ni sacar de su carpeta antes.",
       "filesRetentionFolderOnly": "Solo una carpeta puede conservar sus archivos unos años.",
       "docNameTaken": "«{detail}» ya está en la lista.",
-      "docAsnTaken": "Ese ASN ya lo tiene «{detail}»."
+      "docAsnTaken": "Ese ASN ya lo tiene «{detail}».",
+      "externalIsUser": "Esa dirección tiene un buzón aquí. Comparte con ella como usuario.",
+      "externalLimit": "Has compartido con tantas personas fuera de Rave como es posible.",
+      "externalAccountDisabled": "Esta cuenta está desactivada. Pregunta a quien compartió contigo.",
+      "externalInviteInvalid": "Este enlace ya no funciona. Pide uno nuevo.",
+      "externalBadPassword": "La contraseña debe tener de 10 a 256 caracteres.",
+      "externalMixedBrowser": "Este navegador tiene la sesión iniciada con otro tipo de cuenta. Ciérrala primero, o usa otro navegador.",
+      "externalMailFailed": "No se pudo enviar el correo."
     }
   },
   "compose": {
@@ -5648,7 +5665,8 @@
     "ssoRedirecting": "Redirigiendo a tu proveedor de identidad…",
     "ssoSignedOutDescription": "Vuelve a iniciar sesión con tu proveedor de identidad para continuar.",
     "ssoOnlyDescription": "En este servidor solo se permite el inicio de sesión único. Continúa con tu proveedor de identidad para iniciar sesión.",
-    "ssoNoProvider": "No hay ningún proveedor de SSO disponible en este servidor."
+    "ssoNoProvider": "No hay ningún proveedor de SSO disponible en este servidor.",
+    "guestLink": "¿Te invitaron a ver archivos compartidos? Inicia sesión aquí"
   },
   "calendar": {
     "title": "Calendario",
@@ -7686,6 +7704,71 @@
       "keep": "Dejar como está",
       "clear": "Borrar",
       "apply": "Aplicar"
+    },
+    "external": {
+      "title": "Compartir con alguien fuera de Rave",
+      "hint": "Recibe un correo con un enlace para elegir una contraseña y después ve lo que compartes aquí, solo lectura. Nada más de Rave.",
+      "name": "Nombre",
+      "email": "Dirección de correo",
+      "invite": "Compartir",
+      "invited": "Compartido con {email}. Va un correo en camino.",
+      "notSent": "Compartido con {email}, pero no se pudo enviar el correo. Prueba Enviar el enlace de nuevo en Ajustes → Compartir.",
+      "stopSharing": "Dejar de compartir",
+      "tagsMaySet": "Etiquetas que puede poner:",
+      "status": {
+        "invited": "Invitada",
+        "active": "Activa",
+        "off": "Desactivada",
+        "disabled": "Bloqueada por un administrador"
+      },
+      "peopleTitle": "Personas fuera de Rave",
+      "peopleHint": "Personas con las que compartiste archivos por dirección de correo. Inician sesión con su propia contraseña y solo ven lo que compartes con ellas.",
+      "nobody": "No has compartido archivos con nadie fuera de Rave. Usa Compartir… en Archivos.",
+      "lastSignIn": "Último inicio de sesión {date}",
+      "neverSignedIn": "Nunca ha iniciado sesión",
+      "noShares": "Ahora no ve nada tuyo",
+      "sees": "Ve: {items}",
+      "gone": "(eliminado)",
+      "activity": "Actividad",
+      "events": {
+        "invited": "Invitada",
+        "onboarded": "Eligió una contraseña",
+        "signIn": "Inició sesión",
+        "download": "Descargó",
+        "tagAdded": "Añadió una etiqueta",
+        "tagRemoved": "Quitó una etiqueta",
+        "disabled": "Desactivada",
+        "enabled": "Activada",
+        "resent": "Enlace enviado de nuevo",
+        "passwordChanged": "Cambió su contraseña",
+        "adminDisabled": "Bloqueada por un administrador",
+        "adminEnabled": "Desbloqueada por un administrador"
+      },
+      "turnOn": "Activar",
+      "turnOff": "Desactivar",
+      "resend": "Enviar el enlace de nuevo",
+      "resendHint": "Un enlace nuevo para elegir contraseña, también si la olvidó. Los enlaces anteriores dejan de funcionar.",
+      "remove": "Quitar",
+      "removeConfirm": "¿Quitar a {name}? Todo lo que compartes con esta persona se detiene, y su cuenta desaparece cuando nadie más comparte con ella.",
+      "done": {
+        "disable": "{email} está desactivada",
+        "enable": "{email} está activada",
+        "resend": "Va un enlace nuevo en camino a {email}",
+        "remove": "{email} quitada"
+      },
+      "admin": {
+        "hint": "Cuentas solo de Archivos que los usuarios crearon al compartir con una dirección de correo. Bloquear una impide su inicio de sesión para todos los usuarios que comparten con ella.",
+        "invitedBy": "Compartido por {who} · {count, plural, one {# elemento compartido} other {# elementos compartidos}}",
+        "enable": "Desbloquear",
+        "disable": "Bloquear",
+        "delete": "Eliminar",
+        "deleteConfirm": "¿Eliminar {email}? Lo compartido y la cuenta desaparecen para todos los usuarios.",
+        "done": {
+          "disable": "Bloqueada",
+          "enable": "Desbloqueada",
+          "delete": "Eliminada"
+        }
+      }
     }
   },
   "imageMenu": {
@@ -8363,5 +8446,59 @@
     "noSubject": "(sin asunto)",
     "movedTo": "Movido a {folder}",
     "confirmDeleteForever": "¿Eliminar definitivamente? No se puede deshacer."
+  },
+  "guest": {
+    "filesTitle": "Archivos compartidos",
+    "settings": "Ajustes",
+    "signOut": "Cerrar sesión",
+    "signedOut": "Has cerrado la sesión.",
+    "sharedWithYou": "Compartido contigo",
+    "lastVisit": "Tu última visita: {when}",
+    "firstVisit": "¡Bienvenido! Todo aquí es nuevo para ti.",
+    "nothingShared": "Ahora no hay nada compartido contigo.",
+    "sharedBy": "de {who}",
+    "back": "Atrás",
+    "path": "Ubicación",
+    "newSinceLastVisit": "Nuevo desde la última visita",
+    "markAllSeen": "Marcar todo como visto",
+    "nothingNew": "Nada nuevo desde tu última visita.",
+    "emptyFolder": "Esta carpeta está vacía.",
+    "new": "Nuevo",
+    "addTag": "Añadir la etiqueta {tag}",
+    "removeTag": "Quitar la etiqueta {tag}",
+    "markSeen": "Marcar como visto",
+    "markUnseen": "Marcar como no visto",
+    "download": "Descargar",
+    "language": "Idioma",
+    "theme": "Tema",
+    "themeAuto": "Igual que el dispositivo",
+    "themeLight": "Claro",
+    "themeDark": "Oscuro",
+    "changePassword": "Cambiar contraseña",
+    "changePasswordHint": "Se cerrará la sesión en los demás navegadores donde la tengas abierta.",
+    "currentPassword": "Contraseña actual",
+    "newPassword": "Contraseña nueva",
+    "repeatPassword": "Repite la contraseña",
+    "passwordTooShort": "Al menos {min} caracteres.",
+    "passwordsDiffer": "Las contraseñas no coinciden.",
+    "passwordChanged": "Tu contraseña se ha cambiado.",
+    "signInTitle": "Archivos compartidos",
+    "signInHint": "Inicia sesión con la dirección de correo con la que se compartieron los archivos y la contraseña que elegiste.",
+    "email": "Dirección de correo",
+    "password": "Contraseña",
+    "signIn": "Iniciar sesión",
+    "forgot": "¿Olvidaste la contraseña? Pide a quien compartió contigo que envíe el enlace de nuevo.",
+    "linkInvalidTitle": "Este enlace no funciona",
+    "linkInvalid": "Ya se usó, caducó o se sustituyó por uno más reciente. Pide a quien compartió contigo que lo envíe de nuevo.",
+    "goSignIn": "Ir al inicio de sesión",
+    "welcome": "Bienvenido, {name}",
+    "invitedBy": "{who} compartió archivos contigo ({email}). Elige una contraseña para verlos.",
+    "newPasswordAgain": "Elige una contraseña nueva",
+    "choosePassword": "Elige una contraseña",
+    "setPassword": "Guardar e iniciar sesión",
+    "passwordSetSignIn": "Tu contraseña está guardada. Inicia sesión para ver tus archivos.",
+    "mailboxTitle": "Has iniciado sesión en el correo",
+    "mailboxHint": "Este navegador tiene la sesión iniciada en un buzón. Cierra esa sesión primero, o usa otro navegador, para ver los archivos compartidos contigo.",
+    "openMail": "Abrir el correo"
   }
 }

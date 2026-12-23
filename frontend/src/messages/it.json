@@ -2222,6 +2222,16 @@
         "label": "Regole dei documenti",
         "description": "Imposta campi, etichette o sposta i nuovi file automaticamente",
         "keywords": "paperless, regole, automatico, corrispondenza, flusso di lavoro, fattura, ricevuta"
+      },
+      "externalPeople": {
+        "label": "Persone fuori da Rave",
+        "description": "Persone con cui hai condiviso file tramite indirizzo email: accesso, ultimo accesso, disattiva o rimuovi",
+        "keywords": "esterno, fuori, contabile, commercialista, ospite, condividi con qualcuno fuori, external, outside, bookkeeper, guest"
+      },
+      "adminExternalUsers": {
+        "label": "Persone fuori da Rave (tutte)",
+        "description": "Tutti gli account solo per File creati dagli utenti; blocca o elimina",
+        "keywords": "esterno, fuori, ospite, contabile, condividi con qualcuno fuori, external, outside, guest"
       }
     },
     "mailbox": {
@@ -5024,7 +5034,14 @@
       "filesRetained": "Un blocco di conservazione lo trattiene fino al {detail}: prima non può essere eliminato né spostato fuori dalla cartella.",
       "filesRetentionFolderOnly": "Solo una cartella può conservare i suoi file per un numero di anni.",
       "docNameTaken": "«{detail}» è già nell’elenco.",
-      "docAsnTaken": "Questo ASN è già su «{detail}»."
+      "docAsnTaken": "Questo ASN è già su «{detail}».",
+      "externalIsUser": "Questo indirizzo ha una casella di posta qui. Condividi con esso come utente.",
+      "externalLimit": "Hai condiviso con il numero massimo di persone fuori da Rave.",
+      "externalAccountDisabled": "Questo account è disattivato. Chiedi a chi ha condiviso con te.",
+      "externalInviteInvalid": "Questo link non funziona più. Chiedine uno nuovo.",
+      "externalBadPassword": "La password deve avere da 10 a 256 caratteri.",
+      "externalMixedBrowser": "Questo browser ha effettuato l'accesso con un altro tipo di account. Esci prima da quello, o usa un altro browser.",
+      "externalMailFailed": "Non è stato possibile inviare l'email."
     }
   },
   "compose": {
@@ -5648,7 +5665,8 @@
     "ssoRedirecting": "Reindirizzamento al provider di identità…",
     "ssoSignedOutDescription": "Accedi di nuovo con il tuo provider di identità per continuare.",
     "ssoOnlyDescription": "Su questo server è consentito solo l’accesso singolo. Continua con il tuo provider di identità per accedere.",
-    "ssoNoProvider": "Nessun provider SSO disponibile su questo server."
+    "ssoNoProvider": "Nessun provider SSO disponibile su questo server.",
+    "guestLink": "Invitato a vedere file condivisi? Accedi qui"
   },
   "calendar": {
     "title": "Calendario",
@@ -7686,6 +7704,71 @@
       "keep": "Lascia com’è",
       "clear": "Cancella",
       "apply": "Applica"
+    },
+    "external": {
+      "title": "Condividi con qualcuno fuori da Rave",
+      "hint": "Riceve un'email con un link per scegliere una password e poi vede ciò che condividi qui, in sola lettura. Nient'altro di Rave.",
+      "name": "Nome",
+      "email": "Indirizzo email",
+      "invite": "Condividi",
+      "invited": "Condiviso con {email}. È in arrivo un'email.",
+      "notSent": "Condiviso con {email}, ma non è stato possibile inviare l'email. Prova Invia di nuovo il link in Impostazioni → Condivisione.",
+      "stopSharing": "Smetti di condividere",
+      "tagsMaySet": "Etichette che può impostare:",
+      "status": {
+        "invited": "Invitata",
+        "active": "Attiva",
+        "off": "Disattivata",
+        "disabled": "Bloccata da un amministratore"
+      },
+      "peopleTitle": "Persone fuori da Rave",
+      "peopleHint": "Persone con cui hai condiviso file tramite indirizzo email. Accedono con la propria password e vedono solo ciò che condividi con loro.",
+      "nobody": "Non hai condiviso file con nessuno fuori da Rave. Usa Condividi… in File.",
+      "lastSignIn": "Ultimo accesso {date}",
+      "neverSignedIn": "Mai effettuato l'accesso",
+      "noShares": "Al momento non vede nulla di tuo",
+      "sees": "Vede: {items}",
+      "gone": "(eliminato)",
+      "activity": "Attività",
+      "events": {
+        "invited": "Invitata",
+        "onboarded": "Ha scelto una password",
+        "signIn": "Ha effettuato l'accesso",
+        "download": "Ha scaricato",
+        "tagAdded": "Ha aggiunto un'etichetta",
+        "tagRemoved": "Ha rimosso un'etichetta",
+        "disabled": "Disattivata",
+        "enabled": "Attivata",
+        "resent": "Link inviato di nuovo",
+        "passwordChanged": "Ha cambiato la password",
+        "adminDisabled": "Bloccata da un amministratore",
+        "adminEnabled": "Sbloccata da un amministratore"
+      },
+      "turnOn": "Attiva",
+      "turnOff": "Disattiva",
+      "resend": "Invia di nuovo il link",
+      "resendHint": "Un nuovo link per scegliere la password, anche se l'ha dimenticata. I link precedenti smettono di funzionare.",
+      "remove": "Rimuovi",
+      "removeConfirm": "Rimuovere {name}? Tutto ciò che condividi con questa persona si interrompe e il suo account scompare quando nessun altro condivide con lei.",
+      "done": {
+        "disable": "{email} è disattivata",
+        "enable": "{email} è attivata",
+        "resend": "Un nuovo link è in arrivo a {email}",
+        "remove": "{email} rimossa"
+      },
+      "admin": {
+        "hint": "Account solo per File creati dagli utenti condividendo con un indirizzo email. Bloccarne uno impedisce l'accesso per tutti gli utenti che condividono con lui.",
+        "invitedBy": "Condiviso da {who} · {count, plural, one {# condivisione} other {# condivisioni}}",
+        "enable": "Sblocca",
+        "disable": "Blocca",
+        "delete": "Elimina",
+        "deleteConfirm": "Eliminare {email}? Le condivisioni e l'account scompaiono per tutti gli utenti.",
+        "done": {
+          "disable": "Bloccato",
+          "enable": "Sbloccato",
+          "delete": "Eliminato"
+        }
+      }
     }
   },
   "imageMenu": {
@@ -8363,5 +8446,59 @@
     "noSubject": "(nessun oggetto)",
     "movedTo": "Spostato in {folder}",
     "confirmDeleteForever": "Eliminare definitivamente? L’operazione non può essere annullata."
+  },
+  "guest": {
+    "filesTitle": "File condivisi",
+    "settings": "Impostazioni",
+    "signOut": "Esci",
+    "signedOut": "Sei uscito.",
+    "sharedWithYou": "Condiviso con te",
+    "lastVisit": "La tua ultima visita: {when}",
+    "firstVisit": "Benvenuto! Qui è tutto nuovo per te.",
+    "nothingShared": "Al momento non c'è nulla condiviso con te.",
+    "sharedBy": "da {who}",
+    "back": "Indietro",
+    "path": "Posizione",
+    "newSinceLastVisit": "Nuovo dall'ultima visita",
+    "markAllSeen": "Segna tutto come visto",
+    "nothingNew": "Niente di nuovo dalla tua ultima visita.",
+    "emptyFolder": "Questa cartella è vuota.",
+    "new": "Nuovo",
+    "addTag": "Aggiungi l'etichetta {tag}",
+    "removeTag": "Rimuovi l'etichetta {tag}",
+    "markSeen": "Segna come visto",
+    "markUnseen": "Segna come non visto",
+    "download": "Scarica",
+    "language": "Lingua",
+    "theme": "Tema",
+    "themeAuto": "Come il dispositivo",
+    "themeLight": "Chiaro",
+    "themeDark": "Scuro",
+    "changePassword": "Cambia password",
+    "changePasswordHint": "Gli altri browser in cui hai effettuato l'accesso verranno disconnessi.",
+    "currentPassword": "Password attuale",
+    "newPassword": "Nuova password",
+    "repeatPassword": "Ripeti la password",
+    "passwordTooShort": "Almeno {min} caratteri.",
+    "passwordsDiffer": "Le password non coincidono.",
+    "passwordChanged": "La password è stata cambiata.",
+    "signInTitle": "File condivisi",
+    "signInHint": "Accedi con l'indirizzo email con cui sono stati condivisi i file e la password che hai scelto.",
+    "email": "Indirizzo email",
+    "password": "Password",
+    "signIn": "Accedi",
+    "forgot": "Password dimenticata? Chiedi a chi ha condiviso con te di inviare di nuovo il link.",
+    "linkInvalidTitle": "Questo link non funziona",
+    "linkInvalid": "È già stato usato, è scaduto o è stato sostituito da uno più recente. Chiedi a chi ha condiviso con te di inviarlo di nuovo.",
+    "goSignIn": "Vai all'accesso",
+    "welcome": "Benvenuto, {name}",
+    "invitedBy": "{who} ha condiviso dei file con te ({email}). Scegli una password per vederli.",
+    "newPasswordAgain": "Scegli una nuova password",
+    "choosePassword": "Scegli una password",
+    "setPassword": "Salva e accedi",
+    "passwordSetSignIn": "La password è salvata. Accedi per vedere i tuoi file.",
+    "mailboxTitle": "Hai effettuato l'accesso alla posta",
+    "mailboxHint": "Questo browser ha effettuato l'accesso a una casella di posta. Esci prima da quella, o usa un altro browser, per vedere i file condivisi con te.",
+    "openMail": "Apri la posta"
   }
 }

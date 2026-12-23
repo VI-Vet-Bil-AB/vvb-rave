@@ -2222,6 +2222,16 @@
         "label": "Asiakirjasäännöt",
         "description": "Aseta kentät, tunnisteet tai siirrä uudet tiedostot automaattisesti",
         "keywords": "paperless, säännöt, automaattinen, täsmäys, työnkulku, lasku, kuitti"
+      },
+      "externalPeople": {
+        "label": "Raven ulkopuoliset henkilöt",
+        "description": "Henkilöt, joille olet jakanut tiedostoja sähköpostiosoitteella: pääsy, viimeisin kirjautuminen, kytke pois tai poista",
+        "keywords": "ulkoinen, ulkopuolinen, kirjanpitäjä, vieras, jaa ulkopuoliselle, external, outside, bookkeeper, guest"
+      },
+      "adminExternalUsers": {
+        "label": "Raven ulkopuoliset henkilöt (kaikki)",
+        "description": "Kaikki käyttäjien luomat vain Tiedostoja varten olevat tilit; estä tai poista",
+        "keywords": "ulkoinen, ulkopuolinen, vieras, kirjanpitäjä, jaa ulkopuoliselle, external, outside, guest"
       }
     },
     "mailbox": {
@@ -5024,7 +5034,14 @@
       "filesRetained": "Säilytyslukko pitää tämän {detail} asti: sitä ei voi poistaa eikä siirtää pois kansiostaan ennen sitä.",
       "filesRetentionFolderOnly": "Vain kansio voi säilyttää tiedostonsa tietyn määrän vuosia.",
       "docNameTaken": "”{detail}” on jo luettelossa.",
-      "docAsnTaken": "Tämä ASN on jo tiedostolla ”{detail}”."
+      "docAsnTaken": "Tämä ASN on jo tiedostolla ”{detail}”.",
+      "externalIsUser": "Osoitteella on täällä postilaatikko. Jaa sille käyttäjänä.",
+      "externalLimit": "Olet jakanut niin monelle Raven ulkopuoliselle kuin on mahdollista.",
+      "externalAccountDisabled": "Tili on pois päältä. Kysy jakajalta.",
+      "externalInviteInvalid": "Linkki ei enää toimi. Pyydä uusi.",
+      "externalBadPassword": "Salasanan on oltava 10–256 merkkiä.",
+      "externalMixedBrowser": "Selain on kirjautunut toisenlaisella tilillä. Kirjaudu siitä ensin ulos tai käytä toista selainta.",
+      "externalMailFailed": "Sähköpostia ei voitu lähettää."
     }
   },
   "compose": {
@@ -5648,7 +5665,8 @@
     "ssoRedirecting": "Ohjataan identiteetintarjoajaasi…",
     "ssoSignedOutDescription": "Kirjaudu uudelleen identiteetintarjoajasi kautta jatkaaksesi.",
     "ssoOnlyDescription": "Tällä palvelimella sallitaan vain kertakirjautuminen. Jatka identiteetintarjoajasi kautta kirjautuaksesi sisään.",
-    "ssoNoProvider": "SSO-tarjoajaa ei ole saatavilla tällä palvelimella."
+    "ssoNoProvider": "SSO-tarjoajaa ei ole saatavilla tällä palvelimella.",
+    "guestLink": "Kutsuttu katsomaan jaettuja tiedostoja? Kirjaudu tästä"
   },
   "calendar": {
     "title": "Kalenteri",
@@ -7686,6 +7704,71 @@
       "keep": "Pidä ennallaan",
       "clear": "Tyhjennä",
       "apply": "Käytä"
+    },
+    "external": {
+      "title": "Jaa jollekulle Raven ulkopuolelle",
+      "hint": "Hän saa sähköpostin, jossa on linkki salasanan valitsemiseen, ja näkee sitten sen, mitä jaat tässä, vain luku -tilassa. Ei mitään muuta Ravesta.",
+      "name": "Nimi",
+      "email": "Sähköpostiosoite",
+      "invite": "Jaa",
+      "invited": "Jaettu osoitteeseen {email}. Sähköposti on matkalla.",
+      "notSent": "Jaettu osoitteeseen {email}, mutta sähköpostia ei voitu lähettää. Kokeile Lähetä linkki uudelleen kohdassa Asetukset → Jakaminen.",
+      "stopSharing": "Lopeta jakaminen",
+      "tagsMaySet": "Tunnisteet, joita hän voi asettaa:",
+      "status": {
+        "invited": "Kutsuttu",
+        "active": "Aktiivinen",
+        "off": "Pois päältä",
+        "disabled": "Ylläpitäjän estämä"
+      },
+      "peopleTitle": "Raven ulkopuoliset henkilöt",
+      "peopleHint": "Henkilöt, joille olet jakanut tiedostoja sähköpostiosoitteella. He kirjautuvat omalla salasanallaan ja näkevät vain sen, mitä jaat heille.",
+      "nobody": "Et ole jakanut tiedostoja kenellekään Raven ulkopuolelle. Käytä Tiedostoissa Jaa…",
+      "lastSignIn": "Viimeksi kirjautunut {date}",
+      "neverSignedIn": "Ei ole koskaan kirjautunut",
+      "noShares": "Ei näe nyt mitään sinun",
+      "sees": "Näkee: {items}",
+      "gone": "(poistettu)",
+      "activity": "Toiminta",
+      "events": {
+        "invited": "Kutsuttu",
+        "onboarded": "Valitsi salasanan",
+        "signIn": "Kirjautui",
+        "download": "Latasi",
+        "tagAdded": "Lisäsi tunnisteen",
+        "tagRemoved": "Poisti tunnisteen",
+        "disabled": "Kytketty pois",
+        "enabled": "Kytketty päälle",
+        "resent": "Linkki lähetetty uudelleen",
+        "passwordChanged": "Vaihtoi salasanan",
+        "adminDisabled": "Ylläpitäjän estämä",
+        "adminEnabled": "Ylläpitäjä poisti eston"
+      },
+      "turnOn": "Kytke päälle",
+      "turnOff": "Kytke pois",
+      "resend": "Lähetä linkki uudelleen",
+      "resendHint": "Uusi linkki salasanan valitsemiseen, myös unohtuneen tilalle. Aiemmat linkit lakkaavat toimimasta.",
+      "remove": "Poista",
+      "removeConfirm": "Poistetaanko {name}? Kaikki jakamisesi hänelle loppuu, ja tili poistuu, kun kukaan muu ei jaa hänelle.",
+      "done": {
+        "disable": "{email} on pois päältä",
+        "enable": "{email} on päällä",
+        "resend": "Uusi linkki on matkalla osoitteeseen {email}",
+        "remove": "{email} poistettu"
+      },
+      "admin": {
+        "hint": "Vain Tiedostoja varten olevat tilit, jotka käyttäjät ovat luoneet jakamalla sähköpostiosoitteelle. Esto estää kirjautumisen kaikkien jakavien käyttäjien kautta.",
+        "invitedBy": "Jakanut {who} · {count, plural, one {# jako} other {# jakoa}}",
+        "enable": "Poista esto",
+        "disable": "Estä",
+        "delete": "Poista",
+        "deleteConfirm": "Poistetaanko {email}? Jaot ja tili poistuvat kaikilta käyttäjiltä.",
+        "done": {
+          "disable": "Estetty",
+          "enable": "Esto poistettu",
+          "delete": "Poistettu"
+        }
+      }
     }
   },
   "imageMenu": {
@@ -8363,5 +8446,59 @@
     "noSubject": "(ei aihetta)",
     "movedTo": "Siirretty kansioon {folder}",
     "confirmDeleteForever": "Poistetaanko pysyvästi? Tätä ei voi perua."
+  },
+  "guest": {
+    "filesTitle": "Jaetut tiedostot",
+    "settings": "Asetukset",
+    "signOut": "Kirjaudu ulos",
+    "signedOut": "Olet kirjautunut ulos.",
+    "sharedWithYou": "Jaettu sinulle",
+    "lastVisit": "Edellinen käyntisi: {when}",
+    "firstVisit": "Tervetuloa! Kaikki täällä on sinulle uutta.",
+    "nothingShared": "Sinulle ei ole nyt jaettu mitään.",
+    "sharedBy": "jakaja {who}",
+    "back": "Takaisin",
+    "path": "Sijainti",
+    "newSinceLastVisit": "Uutta edellisen käynnin jälkeen",
+    "markAllSeen": "Merkitse kaikki nähdyiksi",
+    "nothingNew": "Ei mitään uutta edellisen käyntisi jälkeen.",
+    "emptyFolder": "Kansio on tyhjä.",
+    "new": "Uusi",
+    "addTag": "Lisää tunniste {tag}",
+    "removeTag": "Poista tunniste {tag}",
+    "markSeen": "Merkitse nähdyksi",
+    "markUnseen": "Merkitse näkemättömäksi",
+    "download": "Lataa",
+    "language": "Kieli",
+    "theme": "Teema",
+    "themeAuto": "Sama kuin laitteessa",
+    "themeLight": "Vaalea",
+    "themeDark": "Tumma",
+    "changePassword": "Vaihda salasana",
+    "changePasswordHint": "Muut selaimet, joissa olet kirjautuneena, kirjataan ulos.",
+    "currentPassword": "Nykyinen salasana",
+    "newPassword": "Uusi salasana",
+    "repeatPassword": "Toista salasana",
+    "passwordTooShort": "Vähintään {min} merkkiä.",
+    "passwordsDiffer": "Salasanat eivät täsmää.",
+    "passwordChanged": "Salasanasi on vaihdettu.",
+    "signInTitle": "Jaetut tiedostot",
+    "signInHint": "Kirjaudu sähköpostiosoitteella, jolle tiedostot jaettiin, ja valitsemallasi salasanalla.",
+    "email": "Sähköpostiosoite",
+    "password": "Salasana",
+    "signIn": "Kirjaudu",
+    "forgot": "Unohditko salasanan? Pyydä jakajaa lähettämään linkki uudelleen.",
+    "linkInvalidTitle": "Linkki ei toimi",
+    "linkInvalid": "Se on jo käytetty, vanhentunut tai korvattu uudemmalla. Pyydä jakajaa lähettämään se uudelleen.",
+    "goSignIn": "Kirjautumiseen",
+    "welcome": "Tervetuloa, {name}",
+    "invitedBy": "{who} on jakanut sinulle tiedostoja ({email}). Valitse salasana nähdäksesi ne.",
+    "newPasswordAgain": "Valitse uusi salasana",
+    "choosePassword": "Valitse salasana",
+    "setPassword": "Tallenna ja kirjaudu",
+    "passwordSetSignIn": "Salasanasi on tallennettu. Kirjaudu nähdäksesi tiedostosi.",
+    "mailboxTitle": "Olet kirjautunut sähköpostiin",
+    "mailboxHint": "Tämä selain on kirjautunut postilaatikkoon. Kirjaudu siitä ensin ulos tai käytä toista selainta nähdäksesi sinulle jaetut tiedostot.",
+    "openMail": "Avaa sähköposti"
   }
 }

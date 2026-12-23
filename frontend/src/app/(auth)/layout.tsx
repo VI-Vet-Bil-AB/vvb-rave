@@ -56,7 +56,10 @@ export default function AuthLayout({
     fetchAccounts()
       .then((data) => {
         if (!cancelled) {
-          if (data.accounts.length > 0) {
+          if (data.accounts.some((a) => a.external)) {
+            // A person outside Rave has only their Files page.
+            window.location.replace(`${process.env.NEXT_PUBLIC_BASE_PATH || ""}/guest`);
+          } else if (data.accounts.length > 0) {
             setAccounts(data.accounts);
             setAuthenticated(true);
             setVerified(true);

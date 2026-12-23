@@ -23,7 +23,7 @@ use crate::users::login_case::{self, ResolveError, Resolution, Scope};
 
 pub const BROWSER_COOKIE: &str = "rav_browser";
 /// How long a remembered sign-in lasts (also the refreshed browser cookie).
-const REMEMBER_ME_HOURS: u64 = 30 * 24;
+pub(crate) const REMEMBER_ME_HOURS: u64 = 30 * 24;
 
 /// JSON body expected on `POST /api/auth/login`.
 #[derive(Deserialize)]
@@ -233,7 +233,7 @@ async fn login_imap_target(
         .map_err(|e| custom_server_error(e, "IMAP"))
 }
 
-fn browser_cookie(browser_id: &str, max_age_secs: u64, secure: bool) -> String {
+pub(crate) fn browser_cookie(browser_id: &str, max_age_secs: u64, secure: bool) -> String {
     let secure_flag = if secure { " Secure;" } else { "" };
     format!(
         "{}={};{} HttpOnly; SameSite=Strict; Path=/; Max-Age={}",
@@ -241,7 +241,7 @@ fn browser_cookie(browser_id: &str, max_age_secs: u64, secure: bool) -> String {
     )
 }
 
-fn account_session_cookie(account_id: &str, token: &str, max_age_secs: u64, secure: bool) -> String {
+pub(crate) fn account_session_cookie(account_id: &str, token: &str, max_age_secs: u64, secure: bool) -> String {
     let secure_flag = if secure { " Secure;" } else { "" };
     format!(
         "rav_session_{}={};{} HttpOnly; SameSite=Strict; Path=/; Max-Age={}",
@@ -756,7 +756,7 @@ pub(crate) fn load_totp_secret(conn: &rusqlite::Connection, mfa_crypto: &MfaCryp
 
 /// Whether `login` is a shared mailbox's (`crate::shared_mailbox`), which
 /// nobody signs in as.
-pub(super) async fn is_shared_mailbox(services: &AppServices, login: &str) -> Result<bool, String> {
+pub(crate) async fn is_shared_mailbox(services: &AppServices, login: &str) -> Result<bool, String> {
     let l = login.trim().to_lowercase();
     crate::db::server::with_server_db_as(&services.server_db, move |c| crate::db::shared_mailboxes::is_owner(c, &l))
         .await
@@ -767,11 +767,11 @@ pub(super) async fn is_shared_mailbox(services: &AppServices, login: &str) -> Re
 /// brute-force sources. `client_ip` must come first after the message: with
 /// JSON logging that gives a stable `"message":"Login failed","client_ip":"…"`
 /// prefix to match on.
-pub(super) fn log_failed_login(client_ip: IpAddr, email: &str, reason: &str) {
+pub(crate) fn log_failed_login(client_ip: IpAddr, email: &str, reason: &str) {
     tracing::warn!(client_ip = %client_ip, email = %email, reason = reason, "Login failed");
 }
 
-fn unauthorized_response() -> Response {
+pub(crate) fn unauthorized_response() -> Response {
     (
         StatusCode::UNAUTHORIZED,
         [("content-type", "application/json")],
@@ -913,6 +913,14 @@ pub(super) async fn create_login_session(
 
     if let Some(ref browser_id) = body.browser_id {
         let existing_accounts = store.get_browser_accounts(browser_id);
+        // A browser signed in as a person outside Rave holds nothing else.
+        if existing_accounts.iter().any(|a| a.is_external()) {
+            return json_error(
+                StatusCode::CONFLICT,
+                crate::error::codes::EXTERNAL_MIXED_BROWSER,
+                "Sign out of the shared files first, or use another browser window",
+            );
+        }
         let duplicate = existing_accounts
             .iter()
             .find(|a| (a.email == body.email || a.user_hash == user_hash) && a.imap_host == server.imap_host);
@@ -1065,6 +1073,22 @@ pub async fn get_session(
     super::ClientIp(client_ip): super::ClientIp,
     headers: axum::http::HeaderMap,
 ) -> Response {
+    // A person outside Rave: who they are, nothing started for a mailbox.
+    if session.is_external() {
+        return (
+            StatusCode::OK,
+            [("content-type", "application/json")],
+            serde_json::json!({ "user": {
+                "email": session.email,
+                "isAdmin": false,
+                "mustChangePassword": false,
+                "ssoProvider": null,
+                "external": true,
+            } })
+            .to_string(),
+        )
+            .into_response();
+    }
     // Keeps Settings → Security → Sessions up to date (address, browser).
     let client = super::sessions::ClientInfo::new(&headers, client_ip);
     super::sessions::record_seen(&store, &db_pool_manager, &session, &headers, &client).await;
@@ -1167,6 +1191,7 @@ pub async fn list_accounts(
                 "ssoProvider": (valid_session.auth_method == AuthMethod::Oidc)
                     .then(|| crate::auth::oidc::mail_provider(&valid_session.password))
                     .flatten(),
+                "external": valid_session.is_external(),
             }));
         } else {
             // Clear the stale cookie; a missing or another browser's token must
@@ -1333,6 +1358,10 @@ fn native_device(headers: &axum::http::HeaderMap) -> Option<String> {
 /// Stop push to this browser (or app device) for a mailbox that signed out
 /// here, and to every device once no session of the mailbox is left.
 async fn drop_push(store: &SessionStore, user_hash: &str, headers: &axum::http::HeaderMap) {
+    // People outside Rave never subscribe (and have no database to look in).
+    if crate::files::external::is_external_hash(user_hash) {
+        return;
+    }
     let Some(push) = crate::web_push::global() else { return };
     if !store.has_user_sessions(user_hash) {
         push.unsubscribe_all(user_hash).await;

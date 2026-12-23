@@ -28,6 +28,8 @@ export type ServerCapability =
   | 'immich'
   | 'files_public_links'
   | 'files_sharing'
+  | 'files_external'
+  | 'files_external_signin'
   | 'notebook';
 
 /** Response shape of `GET /api/health`. */

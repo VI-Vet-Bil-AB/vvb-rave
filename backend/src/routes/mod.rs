@@ -63,6 +63,8 @@ pub mod files_import;
 pub mod files_retention;
 pub mod files_searchable;
 pub mod files_share;
+pub mod files_external;
+pub mod external_listener;
 pub mod filter_suggestions;
 pub mod filters;
 pub mod folder_mgmt;
@@ -156,6 +158,7 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(health::routes())
         .merge(setup::routes(&limits))
         .merge(files_share::public_routes(&limits))
+        .merge(files_external::public_routes(&limits))
         .merge(image_proxy::routes())
         .merge(link_proxy::routes())
         .merge(oidc::public_routes(&limits))
@@ -230,6 +233,7 @@ fn app_routes(config: &AppConfig) -> Routes {
         .merge(files_retention::routes())
         .merge(files_searchable::routes())
         .merge(files_share::routes())
+        .merge(files_external::routes(&limits))
         .merge(sharing::routes())
         .merge(notebook::routes())
         .merge(notebook_capture::routes());
@@ -274,6 +278,13 @@ fn app_routes(config: &AppConfig) -> Routes {
         .route_service("/onboarding", ServeFile::new(&onboarding_page))
         .route_service("/onboarding/", ServeFile::new(&onboarding_page))
         .layer(middleware::from_fn(files_share::public_layer));
+    // The page of people outside Rave (`files::external`): sign-in, the
+    // onboarding link (its token in the fragment) and their shared files.
+    let guest_page = Path::new(&config.static_dir).join("guest.html");
+    let guest_routes = Routes::new()
+        .route_service("/guest", ServeFile::new(&guest_page))
+        .route_service("/guest/", ServeFile::new(&guest_page))
+        .layer(middleware::from_fn(files_share::public_layer));
     // A public link's page (#118): the web app's share page, which reads the
     // token from the address. no-store, no-referrer, noindex.
     let share_page = Path::new(&config.static_dir).join("share.html");
@@ -285,6 +296,7 @@ fn app_routes(config: &AppConfig) -> Routes {
         .route_service("/mail", ServeFile::new(&mail_page))
         .route_service("/mail/", ServeFile::new(&mail_page))
         .merge(onboarding_routes)
+        .merge(guest_routes)
         .merge(share_routes)
         // Android share sheet; normally answered by the service worker (sw.js).
         .route("/share-target", get(share_target::share_get).post(share_target::share_post))
@@ -311,6 +323,16 @@ pub(crate) fn route_rules(config: &AppConfig) -> Vec<crate::demo::RouteRule> {
 }
 
 pub fn create_router(svc: AppServices) -> Router {
+    build_router(svc, false)
+}
+
+/// The listener of people outside Rave (`FILES_EXTERNAL_BIND`): the same
+/// application behind [`external_listener::gate`], with cookies of its own.
+pub fn create_external_router(svc: AppServices) -> Router {
+    build_router(svc, true)
+}
+
+fn build_router(svc: AppServices, external: bool) -> Router {
     let AppServices {
         config,
         transport,
@@ -407,6 +429,15 @@ pub fn create_router(svc: AppServices) -> Router {
         _ => inner,
     };
 
+    // Their listener: every route it does not list is absent (404) before
+    // any of the route's own middleware runs.
+    let router = if external {
+        let base = config.base_path.as_deref().map(|bp| bp.trim_end_matches('/')).unwrap_or("").to_string();
+        router.layer(middleware::from_fn(move |req, next| external_listener::gate(base.clone(), req, next)))
+    } else {
+        router
+    };
+
     let mut router = router
         .layer(Extension(idle_manager))
         .layer(Extension(sync_worker_manager))
@@ -436,6 +467,12 @@ pub fn create_router(svc: AppServices) -> Router {
         router = router.layer(Extension(secret));
     }
 
+    if external {
+        // Outermost: the routes (and session restore) see only its cookies.
+        return router
+            .layer(Extension(crate::auth::external_scope::ExternalListener))
+            .layer(middleware::from_fn(external_listener::cookies));
+    }
     if config.environment == "development" {
         router.layer(CorsLayer::permissive())
     } else {

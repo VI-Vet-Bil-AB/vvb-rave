@@ -179,6 +179,37 @@ pub mod codes {
     /// existing user links SSO from Settings → Security.
     pub const INVITATION_EXISTING_ACCOUNT: &str = "INVITATION_EXISTING_ACCOUNT";
 
+    // People outside Rave (files::external, routes/files_external.rs)
+    /// A route a person outside Rave cannot use (only Shared with me and
+    /// their own account are theirs).
+    pub const EXTERNAL_NOT_ALLOWED: &str = "EXTERNAL_NOT_ALLOWED";
+    /// People outside Rave are off on this server (FILES_EXTERNAL_USERS).
+    pub const EXTERNAL_DISABLED: &str = "FILES_EXTERNAL_DISABLED";
+    /// The address belongs to a user of this server: share with them as a user.
+    pub const EXTERNAL_IS_USER: &str = "FILES_EXTERNAL_IS_USER";
+    /// Not an email address, or no name.
+    pub const EXTERNAL_BAD_INPUT: &str = "FILES_EXTERNAL_BAD_INPUT";
+    /// The inviter has invited as many people as one may.
+    pub const EXTERNAL_LIMIT: &str = "FILES_EXTERNAL_LIMIT";
+    /// No such person among the user's (or, for administrators, any).
+    pub const EXTERNAL_NOT_FOUND: &str = "FILES_EXTERNAL_NOT_FOUND";
+    /// The account was disabled by an administrator.
+    pub const EXTERNAL_ACCOUNT_DISABLED: &str = "FILES_EXTERNAL_ACCOUNT_DISABLED";
+    /// The onboarding link is unknown, used, expired or replaced.
+    pub const EXTERNAL_INVITE_INVALID: &str = "FILES_EXTERNAL_INVITE_INVALID";
+    /// The password is too short or too long.
+    pub const EXTERNAL_BAD_PASSWORD: &str = "FILES_EXTERNAL_BAD_PASSWORD";
+    /// A browser holds mailbox accounts or one account of a person outside
+    /// Rave, never both: sign out (or use a private window) first.
+    pub const EXTERNAL_MIXED_BROWSER: &str = "FILES_EXTERNAL_MIXED_BROWSER";
+    /// The invitation email could not be sent (account and share are there).
+    pub const EXTERNAL_MAIL_FAILED: &str = "FILES_EXTERNAL_MAIL_FAILED";
+    /// Too many password checks at once on the server: try again shortly
+    /// (503 with Retry-After, `files::password_checks`).
+    pub const EXTERNAL_BUSY: &str = "FILES_EXTERNAL_BUSY";
+    /// The link was sent to that person again too often lately (429).
+    pub const EXTERNAL_RESEND_LIMIT: &str = "FILES_EXTERNAL_RESEND_LIMIT";
+
     // First-run setup (routes/setup.rs)
     /// The first administrator exists (or users do): the page is gone for good.
     pub const SETUP_CLOSED: &str = "SETUP_CLOSED";

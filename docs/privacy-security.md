@@ -66,9 +66,10 @@ what is in it:
   characters. Each try is counted before it is checked, so tries sent together cannot get past
   the lock: every ten wrong ones in a row lock the link, the first time for 15 minutes, then for
   an hour each time until the right one is given (at most about 240 tries a day, and someone
-  with the link cannot keep its recipients out for longer than an hour). At most two link passwords are
-  checked at once on the server (a busy server answers *try again shortly*), and tries are also
-  limited per address (as sign-in).
+  with the link cannot keep its recipients out for longer than an hour). Argon2id work for link
+  passwords and for people outside Rave shares one cap on the server, two at once per core; a
+  request that gets no turn within 3 seconds is answered 503 *try again shortly* with
+  `Retry-After` and is not counted as a try. Tries are also limited per address (as sign-in).
 - **Limits**: page and API requests per address; at most 200 live links per user; a download
   limit is checked and counted in one step, and with one set, partial (`Range`) downloads are
   not served, so they cannot get around it.
@@ -89,6 +90,57 @@ yours and that the file is inside what was shared, in the owner's files, as they
 address that does not exist and one that cannot be shared with get the same answer, and a user
 who asks for ten such addresses in ten minutes must wait, so sharing is no way to list the
 server's users.
+
+## People outside Rave
+
+People outside Rave ([files](files.md#people-outside-rave)) have accounts with no mailbox, so
+they are kept away from everything but the files shared with them:
+
+- **Default deny**: their sessions are marked as such, and the session check lets them reach
+  only a short list of routes: their session, sign-out, *Shared with you* (list, folders,
+  downloads, marks, new files, seen, the allowed tags) and their own name and password. Every
+  other API route answers 403 before it runs; a test walks the whole route table to keep it so.
+  They have no user database, no IMAP or SMTP connection and no live updates, and Files only
+  ever reads the owner's files inside what was shared.
+- **Each request is checked against the server database**: an account blocked, removed or turned
+  off by everyone who shares with it, one whose inviters' own Rave accounts are all disabled, one whose password changed after the session began, and every outside session when
+  `FILES_EXTERNAL_USERS` is `false`, end at the next request, also after a restart.
+- **Mailboxes win**: the normal login never looks at outside accounts, and the outside sign-in,
+  invitations and the password link refuse any address Rave knows has a mailbox (signed in
+  before, listed by the user directory, or a shared mailbox). A browser holds mailbox accounts
+  or one outside person, never both.
+- **The invitation link**: 32 random bytes, stored only as SHA-256, used once (taken in one
+  step), 7 days, replaced by *Send link again* and cleared by turning the person off or blocking
+  them. It is sent only by mail and never shown to the user who shares, so one user cannot take
+  over an account another user invited. A user who shares with someone another user invited
+  first is shown only what happened since: not the other user's name for them, nor a password,
+  sign-in or link from before. The page takes it out of the address bar at once and
+  is `no-referrer` and `noindex`.
+- **Passwords**: 10 to 256 characters, Argon2id. Sign-in answers the same for an unknown
+  address, a wrong password and an account without a password, and does the same work (one
+  Argon2id check, one count of a wrong password, for an unknown address under a placeholder); five wrong
+  passwords from one address lock it out of that account for 15 minutes; wrong passwords for an
+  address from anywhere slow its next sign-ins down (after three, half a second more each, at
+  most 4 seconds, forgotten after 15 quiet minutes or a sign-in; never a lock); sign-in, the link and
+  password changes are rate-limited per address. Their Argon2id checks share the server-wide cap
+  of link passwords (a 503 with `Retry-After` when busy, not counted as a wrong password). Password only: passkeys and two-step
+  verification are not offered to them yet, and *Only allow SSO* does not cover them (turn the
+  feature off with `FILES_EXTERNAL_USERS=false` if only SSO may sign in).
+- **Their own listener** (`FILES_EXTERNAL_BIND`): the same application behind a gate that answers
+  404 for every route not on their list, before the route's own code or middleware runs, and for
+  every page but theirs; it is built from the same list the session check uses, and a test walks
+  the route table against it. Cookies there have names of their own (`ext_…`, and
+  `__Host-ext_…` when they are Secure, so no other site of the domain can set them), sessions signed in there
+  are taken only there (and the main address's only on the main address), and its sign-in
+  limits are its own. Health there names only their sign-in.
+- **Short sessions**: 30 minutes idle and 12 hours in all by default (`FILES_EXTERNAL_IDLE_MINUTES`,
+  `FILES_EXTERNAL_MAX_HOURS`), also across a restart.
+- **Limits**: a user can share with at most 100 people outside Rave, and send one of them the
+  link again at most 3 times in 15 minutes (429 with `Retry-After` after that).
+- **Audit**: invitations, password links sent again, first passwords, sign-ins, downloads, password
+  changes, tags set or removed, turning off, removing and an administrator blocking or deleting are kept in
+  the sharing log for the users who share with them (shown in their activity), and
+  administrators' actions also in the administration log.
 
 ## Sender check
 

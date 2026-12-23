@@ -2222,6 +2222,16 @@
         "label": "Dokumentregeln",
         "description": "Felder setzen, Tags vergeben oder neue Dateien automatisch verschieben",
         "keywords": "paperless, Regeln, automatisch, Zuweisung, Workflow, Rechnung, Beleg"
+      },
+      "externalPeople": {
+        "label": "Personen außerhalb von Rave",
+        "description": "Personen, mit denen Sie Dateien per E-Mail-Adresse geteilt haben: Zugriff, letzte Anmeldung, ausschalten oder entfernen",
+        "keywords": "extern, außerhalb, Buchhalter, Steuerberater, Gast, mit jemandem außerhalb teilen, external, outside, bookkeeper, guest"
+      },
+      "adminExternalUsers": {
+        "label": "Personen außerhalb von Rave (alle)",
+        "description": "Alle Konten nur für Dateien, die Benutzer angelegt haben; sperren oder löschen",
+        "keywords": "extern, außerhalb, Gast, Buchhalter, mit jemandem außerhalb teilen, external, outside, guest"
       }
     },
     "mailbox": {
@@ -5024,7 +5034,14 @@
       "filesRetained": "Eine Aufbewahrungssperre hält dies bis {detail}: Bis dahin kann es nicht gelöscht oder aus dem Ordner verschoben werden.",
       "filesRetentionFolderOnly": "Nur ein Ordner kann seine Dateien eine Anzahl Jahre aufbewahren.",
       "docNameTaken": "„{detail}“ ist bereits in der Liste.",
-      "docAsnTaken": "Diese ASN hat bereits „{detail}“."
+      "docAsnTaken": "Diese ASN hat bereits „{detail}“.",
+      "externalIsUser": "Diese Adresse hat hier ein Postfach. Teilen Sie stattdessen mit ihr als Benutzer.",
+      "externalLimit": "Sie haben mit so vielen Personen außerhalb von Rave geteilt wie möglich.",
+      "externalAccountDisabled": "Dieses Konto ist ausgeschaltet. Fragen Sie die Person, die mit Ihnen geteilt hat.",
+      "externalInviteInvalid": "Dieser Link funktioniert nicht mehr. Bitten Sie um einen neuen.",
+      "externalBadPassword": "Das Passwort muss 10 bis 256 Zeichen lang sein.",
+      "externalMixedBrowser": "Dieser Browser ist mit einer anderen Kontoart angemeldet. Melden Sie sich zuerst ab oder nutzen Sie einen anderen Browser.",
+      "externalMailFailed": "Die E-Mail konnte nicht gesendet werden."
     }
   },
   "compose": {
@@ -5648,7 +5665,8 @@
     "ssoRedirecting": "Weiterleitung zum Identitätsanbieter…",
     "ssoSignedOutDescription": "Melden Sie sich erneut über Ihren Identitätsanbieter an.",
     "ssoOnlyDescription": "Auf diesem Server ist nur Single Sign-on erlaubt. Melden Sie sich über Ihren Identitätsanbieter an.",
-    "ssoNoProvider": "Auf diesem Server ist kein SSO-Anbieter verfügbar."
+    "ssoNoProvider": "Auf diesem Server ist kein SSO-Anbieter verfügbar.",
+    "guestLink": "Zu geteilten Dateien eingeladen? Hier anmelden"
   },
   "calendar": {
     "title": "Kalender",
@@ -7686,6 +7704,71 @@
       "keep": "Beibehalten",
       "clear": "Leeren",
       "apply": "Anwenden"
+    },
+    "external": {
+      "title": "Mit jemandem außerhalb von Rave teilen",
+      "hint": "Die Person erhält eine E-Mail mit einem Link, um ein Passwort zu wählen, und sieht dann, was Sie hier teilen, nur lesend. Sonst nichts von Rave.",
+      "name": "Name",
+      "email": "E-Mail-Adresse",
+      "invite": "Teilen",
+      "invited": "Mit {email} geteilt. Eine E-Mail ist unterwegs.",
+      "notSent": "Mit {email} geteilt, aber die E-Mail konnte nicht gesendet werden. Versuchen Sie Link erneut senden unter Einstellungen → Teilen.",
+      "stopSharing": "Nicht mehr teilen",
+      "tagsMaySet": "Tags, die sie setzen dürfen:",
+      "status": {
+        "invited": "Eingeladen",
+        "active": "Aktiv",
+        "off": "Ausgeschaltet",
+        "disabled": "Von einem Administrator gesperrt"
+      },
+      "peopleTitle": "Personen außerhalb von Rave",
+      "peopleHint": "Personen, mit denen Sie Dateien per E-Mail-Adresse geteilt haben. Sie melden sich mit eigenem Passwort an und sehen nur, was Sie mit ihnen teilen.",
+      "nobody": "Sie haben noch keine Dateien mit jemandem außerhalb von Rave geteilt. Nutzen Sie Teilen… in Dateien.",
+      "lastSignIn": "Zuletzt angemeldet {date}",
+      "neverSignedIn": "Nie angemeldet",
+      "noShares": "Sieht derzeit nichts von Ihnen",
+      "sees": "Sieht: {items}",
+      "gone": "(gelöscht)",
+      "activity": "Aktivität",
+      "events": {
+        "invited": "Eingeladen",
+        "onboarded": "Passwort gewählt",
+        "signIn": "Angemeldet",
+        "download": "Heruntergeladen",
+        "tagAdded": "Tag hinzugefügt",
+        "tagRemoved": "Tag entfernt",
+        "disabled": "Ausgeschaltet",
+        "enabled": "Eingeschaltet",
+        "resent": "Link erneut gesendet",
+        "passwordChanged": "Passwort geändert",
+        "adminDisabled": "Von einem Administrator gesperrt",
+        "adminEnabled": "Von einem Administrator entsperrt"
+      },
+      "turnOn": "Einschalten",
+      "turnOff": "Ausschalten",
+      "resend": "Link erneut senden",
+      "resendHint": "Ein neuer Link, um ein Passwort zu wählen, auch bei vergessenem Passwort. Frühere Links funktionieren nicht mehr.",
+      "remove": "Entfernen",
+      "removeConfirm": "{name} entfernen? Alles, was Sie mit der Person teilen, endet, und das Konto wird gelöscht, wenn niemand sonst mit ihr teilt.",
+      "done": {
+        "disable": "{email} ist ausgeschaltet",
+        "enable": "{email} ist eingeschaltet",
+        "resend": "Ein neuer Link ist unterwegs an {email}",
+        "remove": "{email} entfernt"
+      },
+      "admin": {
+        "hint": "Konten nur für Dateien, die Benutzer durch Teilen mit einer E-Mail-Adresse angelegt haben. Eine Sperre verhindert die Anmeldung bei allen Benutzern.",
+        "invitedBy": "Geteilt von {who} · {count, plural, one {# Freigabe} other {# Freigaben}}",
+        "enable": "Entsperren",
+        "disable": "Sperren",
+        "delete": "Löschen",
+        "deleteConfirm": "{email} löschen? Freigaben und Konto verschwinden für alle Benutzer.",
+        "done": {
+          "disable": "Gesperrt",
+          "enable": "Entsperrt",
+          "delete": "Gelöscht"
+        }
+      }
     }
   },
   "imageMenu": {
@@ -8363,5 +8446,59 @@
     "noSubject": "(kein Betreff)",
     "movedTo": "Nach {folder} verschoben",
     "confirmDeleteForever": "Endgültig löschen? Das kann nicht rückgängig gemacht werden."
+  },
+  "guest": {
+    "filesTitle": "Geteilte Dateien",
+    "settings": "Einstellungen",
+    "signOut": "Abmelden",
+    "signedOut": "Sie sind abgemeldet.",
+    "sharedWithYou": "Mit Ihnen geteilt",
+    "lastVisit": "Ihr letzter Besuch: {when}",
+    "firstVisit": "Willkommen! Alles hier ist neu für Sie.",
+    "nothingShared": "Derzeit ist nichts mit Ihnen geteilt.",
+    "sharedBy": "von {who}",
+    "back": "Zurück",
+    "path": "Ort",
+    "newSinceLastVisit": "Neu seit dem letzten Besuch",
+    "markAllSeen": "Alle als gesehen markieren",
+    "nothingNew": "Nichts Neues seit Ihrem letzten Besuch.",
+    "emptyFolder": "Dieser Ordner ist leer.",
+    "new": "Neu",
+    "addTag": "Tag {tag} hinzufügen",
+    "removeTag": "Tag {tag} entfernen",
+    "markSeen": "Als gesehen markieren",
+    "markUnseen": "Als nicht gesehen markieren",
+    "download": "Herunterladen",
+    "language": "Sprache",
+    "theme": "Design",
+    "themeAuto": "Wie das Gerät",
+    "themeLight": "Hell",
+    "themeDark": "Dunkel",
+    "changePassword": "Passwort ändern",
+    "changePasswordHint": "Andere Browser, in denen Sie angemeldet sind, werden abgemeldet.",
+    "currentPassword": "Aktuelles Passwort",
+    "newPassword": "Neues Passwort",
+    "repeatPassword": "Passwort wiederholen",
+    "passwordTooShort": "Mindestens {min} Zeichen.",
+    "passwordsDiffer": "Die Passwörter stimmen nicht überein.",
+    "passwordChanged": "Ihr Passwort ist geändert.",
+    "signInTitle": "Geteilte Dateien",
+    "signInHint": "Melden Sie sich mit der E-Mail-Adresse an, mit der Dateien geteilt wurden, und dem Passwort, das Sie gewählt haben.",
+    "email": "E-Mail-Adresse",
+    "password": "Passwort",
+    "signIn": "Anmelden",
+    "forgot": "Passwort vergessen? Bitten Sie die Person, die mit Ihnen geteilt hat, den Link erneut zu senden.",
+    "linkInvalidTitle": "Dieser Link funktioniert nicht",
+    "linkInvalid": "Er wurde bereits verwendet, ist abgelaufen oder wurde durch einen neueren ersetzt. Bitten Sie die Person, die mit Ihnen geteilt hat, ihn erneut zu senden.",
+    "goSignIn": "Zur Anmeldung",
+    "welcome": "Willkommen, {name}",
+    "invitedBy": "{who} hat Dateien mit Ihnen geteilt ({email}). Wählen Sie ein Passwort, um sie zu sehen.",
+    "newPasswordAgain": "Neues Passwort wählen",
+    "choosePassword": "Passwort wählen",
+    "setPassword": "Speichern und anmelden",
+    "passwordSetSignIn": "Ihr Passwort ist gespeichert. Melden Sie sich an, um Ihre Dateien zu sehen.",
+    "mailboxTitle": "Sie sind bei E-Mail angemeldet",
+    "mailboxHint": "Dieser Browser ist bei einem Postfach angemeldet. Melden Sie sich zuerst ab oder nutzen Sie einen anderen Browser, um mit Ihnen geteilte Dateien zu sehen.",
+    "openMail": "E-Mail öffnen"
   }
 }

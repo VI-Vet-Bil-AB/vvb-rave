@@ -961,6 +961,20 @@ pub fn rename_move(conn: &Connection, id: i64, name: Option<&str>, parent: Optio
 
 const SUBTREE: &str = "WITH RECURSIVE sub(id) AS (SELECT ?1 UNION ALL SELECT f.id FROM files f JOIN sub ON f.parent_id = sub.id)";
 
+/// Files (not folders) at `root` or below it, none in the trash, added in or
+/// after the second `since` (times are whole seconds: one added in the same
+/// second as a sign-in is new rather than missed), newest first, at most `limit` (what is new in a share for a
+/// person outside Rave, `routes::files_external`).
+pub fn files_created_since(conn: &Connection, root: i64, since: i64, limit: u32) -> R<Vec<FileRow>> {
+    let mut stmt = conn.prepare(&format!(
+        "WITH RECURSIVE sub(id) AS (SELECT ?1 UNION ALL SELECT f.id FROM files f JOIN sub ON f.parent_id = sub.id WHERE f.trashed_at IS NULL)
+         SELECT {COLS} FROM files WHERE id IN sub AND kind = '{KIND_FILE}' AND trashed_at IS NULL AND created_at >= ?2
+         ORDER BY created_at DESC, id DESC LIMIT ?3"
+    ))?;
+    let rows = stmt.query_map(params![root, since, limit], row)?;
+    Ok(rows.collect::<Result<_, _>>()?)
+}
+
 /// Put an item (and what is in it) in the trash.
 pub fn trash(conn: &Connection, id: i64, now: i64) -> R<FileRow> {
     tx(conn, |c| {
