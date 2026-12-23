@@ -142,9 +142,10 @@ impl From<TagJobsError> for String {
 }
 
 /// Kinds of job kept here that run on their own, apart from the tag and bulk
-/// jobs (a mail import, `crate::fetch::mail_import`, takes hours): left out
+/// jobs (a mail import, `crate::fetch::mail_import`, takes hours; *Make
+/// searchable* in Files, `crate::files::searchable_job`): left out
 /// of [`running_job`] and [`list_jobs`].
-pub const SEPARATE_KINDS: &[&str] = &["mail_import"];
+pub const SEPARATE_KINDS: &[&str] = &["mail_import", crate::files::searchable_job::KIND];
 
 /// The tag or bulk job still running (or cut short by a restart), if any.
 pub fn running_job(conn: &Connection) -> Result<Option<String>, TagJobsError> {

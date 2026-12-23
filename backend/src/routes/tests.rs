@@ -9508,6 +9508,7 @@ mod webhooks;
 mod files;
 
 mod files_immich;
+mod files_searchable;
 mod webdav;
 mod caldav;
 

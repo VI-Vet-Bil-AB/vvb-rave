@@ -641,6 +641,8 @@ async fn server_main() -> Result<(), Box<dyn std::error::Error>> {
         server_db: Arc::clone(&server_db),
         events: Arc::clone(&event_bus),
     });
+    // Make searchable on files already there (a file, a folder, all), and its jobs a restart cut short.
+    files::searchable_job::init(search_engine.clone());
 
     let pools_at_exit = Arc::clone(&db_pool_manager);
     let admin: Arc<routes::admin::AdminState> = Default::default();

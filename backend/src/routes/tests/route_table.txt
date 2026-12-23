@@ -306,6 +306,13 @@ POST /api/files/new | restore_sessions csrf auth files | rate - | demo refused
 GET /api/files/p-id/p-unknown | - | unmatched 200 | demo read
 POST /api/files/p-id/p-unknown | - | unmatched 405 | demo refused
 GET /api/files/search | restore_sessions csrf auth files | rate - | demo read
+POST /api/files/searchable/check | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/searchable/jobs | restore_sessions csrf auth files | rate - | demo read
+POST /api/files/searchable/jobs | restore_sessions csrf auth files | rate - | demo refused
+DELETE /api/files/searchable/jobs/{id} | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/searchable/jobs/{id}/resume | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/searchable/jobs/{id}/stop | restore_sessions csrf auth files | rate - | demo refused
+POST /api/files/searchable/read-again | restore_sessions csrf auth files | rate - | demo refused
 GET /api/files/settings | restore_sessions csrf auth files | rate - | demo read
 PUT /api/files/settings | restore_sessions csrf auth files | rate - | demo refused
 GET /api/files/shared-with-me | restore_sessions csrf auth files | rate - | demo read
