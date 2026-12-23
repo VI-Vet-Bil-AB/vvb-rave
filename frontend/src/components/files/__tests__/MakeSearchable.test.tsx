@@ -130,47 +130,59 @@ describe("Make searchable in Files", () => {
     await waitFor(() => expect(requests(fetchMock, "POST", "/files/searchable/jobs").map((r) => r.body)).toEqual([{ kind: "files", ids: [3, 10] }]));
   });
 
-  it("reads the text of a scan or picture again, with text or not", async () => {
-    // receipt.jpg was made searchable already, offer.pdf has text: both can be read again.
-    const { fetchMock } = stubFilesServer({ items: ITEMS, searchable: { candidates: [], rereadable: [10, 11] } });
+  it("offers only Make searchable in the menus, never Read the text again", async () => {
+    // receipt.jpg not made searchable yet; offer.pdf made searchable before (no candidate): both can be read again, but only in the details.
+    const { fetchMock } = stubFilesServer({ items: ITEMS, searchable: { candidates: [10], rereadable: [10, 11] } });
     renderPanel();
     await waitFor(() => expect(names()).toHaveLength(4));
     await waitFor(() => expect(requests(fetchMock, "POST", "/files/searchable/check")).not.toHaveLength(0));
-    let menu = await menuOf("offer.pdf");
-    await waitFor(() => expect(itemsOf(menu)).toContain("Read the text again"));
-    expect(itemsOf(menu)).not.toContain("Make searchable");
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Read the text again" }));
-    await waitFor(() => expect(requests(fetchMock, "POST", "/files/searchable/read-again").map((r) => r.body)).toEqual([{ ids: [11] }]));
-    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Reading the text again in the background"));
+    let menu = await menuOf("receipt.jpg");
+    await waitFor(() => expect(itemsOf(menu)).toContain("Make searchable"));
+    expect(itemsOf(menu)).not.toContain("Read the text again");
+    fireEvent.keyDown(menu, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
-    menu = await menuOf("budget.xlsx");
+    menu = await menuOf("offer.pdf");
+    expect(itemsOf(menu)).not.toContain("Make searchable");
     expect(itemsOf(menu)).not.toContain("Read the text again");
   });
 
-  it("reads the text again of a selection's scans and pictures only", async () => {
-    const { fetchMock } = stubFilesServer({ items: ITEMS, searchable: { candidates: [], rereadable: [10, 11] } });
+  it("offers no Read the text again on a selection", async () => {
+    const { fetchMock } = stubFilesServer({ items: ITEMS, searchable: { candidates: [10], rereadable: [10, 11] } });
     renderPanel();
     await waitFor(() => expect(names()).toHaveLength(4));
     await waitFor(() => expect(requests(fetchMock, "POST", "/files/searchable/check")).not.toHaveLength(0));
-    fireEvent.click(screen.getByRole("checkbox", { name: "Select budget.xlsx" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select offer.pdf" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select receipt.jpg" }));
     fireEvent.contextMenu(row("receipt.jpg"), { clientX: 200, clientY: 80 });
     const menu = await screen.findByRole("menu", { name: "Actions for the selected items" });
-    fireEvent.click(within(menu).getByRole("menuitem", { name: "Read the text again" }));
-    await waitFor(() => expect(requests(fetchMock, "POST", "/files/searchable/read-again").map((r) => r.body)).toEqual([{ ids: [10] }]));
+    expect(itemsOf(menu)).toEqual(["Download", "Move to…", "Make searchable", "Tag", "Move to trash"]);
   });
 
-  it("offers both in a scan's details", async () => {
+  it("offers both in a scan's details, Read again in its Text section", async () => {
     const { fetchMock } = stubFilesServer({ items: ITEMS, searchable: { candidates: [10], rereadable: [10] } });
     renderPanel();
     await waitFor(() => expect(names()).toHaveLength(4));
     fireEvent.click(screen.getByRole("checkbox", { name: "Select receipt.jpg" }));
     fireEvent.click(screen.getByRole("button", { name: "Details", pressed: false }));
     const details = await screen.findByTestId("file-details");
-    fireEvent.click(await within(details).findByTestId("file-read-again"));
+    const text = within(details).getByTestId("file-text");
+    fireEvent.click(await within(text).findByRole("button", { name: "Read again" }));
     await waitFor(() => expect(requests(fetchMock, "POST", "/files/searchable/read-again").map((r) => r.body)).toEqual([{ ids: [10] }]));
+    await waitFor(() => expect(toasts.success).toHaveBeenCalledWith("Reading the text again in the background"));
     fireEvent.click(within(details).getByTestId("file-make-searchable"));
     await waitFor(() => expect(requests(fetchMock, "POST", "/files/searchable/jobs").map((r) => r.body)).toEqual([{ kind: "files", ids: [10] }]));
+  });
+
+  it("offers no Read again on a file that is not a scan", async () => {
+    stubFilesServer({ items: ITEMS, searchable: { candidates: [10], rereadable: [10] } });
+    renderPanel();
+    await waitFor(() => expect(names()).toHaveLength(4));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Select budget.xlsx" }));
+    fireEvent.click(screen.getByRole("button", { name: "Details", pressed: false }));
+    const details = await screen.findByTestId("file-details");
+    await within(details).findByTestId("file-text");
+    expect(within(details).queryByTestId("file-read-again")).toBeNull();
+    expect(within(details).queryByTestId("file-make-searchable")).toBeNull();
   });
 
   it("is not offered without the server's OCR", async () => {

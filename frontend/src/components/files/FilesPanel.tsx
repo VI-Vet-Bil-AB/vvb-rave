@@ -362,8 +362,6 @@ export function FilesPanel() {
     }
     const makeSearchable = item.kind === "file" ? searchable.fileAction(item) : searchable.folderAction(item);
     if (makeSearchable) a.push(makeSearchable);
-    const readAgain = item.kind === "file" ? searchable.readAgainAction(item) : null;
-    if (readAgain) a.push(readAgain);
     a.push(
       { key: "rename", label: tc("rename"), icon: <Pencil className="size-4" />, onSelect: () => setPending({ kind: "rename", item }) },
       { key: "move", label: t("moveTo"), icon: <FolderInput className="size-4" />, onSelect: () => setPending({ kind: "move", ids: [item.id] }) },
@@ -509,8 +507,6 @@ export function FilesPanel() {
     actions.push({ key: "move", label: t("moveTo"), icon: <FolderInput className="size-4" />, onSelect: () => setPending({ kind: "move", ids }) });
     const makeSearchable = searchable.selectionAction(selectedItems);
     if (makeSearchable) actions.push(makeSearchable);
-    const readAgain = searchable.selectionReadAgainAction(selectedItems);
-    if (readAgain) actions.push(readAgain);
     actions.push({ key: "trash", label: t("moveToTrash"), icon: <Trash2 className="size-4" />, destructive: true, onSelect: () => toTrash(ids) });
     return { ...base, actions, tags: { applied: appliedAll, partly: appliedSome, onToggle: (x, on) => tag.mutate({ ids, tagId: x.id, on }) } };
   };
