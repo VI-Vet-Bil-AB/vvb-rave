@@ -70,15 +70,19 @@ pub struct Cached {
     pub strong: bool,
 }
 
-/// A short key of a text (64-bit FNV-1a and its length): enough to tell
-/// that a file's text changed.
+/// The readers' version, part of [`text_key`]: raised when they read
+/// differently, so what was kept is read again on the next look.
+const READERS: u32 = 2;
+
+/// A short key of a text (64-bit FNV-1a and its length) and the readers'
+/// version: enough to tell that a file's text, or how it is read, changed.
 pub fn text_key(text: &str) -> String {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in text.bytes() {
         h ^= u64::from(b);
         h = h.wrapping_mul(0x0100_0000_01b3);
     }
-    format!("{:x}-{h:016x}", text.len())
+    format!("r{READERS}-{:x}-{h:016x}", text.len())
 }
 
 /// Of the QR codes read, the payment ones (what is kept).

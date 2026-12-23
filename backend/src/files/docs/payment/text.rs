@@ -81,6 +81,18 @@ fn value_start(text: &str, lower: &str, mut at: usize) -> usize {
     at
 }
 
+/// Where the next label of any kind starts on the line, after `from` and
+/// before `line_end`: a header row's next column.
+fn next_label_at(lower: &str, from: usize, line_end: usize) -> Option<usize> {
+    let line = &lower[..line_end];
+    [vocab::DUE, vocab::AMOUNT, vocab::AMOUNT_WEAK, vocab::OCR, vocab::REFERENCE, vocab::PAYEE, vocab::BANKGIRO, vocab::PLUSGIRO, vocab::BIC]
+        .iter()
+        .flat_map(|list| labels_at(line, list))
+        .map(|(s, _)| s)
+        .filter(|s| *s > from)
+        .min()
+}
+
 fn line_end(text: &str, at: usize) -> usize {
     text[at..].find('\n').map_or(text.len(), |i| at + i)
 }
@@ -102,7 +114,11 @@ fn after_labels<T>(text: &str, lower: &str, labels: &[&str], parse: &dyn Fn(&str
         // The line under it (a blank line passed over), in the label's column.
         let line_start = text[..start].rfind('\n').map_or(0, |i| i + 1);
         let col = text[line_start..start].chars().count();
-        let width = text[start..end].chars().count();
+        // The label's cell on the header row: to the next label on it (a
+        // value line may be shifted, `Faktura 5286… 2026-11-30` under
+        // `OCR/Fakturanummer Förfallodag`), else the label's own width.
+        let reach_to = next_label_at(lower, end, le).map_or(end, |n| n.max(end));
+        let width = text[start..reach_to].chars().count();
         let mut next = le + 1;
         if next < text.len() && text[next..].starts_with('\n') {
             next += 1;
