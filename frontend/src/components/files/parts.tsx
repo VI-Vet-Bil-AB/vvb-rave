@@ -148,6 +148,7 @@ export function TagChecklist({
   menu,
   autoFocus = true,
   allowCreate = true,
+  choices,
 }: {
   area: TagArea;
   applied: Set<string>;
@@ -159,19 +160,23 @@ export function TagChecklist({
   autoFocus?: boolean;
   /** "Create tag …" for a name no tag has yet. */
   allowCreate?: boolean;
+  /** Only these tags, none created (the tags a share lets its recipient set); the user's own are not loaded. */
+  choices?: MessageTag[];
 }) {
   const tr = useTranslations("tags");
-  const { data } = useTags();
-  const all = useMemo(() => data?.tags ?? [], [data]);
+  const { data } = useTags({ enabled: !choices });
+  const own = useMemo(() => data?.tags ?? [], [data]);
+  const all: MessageTag[] = choices ?? own;
   const [query, setQuery] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const touch = useMediaQuery(TOUCH_QUERY);
   const keep = useMemo(() => new Set([...applied, ...partly]), [applied, partly]);
-  const shown = filterTags(tagsForArea(all, area, keep, query), query);
+  const needle = query.trim().toLowerCase();
+  const shown: MessageTag[] = choices ? choices.filter((x) => x.name.toLowerCase().includes(needle)) : filterTags(tagsForArea(own, area, keep, query), query);
   // Tags used only elsewhere, left out until something is typed.
-  const elsewhere = query.trim() ? 0 : all.length - shown.length;
+  const elsewhere = query.trim() || choices ? 0 : all.length - shown.length;
   const createTag = useCreateTag();
-  const canCreate = allowCreate && !!data && offersCreate(all, query);
+  const canCreate = allowCreate && !choices && !!data && offersCreate(own, query);
   const Item = menu === "dropdown" ? DropdownMenu.CheckboxItem : ContextMenu.CheckboxItem;
   const PlainItem = menu === "dropdown" ? DropdownMenu.Item : ContextMenu.Item;
   const Indicator = menu === "dropdown" ? DropdownMenu.ItemIndicator : ContextMenu.ItemIndicator;
@@ -201,7 +206,7 @@ export function TagChecklist({
 
   return (
     <>
-      {data && all.length === 0 && !canCreate && (
+      {(data || choices) && all.length === 0 && !canCreate && (
         <div className="px-2 py-1.5 text-sm text-muted-foreground">{tr("noTagsYet")}</div>
       )}
       {(all.length > 0 || (data && allowCreate)) && (
@@ -298,6 +303,7 @@ export function TagMenu({
   onToggle,
   trigger,
   align = "start",
+  choices,
 }: {
   area: TagArea;
   applied: Set<string>;
@@ -305,9 +311,11 @@ export function TagMenu({
   onToggle: (tag: MessageTag, on: boolean) => void;
   trigger: ReactNode;
   align?: "start" | "end";
+  /** Only these tags (`TagChecklist`'s `choices`). */
+  choices?: MessageTag[];
 }) {
   // Loaded before the menu opens.
-  useTags();
+  useTags({ enabled: !choices });
   return (
     <DropdownMenu.Root>
       <DropdownMenu.Trigger asChild>{trigger}</DropdownMenu.Trigger>
@@ -318,7 +326,7 @@ export function TagMenu({
           className="z-50 max-h-72 min-w-48 overflow-y-auto rounded-md border border-border bg-popover p-1 shadow-md"
           data-testid="files-tag-menu"
         >
-          <TagChecklist area={area} applied={applied} partly={partly} onToggle={onToggle} menu="dropdown" />
+          <TagChecklist area={area} applied={applied} partly={partly} onToggle={onToggle} menu="dropdown" choices={choices} />
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>

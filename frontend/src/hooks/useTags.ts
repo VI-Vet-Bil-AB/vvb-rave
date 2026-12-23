@@ -127,10 +127,12 @@ function reloadTagged(queryClient: QueryClient, tagId: string, messages: { uid: 
   refreshTagViews(queryClient, tagId);
 }
 
-export function useTags() {
+/** The user's tags; `enabled: false` where there is no user's list to load (a share's recipient). */
+export function useTags({ enabled = true }: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ["tags"],
     queryFn: () => apiGet<ListTagsResponse>("/tags"),
+    enabled,
   });
 }
 
