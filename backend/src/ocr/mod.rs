@@ -40,6 +40,9 @@ use worker::Kind;
 /// should be read again (it is part of `Ocr::key`).
 const PIPELINE_VERSION: u32 = 1;
 
+/// Longest a `probe_searchable` worker runs (it reads no page).
+const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
+
 /// The end of `Ocr::key` in a build that reads HEIC/HEIF. Coming on its own
 /// (an upgrade), only the attachments of those types are read again
 /// (`adds_only_heic`), not every attachment that gave no text.
@@ -397,6 +400,29 @@ impl Ocr {
             Some(0) => Err(OcrError::Failed("the worker wrote no PDF".into())),
             Some(worker::EXIT_SKIP) => Ok(Err(run.diag.clone())),
             Some(worker::EXIT_TIMEOUT) => Err(OcrError::Timeout),
+            _ => run.outcome(usize::MAX).map(|_| Err(String::new())),
+        }
+    }
+
+    /// Whether `make_searchable` would read `data` (a PDF of scanned pages
+    /// only; a picture always), without reading it: the worker's `--probe`,
+    /// no Tesseract, a short time limit and no OCR slot (it is quick, and
+    /// must not wait behind pages being read). `Ok(Err(why))`: it would not,
+    /// as `make_searchable` would say.
+    pub async fn probe_searchable(&self, data: &[u8], content_type: &str) -> Result<Result<(), String>, OcrError> {
+        let Some(kind) = kind_of(content_type) else { return Ok(Err(format!("type {content_type}"))) };
+        if kind == Kind::Image {
+            return Ok(Ok(()));
+        }
+        let mut args: Vec<std::ffi::OsString> = self.program_args.iter().map(Into::into).collect();
+        args.push("ocr-worker".into());
+        args.extend(["--kind", "searchable", "--input", "pdf", "--probe"].map(Into::into));
+        args.extend(["--max-pages".into(), self.max_pages.to_string().into()]);
+        let limits = WorkerLimits { memory_bytes: self.memory_bytes, timeout: PROBE_TIMEOUT.min(self.timeout) };
+        let run = run_limited(&self.program, &args, data, &limits, 0).await?;
+        match run.code() {
+            Some(0) => Ok(Ok(())),
+            Some(worker::EXIT_SKIP) => Ok(Err(run.diag.clone())),
             _ => run.outcome(usize::MAX).map(|_| Err(String::new())),
         }
     }
