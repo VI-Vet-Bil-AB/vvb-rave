@@ -9,4 +9,12 @@ google_configured: boolean,
 /**
  * The largest Takeout archive one upload may bring (`FILES_MAX_UPLOAD_MB`).
  */
-max_archive_bytes: number, };
+max_archive_bytes: number, 
+/**
+ * Paperless-ngx imports are offered (Files on, not the demo).
+ */
+paperless: boolean, 
+/**
+ * The administrator allows some private hosts (FILES_IMPORT_ALLOWED_PRIVATE_HOSTS).
+ */
+paperless_private_hosts: boolean, };

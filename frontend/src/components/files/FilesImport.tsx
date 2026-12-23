@@ -25,11 +25,12 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { FilesImportView } from "@/types/files";
 import { openImport } from "@/lib/importSources";
 import { fileSize } from "./parts";
+import { PaperlessImportForm, PaperlessReportView } from "./PaperlessImport";
 
 /*
- * Files import (issue #79): Google Drive (per connected Google account) and
- * Takeout archives, with each import's progress, Stop/Resume and the
- * summary that stays after it is done.
+ * Files import (issue #79): Google Drive (per connected Google account),
+ * Takeout archives and Paperless-ngx servers, with each import's progress,
+ * Stop/Resume and the summary that stays after it is done.
  */
 
 /** Today as YYYY-MM-DD (the user's day). */
@@ -173,6 +174,24 @@ function JobError({ job }: { job: FilesImportView }) {
     case "FILES_IMPORT_NO_GOOGLE":
       text = t("driveNotSetUp");
       break;
+    case "FILES_IMPORT_BAD_TOKEN":
+      text = t("paperless.errBadToken");
+      break;
+    case "FILES_IMPORT_TOKEN_NEEDED":
+      text = t("paperless.errTokenNeeded");
+      break;
+    case "FILES_IMPORT_FORBIDDEN":
+      text = t("paperless.errForbidden");
+      break;
+    case "FILES_IMPORT_URL_REFUSED":
+      text = t("paperless.errUrlRefused");
+      break;
+    case "FILES_IMPORT_NOT_PAPERLESS":
+      text = t("paperless.errNotPaperless");
+      break;
+    case "FILES_IMPORT_UNREACHABLE":
+      text = t("paperless.errUnreachable", { reason: job.error ?? "" });
+      break;
     default:
       text = t("errOther", { reason: job.error ?? "" });
   }
@@ -193,10 +212,22 @@ export function ImportJobCard({ job, onOpenFolder }: { job: FilesImportView; onO
   const c = job.counts;
   const percent = importPercent(job);
   const onError = { onError: (e: Error) => toast.error(errorMessage(e)) };
-  const title = job.kind === "drive" ? t("kindDrive", { email: job.account_email ?? "" }) : t("kindTakeout", { name: job.archive_name ?? "" });
+  const host = job.source_url ?? "";
+  const title =
+    job.kind === "drive"
+      ? t("kindDrive", { email: job.account_email ?? "" })
+      : job.kind === "paperless"
+        ? job.dry_run
+          ? t("paperless.kindDry", { url: host })
+          : t("paperless.kind", { url: host })
+        : t("kindTakeout", { name: job.archive_name ?? "" });
+  const r = job.report;
 
   let status: string;
-  if (job.state === "running" && job.phase === "list") status = t("listing");
+  if (job.dry_run && job.state === "running") status = t("paperless.dryProgress", { done: r?.listed ?? 0, total: r?.documents ?? 0 });
+  else if (job.dry_run && job.state === "done") status = t("paperless.dryDone");
+  else if (job.dry_run && job.state === "stopped") status = t("paperless.dryStopped");
+  else if (job.state === "running" && job.phase === "list") status = t("listing");
   else if (job.state === "running") status = t("progress", { done: c.done, total: c.files, size: fileSize(c.bytes) });
   else if (job.state === "stopped") status = t("stopped", { done: c.done, total: c.files });
   else if (job.state === "done") status = t("done", { done: c.done, size: fileSize(c.bytes) });
@@ -220,12 +251,12 @@ export function ImportJobCard({ job, onOpenFolder }: { job: FilesImportView; onO
               {t("stop")}
             </Button>
           )}
-          {(job.state === "stopped" || job.state === "error") && (
+          {(job.state === "stopped" || job.state === "error") && !job.needs_token && (
             <Button size="sm" variant="outline" disabled={resume.isPending} onClick={() => resume.mutate(job.id, onError)}>
               {t("resume")}
             </Button>
           )}
-          {job.kind === "takeout" && job.state !== "running" && (
+          {(job.kind === "takeout" || job.kind === "paperless") && job.state !== "running" && (
             <Button size="sm" variant="ghost" disabled={remove.isPending} onClick={() => remove.mutate(job.id, onError)}>
               {t("remove")}
             </Button>
@@ -238,6 +269,8 @@ export function ImportJobCard({ job, onOpenFolder }: { job: FilesImportView; onO
         </div>
       )}
       {job.state === "error" && <JobError job={job} />}
+      {job.needs_token && job.state !== "error" && <p className="text-xs text-muted-foreground">{t("paperless.errTokenNeeded")}</p>}
+      {job.kind === "paperless" && r && <PaperlessReportView job={job} report={r} />}
       {job.state === "error" && job.error_code === "FILES_IMPORT_NEEDS_SCOPE" && job.account_email && <ApproveButton email={job.account_email} />}
       {(c.skipped > 0 || c.failed > 0 || job.shared_left_out > 0) && (
         <div className="space-y-1 text-xs text-muted-foreground">
@@ -462,6 +495,17 @@ export function FilesImportDialog({
           )}
         </section>
         <section className="space-y-2">
+          <h3 className="text-sm font-medium">{t("paperless.title")}</h3>
+          {demo ? (
+            <DemoNote text={translate("demo")("lockedServers")} />
+          ) : !imports.data ? null : !imports.data.paperless ? (
+            <p className="text-xs text-muted-foreground">{t("paperless.notOffered")}</p>
+          ) : (
+            // Mounted once the imports are known, so the last address fills it.
+            <PaperlessImportForm privateHosts={imports.data.paperless_private_hosts} last={jobs.find((j) => j.kind === "paperless" && !j.dry_run)} />
+          )}
+        </section>
+        <section className="space-y-2">
           <h3 className="text-sm font-medium">{t("takeoutTitle")}</h3>
           {demo ? (
             <DemoLocked reason="lockedUploads" align="start">
@@ -476,11 +520,11 @@ export function FilesImportDialog({
             <TakeoutUpload maxBytes={imports.data?.max_archive_bytes ?? 2 * 1024 * 1024 * 1024} />
           )}
         </section>
-        {jobs.some((j) => j.kind === "takeout" || !accounts.some((a) => driveImportOf([j], a.email))) && (
+        {jobs.some((j) => j.kind !== "drive" || !accounts.some((a) => driveImportOf([j], a.email))) && (
           <section className={cn("space-y-2")}>
             <h3 className="text-sm font-medium">{t("imports")}</h3>
             {jobs
-              .filter((j) => j.kind === "takeout" || !accounts.some((a) => driveImportOf([j], a.email)))
+              .filter((j) => j.kind !== "drive" || !accounts.some((a) => driveImportOf([j], a.email)))
               .map((j) => (
                 <ImportJobCard key={j.id} job={j} onOpenFolder={open} />
               ))}

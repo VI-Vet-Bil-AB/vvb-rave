@@ -50,9 +50,9 @@ export function RunningImports() {
       .filter((j) => j.state === "running")
       .map((j) => ({
         key: `files-${j.id}`,
-        name: j.kind === "takeout" ? (j.archive_name ?? "Takeout") : (j.account_email ?? "Google Drive"),
+        name: j.kind === "takeout" ? (j.archive_name ?? "Takeout") : j.kind === "paperless" ? (j.source_url ?? "Paperless-ngx") : (j.account_email ?? "Google Drive"),
         percent: filesPercent(j),
-        source: (j.kind === "takeout" ? "takeout" : "drive") as ImportSource,
+        source: (j.kind === "takeout" ? "takeout" : j.kind === "paperless" ? "paperless" : "drive") as ImportSource,
       })),
     ...(notes.data?.jobs ?? [])
       .filter((j) => j.state === "running")

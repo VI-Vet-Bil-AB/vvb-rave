@@ -2,11 +2,12 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { apiDelete, apiGet, apiPost } from "@/lib/api";
-import type { FilesImportListResponse, FilesImportStartResponse, FilesImportView } from "@/types/files";
+import type { FilesImportListResponse, FilesImportStartResponse, FilesImportView, PaperlessImportBody } from "@/types/files";
 
 /*
  * Imports into Files (issue #79): `/api/files/import` (backend
- * routes/files_import.rs): a Google account's Drive, or a Takeout archive.
+ * routes/files_import.rs): a Google account's Drive, a Takeout archive, or
+ * a Paperless-ngx server.
  * The list is polled while an import runs.
  */
 
@@ -44,6 +45,15 @@ export function useStartDriveImport() {
   });
 }
 
+/** Import (or dry-run) a Paperless-ngx server; the server checks the token first. */
+export function useStartPaperlessImport() {
+  const refresh = useRefresh();
+  return useMutation({
+    mutationFn: (b: PaperlessImportBody) => apiPost<FilesImportView>("/files/import/paperless", b),
+    onSuccess: refresh,
+  });
+}
+
 export function useStopImport() {
   const refresh = useRefresh();
   return useMutation({ mutationFn: (id: number) => apiPost<FilesImportView>(`/files/import/${id}/stop`, {}), onSuccess: refresh });
@@ -69,6 +79,10 @@ export function driveImportOf(jobs: FilesImportView[] | undefined, email: string
 export function importPercent(j: FilesImportView): number {
   const c = j.counts;
   if (j.state === "done") return 100;
+  if (j.dry_run) {
+    const r = j.report;
+    return r && r.documents > 0 ? Math.min(99, Math.floor((r.listed / r.documents) * 100)) : 0;
+  }
   if (j.phase === "list" || c.files === 0) return 0;
   const settled = c.done + c.skipped + c.failed;
   return Math.min(99, Math.floor((settled / c.files) * 100));

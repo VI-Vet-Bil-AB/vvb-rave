@@ -1,6 +1,6 @@
 "use client";
 
-import { Archive, CalendarDays, Contact, FileArchive, FileText, HardDriveDownload, KeyRound, Mail, Mails, NotebookPen, Sheet } from "lucide-react";
+import { Archive, CalendarDays, Contact, FileArchive, FileStack, FileText, HardDriveDownload, KeyRound, Mail, Mails, NotebookPen, Sheet } from "lucide-react";
 import type { ImportSource } from "@/lib/importSources";
 import { ProviderIcon } from "../accounts/ProviderIcon";
 
@@ -8,6 +8,7 @@ const ICONS = {
   imap: Mail,
   takeout: Archive,
   drive: HardDriveDownload,
+  paperless: FileStack,
   mbox: Mails,
   eml: FileText,
   pst: FileArchive,
