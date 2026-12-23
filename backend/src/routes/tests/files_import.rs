@@ -7,6 +7,10 @@ use super::*;
 use serde_json::json;
 use std::io::Write;
 
+/// How long an import of the small test archive may take on a loaded
+/// machine before a test gives up.
+const DEADLINE: std::time::Duration = std::time::Duration::from_secs(60);
+
 struct Env {
     _data: TempDir,
     _static: TempDir,
@@ -48,17 +52,20 @@ impl Env {
         self.call("POST", &format!("/api/files/import/takeout{query}"), "application/zip", Body::from(bytes)).await
     }
 
-    /// The import once it has left `running` (the background job).
+    /// The import once it has left `running` and its background task has
+    /// ended (the task still publishes the change after the job is marked
+    /// done).
     async fn settled(&self, id: i64) -> serde_json::Value {
-        for _ in 0..200 {
+        let start = std::time::Instant::now();
+        loop {
             let (_, v) = self.json("GET", "/api/files/import", None).await;
             let job = v["jobs"].as_array().unwrap().iter().find(|j| j["id"] == id).cloned().unwrap();
-            if job["state"] != "running" {
+            if job["state"] != "running" && !crate::files_import::is_running(&self.hash, id) {
                 return job;
             }
+            assert!(start.elapsed() < DEADLINE, "the import did not finish within {DEADLINE:?}: {job}");
             tokio::time::sleep(std::time::Duration::from_millis(50)).await;
         }
-        panic!("the import did not finish");
     }
 }
 
