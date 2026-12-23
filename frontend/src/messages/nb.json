@@ -5059,7 +5059,8 @@
       "externalInviteInvalid": "Lenken virker ikke lenger. Be om en ny.",
       "externalBadPassword": "Passordet må være 10 til 256 tegn.",
       "externalMixedBrowser": "Nettleseren er logget inn med en annen type konto. Logg ut av den først, eller bruk en annen nettleser.",
-      "externalMailFailed": "E-posten kunne ikke sendes.",
+      "externalMailFailed": "E-posten kunne ikke sendes: {detail}",
+      "externalNoSender": "Invitasjonen kunne ikke sendes: det finnes ingen server å sende den gjennom. Gi standardadressen din en server under Send via i Innstillinger → Avsenderidentiteter.",
       "externalBusy": "Serveren er opptatt. Prøv igjen om et øyeblikk.",
       "externalResendLimit": "Invitasjonen er sendt flere ganger nettopp. Vent noen minutter før du sender den igjen."
     }
@@ -7815,7 +7816,11 @@
       "email": "E-postadresse",
       "invite": "Del",
       "invited": "Delt med {email}. En e-post er på vei.",
-      "notSent": "Delt med {email}, men e-posten kunne ikke sendes. Prøv Send lenken igjen under Innstillinger → Deling.",
+      "notSent": "Delt med {email}, men invitasjonen kunne ikke sendes: {reason}. Bruk Send lenken igjen under Innstillinger → Deling når e-posten virker.",
+      "mailReason": {
+        "noSender": "det finnes ingen server å sende den gjennom (gi standardadressen din en server under Send via i Innstillinger → Avsenderidentiteter)",
+        "failed": "e-postserveren tok ikke imot den"
+      },
       "stopSharing": "Slutt å dele",
       "tagsMaySet": "Etiketter de kan sette:",
       "status": {

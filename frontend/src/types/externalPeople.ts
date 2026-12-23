@@ -40,9 +40,18 @@ export interface PeopleResponse {
   enabled: boolean;
 }
 
+/** Why the mail to them did not go out (the share is made regardless). */
+export interface InviteMailError {
+  /** FILES_EXTERNAL_NO_SENDER (nothing to send through) or FILES_EXTERNAL_MAIL_FAILED. */
+  code: string;
+  /** The mail server's or settings' reason (FILES_EXTERNAL_MAIL_FAILED). */
+  detail?: string;
+}
+
 export interface InviteResponse {
   person: Person;
   sent: boolean;
+  mailError?: InviteMailError;
 }
 
 export interface AdminPerson {

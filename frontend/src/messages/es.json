@@ -5059,7 +5059,8 @@
       "externalInviteInvalid": "Este enlace ya no funciona. Pide uno nuevo.",
       "externalBadPassword": "La contraseña debe tener de 10 a 256 caracteres.",
       "externalMixedBrowser": "Este navegador tiene la sesión iniciada con otro tipo de cuenta. Ciérrala primero, o usa otro navegador.",
-      "externalMailFailed": "No se pudo enviar el correo.",
+      "externalMailFailed": "No se pudo enviar el correo: {detail}",
+      "externalNoSender": "No se pudo enviar la invitación: no hay ningún servidor por el que enviarla. Asigna un servidor a tu dirección predeterminada en Enviar a través de, en Ajustes → Identidades de remitente.",
       "externalBusy": "El servidor está ocupado. Inténtalo de nuevo en un momento.",
       "externalResendLimit": "La invitación se acaba de enviar varias veces. Espera unos minutos antes de volver a enviarla."
     }
@@ -7815,7 +7816,11 @@
       "email": "Dirección de correo",
       "invite": "Compartir",
       "invited": "Compartido con {email}. Va un correo en camino.",
-      "notSent": "Compartido con {email}, pero no se pudo enviar el correo. Prueba Enviar el enlace de nuevo en Ajustes → Compartir.",
+      "notSent": "Compartido con {email}, pero no se pudo enviar la invitación: {reason}. Usa Enviar el enlace de nuevo en Ajustes → Compartir cuando el correo funcione.",
+      "mailReason": {
+        "noSender": "no hay ningún servidor por el que enviarla (asigna un servidor a tu dirección predeterminada en Enviar a través de, en Ajustes → Identidades de remitente)",
+        "failed": "el servidor de correo no la aceptó"
+      },
       "stopSharing": "Dejar de compartir",
       "tagsMaySet": "Etiquetas que puede poner:",
       "status": {

@@ -5059,7 +5059,8 @@
       "externalInviteInvalid": "This link does not work any more. Ask for a new one.",
       "externalBadPassword": "The password must be 10 to 256 characters.",
       "externalMixedBrowser": "This browser is signed in to another kind of account. Sign out of it first, or use another browser.",
-      "externalMailFailed": "The email could not be sent.",
+      "externalMailFailed": "The email could not be sent: {detail}",
+      "externalNoSender": "The invitation could not be mailed: there is no server to send it through. Give your default address a Send through server in Settings → Sender identities.",
       "externalBusy": "The server is busy. Try again in a moment.",
       "externalResendLimit": "The invitation was sent several times just now. Wait a few minutes before sending it again."
     }
@@ -7815,7 +7816,11 @@
       "email": "Email address",
       "invite": "Share",
       "invited": "Shared with {email}. An email is on its way.",
-      "notSent": "Shared with {email}, but the email could not be sent. Try Send link again in Settings → Sharing.",
+      "notSent": "Shared with {email}, but the invitation could not be mailed: {reason}. Use Send link again in Settings → Sharing once mail works.",
+      "mailReason": {
+        "noSender": "there is no server to send it through (give your default address a Send through server in Settings → Sender identities)",
+        "failed": "the mail server did not take it"
+      },
       "stopSharing": "Stop sharing",
       "tagsMaySet": "Tags they may set:",
       "status": {

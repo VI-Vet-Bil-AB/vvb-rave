@@ -5059,7 +5059,8 @@
       "externalInviteInvalid": "Dieser Link funktioniert nicht mehr. Bitten Sie um einen neuen.",
       "externalBadPassword": "Das Passwort muss 10 bis 256 Zeichen lang sein.",
       "externalMixedBrowser": "Dieser Browser ist mit einer anderen Kontoart angemeldet. Melden Sie sich zuerst ab oder nutzen Sie einen anderen Browser.",
-      "externalMailFailed": "Die E-Mail konnte nicht gesendet werden.",
+      "externalMailFailed": "Die E-Mail konnte nicht gesendet werden: {detail}",
+      "externalNoSender": "Die Einladung konnte nicht gesendet werden: Es gibt keinen Server, über den sie gesendet werden kann. Geben Sie Ihrer Standardadresse unter Senden über in Einstellungen → Absenderidentitäten einen Server.",
       "externalBusy": "Der Server ist ausgelastet. Versuche es gleich noch einmal.",
       "externalResendLimit": "Die Einladung wurde gerade mehrmals gesendet. Warte ein paar Minuten, bevor du sie erneut sendest."
     }
@@ -7815,7 +7816,11 @@
       "email": "E-Mail-Adresse",
       "invite": "Teilen",
       "invited": "Mit {email} geteilt. Eine E-Mail ist unterwegs.",
-      "notSent": "Mit {email} geteilt, aber die E-Mail konnte nicht gesendet werden. Versuchen Sie Link erneut senden unter Einstellungen → Teilen.",
+      "notSent": "Mit {email} geteilt, aber die Einladung konnte nicht gesendet werden: {reason}. Verwenden Sie Link erneut senden unter Einstellungen → Teilen, sobald der Mailversand funktioniert.",
+      "mailReason": {
+        "noSender": "es gibt keinen Server, über den sie gesendet werden kann (geben Sie Ihrer Standardadresse unter Senden über in Einstellungen → Absenderidentitäten einen Server)",
+        "failed": "der Mailserver hat sie nicht angenommen"
+      },
       "stopSharing": "Nicht mehr teilen",
       "tagsMaySet": "Tags, die sie setzen dürfen:",
       "status": {

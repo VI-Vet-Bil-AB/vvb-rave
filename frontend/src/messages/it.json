@@ -5059,7 +5059,8 @@
       "externalInviteInvalid": "Questo link non funziona più. Chiedine uno nuovo.",
       "externalBadPassword": "La password deve avere da 10 a 256 caratteri.",
       "externalMixedBrowser": "Questo browser ha effettuato l'accesso con un altro tipo di account. Esci prima da quello, o usa un altro browser.",
-      "externalMailFailed": "Non è stato possibile inviare l'email.",
+      "externalMailFailed": "Non è stato possibile inviare l'email: {detail}",
+      "externalNoSender": "Non è stato possibile inviare l'invito: non c'è alcun server con cui inviarlo. Assegna un server al tuo indirizzo predefinito in Invia tramite, in Impostazioni → Identità mittente.",
       "externalBusy": "Il server è occupato. Riprova tra un momento.",
       "externalResendLimit": "L’invito è stato appena inviato più volte. Attendi qualche minuto prima di inviarlo di nuovo."
     }
@@ -7815,7 +7816,11 @@
       "email": "Indirizzo email",
       "invite": "Condividi",
       "invited": "Condiviso con {email}. È in arrivo un'email.",
-      "notSent": "Condiviso con {email}, ma non è stato possibile inviare l'email. Prova Invia di nuovo il link in Impostazioni → Condivisione.",
+      "notSent": "Condiviso con {email}, ma non è stato possibile inviare l'invito: {reason}. Usa Invia di nuovo il link in Impostazioni → Condivisione quando la posta funziona.",
+      "mailReason": {
+        "noSender": "non c'è alcun server con cui inviarlo (assegna un server al tuo indirizzo predefinito in Invia tramite, in Impostazioni → Identità mittente)",
+        "failed": "il server di posta non l'ha accettato"
+      },
       "stopSharing": "Smetti di condividere",
       "tagsMaySet": "Etichette che può impostare:",
       "status": {
