@@ -734,6 +734,67 @@ async fn page_counts_go_with_the_lists() {
     assert_eq!(v["item"]["pages"], 12, "{v}");
 }
 
+/// The grid's thumbnails, the previews and the zip as the web app asks for
+/// them: a link (`apiLinkUrl`) with the cookie and `account_id` in the
+/// query, no headers. A PDF's thumbnail is its first page as a JPEG, a
+/// picture's a picture; never the 400 an unknown `account_id` was.
+#[tokio::test]
+async fn links_with_the_account_in_the_query_reach_thumbnails_previews_and_zips() {
+    let jpeg = crate::files::thumbs::tests::fake_worker();
+    let e = env(|_| {}).await;
+    let folder = e.folder("Receipts").await;
+    let pdf = e.upload(Some(folder), "receipt.pdf", &crate::ocr::pdf_thumb::tests::fixture("page.pdf")).await;
+    let mut png = Vec::new();
+    image::RgbImage::from_pixel(40, 20, image::Rgb([20, 120, 200])).write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png).unwrap();
+    let photo = e.upload(Some(folder), "photo.png", &png).await;
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let base = format!("/api/files/shared-with-me/{}", v["items"][0]["id"].as_str().unwrap());
+    let (_, v) = e.json(Some(&guest), "GET", &format!("{base}/items"), None).await;
+    let etag = |id: i64| v["items"].as_array().unwrap().iter().find(|i| i["id"] == id).unwrap()["etag"].as_str().unwrap().to_string();
+    // A link: only the cookies, the account in the query.
+    let link = |path: &str| {
+        let req = Request::builder().method("GET").uri(format!("{path}{}account_id={}", if path.contains('?') { "&" } else { "?" }, guest.1));
+        let cookie = headers_of(&guest).into_iter().find(|(n, _)| *n == "cookie").unwrap().1;
+        let app = e.app.clone();
+        async move {
+            let res = app.oneshot(req.header("cookie", cookie).body(Body::empty()).unwrap()).await.unwrap();
+            let (s, h) = (res.status(), res.headers().clone());
+            (s, h, res.into_body().collect().await.unwrap().to_bytes().to_vec())
+        }
+    };
+
+    let (s, h, b) = link(&format!("{base}/thumb?file={pdf}&v={}", etag(pdf))).await;
+    if crate::ocr::render::available() {
+        assert_eq!((s, h["content-type"].to_str().unwrap()), (StatusCode::OK, "image/jpeg"), "{}", String::from_utf8_lossy(&b));
+        assert_eq!(b, jpeg, "the first page");
+        assert!(h["cache-control"].to_str().unwrap().contains("immutable"), "the list's etag: kept for good");
+    } else {
+        assert_eq!(s, StatusCode::UNSUPPORTED_MEDIA_TYPE, "{}", String::from_utf8_lossy(&b));
+    }
+    let (s, h, b) = link(&format!("{base}/thumb?file={photo}&v={}", etag(photo))).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert!(h["content-type"].to_str().unwrap().starts_with("image/"), "{h:?}");
+    assert!(image::load_from_memory(&b).is_ok(), "a picture");
+
+    // The other links of the page: the preview, the file, the zips.
+    // (No office converter in these tests: past the query, to the handler's own answer.)
+    let (s, _, b) = link(&format!("{base}/preview.pdf?file={pdf}")).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "{}", String::from_utf8_lossy(&b));
+    assert!(String::from_utf8_lossy(&b).contains("Office previews are not enabled"));
+    let (s, _, _) = link(&format!("{base}/content?file={pdf}&view=1")).await;
+    assert_eq!(s, StatusCode::OK);
+    let (s, _, b) = link(&format!("{base}/zip")).await;
+    assert_eq!(s, StatusCode::OK, "{}", String::from_utf8_lossy(&b));
+    assert_eq!(zip_names(&b), ["Receipts/photo.png", "Receipts/receipt.pdf"]);
+    let (s, _, b) = link(&format!("{base}/zip?files={photo}")).await;
+    assert_eq!((s, zip_names(&b)), (StatusCode::OK, vec!["photo.png".to_string()]));
+    // Still only known fields.
+    let (s, _, _) = link(&format!("{base}/thumb?file={pdf}&version=1")).await;
+    assert_eq!(s, StatusCode::BAD_REQUEST, "no older versions");
+}
+
 /// Per share, the owner turns the document fields off: listing, details,
 /// search and its filters leave them out and refuse to filter on them.
 #[tokio::test]

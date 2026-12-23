@@ -135,6 +135,40 @@ describe("The page of people outside Rave", () => {
     onlyGuestRoutes();
   });
 
+  it("has working header buttons in the grid: sort, list, grid, preview pane and details", async () => {
+    fakeViewport(1538, 830);
+    signedIn();
+    localStorage.setItem("rav-guest-view:books@example.net", JSON.stringify({ view: "grid", sort: "name", order: "asc" }));
+    window.history.replaceState(null, "", "/guest?share=s1");
+    wrap(<GuestApp />);
+    await waitFor(() => expect(screen.getAllByTestId("file-tile")).toHaveLength(2));
+    const header = screen.getByTestId("guest-share").querySelector("header")!;
+    for (const id of ["files-sort", "guest-view-list", "guest-view-grid", "files-preview-pane-toggle", "files-details-toggle"]) {
+      const b = within(header).getByTestId(id);
+      expect((b as HTMLButtonElement).disabled, id).toBe(false);
+    }
+    // Sort opens its menu.
+    fireEvent.pointerDown(within(header).getByTestId("files-sort"), { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Size" }));
+    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/files/shared-with-me/s1/items?sort=size", expect.anything()));
+    // List and back to the grid.
+    fireEvent.click(within(header).getByTestId("guest-view-list"));
+    await waitFor(() => expect(screen.getAllByTestId("file-row")).toHaveLength(2));
+    expect(within(header).getByTestId("guest-view-list").getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(within(header).getByTestId("guest-view-grid"));
+    await waitFor(() => expect(screen.getAllByTestId("file-tile")).toHaveLength(2));
+    // The details of the folder open, then off.
+    fireEvent.click(within(header).getByTestId("files-details-toggle"));
+    await within(await screen.findByTestId("files-details-pane")).findByRole("heading", { name: "Receipts" });
+    fireEvent.click(within(header).getByTestId("files-details-toggle"));
+    await waitFor(() => expect(screen.queryByTestId("files-details-pane")).toBeNull());
+    // The preview pane, on and off.
+    fireEvent.click(within(header).getByTestId("files-preview-pane-toggle"));
+    expect(await screen.findByTestId("files-preview-pane")).toBeDefined();
+    fireEvent.click(within(header).getByTestId("files-preview-pane-toggle"));
+    await waitFor(() => expect(screen.queryByTestId("files-preview-pane")).toBeNull());
+  });
+
   it("shows thumbnails in the list from the share", async () => {
     signedIn();
     const fetchMock = vi.fn(() => Promise.resolve(new Response(new Blob(["x"], { type: "image/png" }), { status: 200, headers: { "content-type": "image/png" } })));
