@@ -144,9 +144,12 @@ fn giro_numbers_after_their_labels() {
     assert_eq!(text::giro("Bankgiro      OCR\n5050-5056     1234567890128").account, Some(bg("50505056")));
 }
 
+/// A text and the due date, amount and reference read from it.
+type Case<'a> = (&'a str, Option<NaiveDate>, Option<f64>, Option<&'a str>);
+
 #[test]
 fn labelled_values_in_several_languages() {
-    let cases: &[(&str, Option<NaiveDate>, Option<f64>, Option<&str>)] = &[
+    let cases: &[Case] = &[
         ("Faktura\nFakturadatum 2026-11-28\nFörfallodatum 2026-12-28\nOCR-nummer: 1234567890128\nAtt betala 1 250,00 kr", Some(d(2026, 12, 28)), Some(1250.0), Some("1234567890128")),
         ("Fakturadatum 1/12/2026 Förfallodatum 31/12/2026", Some(d(2026, 12, 31)), None, None),
         ("Fakturadatum      Förfallodatum      OCR               Att betala\n2026-11-28        2026-12-28         1234567890128     1 250,00\n", Some(d(2026, 12, 28)), Some(1250.0), Some("1234567890128")),

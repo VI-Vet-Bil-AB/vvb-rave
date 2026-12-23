@@ -83,6 +83,7 @@ fn sender_of(conn: &Connection, source: &str) -> Option<String> {
 }
 
 /// Read the date and run the rules on one file whose text is `text`.
+#[cfg(test)]
 pub fn process_one(conn: &Connection, id: i64, text: &str, today: chrono::NaiveDate, now: i64) -> store::R<Option<i64>> {
     Ok(process_with(conn, id, text, false, today, now, "en")?.moved_from)
 }
@@ -162,11 +163,12 @@ pub fn skipped_entry(file_id: i64, path: &str, skipped: &[rules::Skipped]) -> cr
 /// older ones still waiting. Each file is done in a write transaction of
 /// its own that first checks it is still waiting: the reader and a
 /// reconcile may both process at once, and the rules run once.
+#[cfg(test)]
 pub fn process_ready(conn: &Connection, docs: &dyn Fn(i64) -> Option<FileDoc>, has_reader: bool, today: chrono::NaiveDate, now: i64) -> store::R<Processed> {
     process_ready_in(conn, docs, has_reader, today, now, "en")
 }
 
-/// [`process_ready`], new payment fields named in `lang`.
+/// `process_ready`, new payment fields named in `lang`.
 pub fn process_ready_in(conn: &Connection, docs: &dyn Fn(i64) -> Option<FileDoc>, has_reader: bool, today: chrono::NaiveDate, now: i64, lang: &str) -> store::R<Processed> {
     let mut out = Processed::default();
     let mut after = 0;
@@ -221,11 +223,12 @@ pub fn process_ready_in(conn: &Connection, docs: &dyn Fn(i64) -> Option<FileDoc>
 /// content is `sha`; any: `None`): their date and the rules that need the
 /// text, once (`process_with`). Each in a write transaction of its own that
 /// first checks it is still waiting for its text.
+#[cfg(test)]
 pub fn process_arrived(conn: &Connection, docs: &dyn Fn(i64) -> Option<FileDoc>, sha: Option<&str>, today: chrono::NaiveDate, now: i64) -> store::R<Processed> {
     process_arrived_in(conn, docs, sha, today, now, "en")
 }
 
-/// [`process_arrived`], new payment fields named in `lang`.
+/// `process_arrived`, new payment fields named in `lang`.
 pub fn process_arrived_in(conn: &Connection, docs: &dyn Fn(i64) -> Option<FileDoc>, sha: Option<&str>, today: chrono::NaiveDate, now: i64, lang: &str) -> store::R<Processed> {
     let mut out = Processed::default();
     for id in store::awaiting_text(conn, sha)? {

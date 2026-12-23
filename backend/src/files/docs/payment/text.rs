@@ -221,9 +221,8 @@ fn reference_at_start(s: &str) -> Option<Reference> {
         let mut out = String::new();
         let mut chars = s.chars().peekable();
         while let Some(c) = chars.next() {
-            if c.is_ascii_alphanumeric() {
-                out.push(c);
-            } else if (c == ' ' || c == '-') && chars.peek().is_some_and(|n| n.is_ascii_alphanumeric()) && out.len() < 35 {
+            let joins = (c == ' ' || c == '-') && chars.peek().is_some_and(|n| n.is_ascii_alphanumeric()) && out.len() < 35;
+            if c.is_ascii_alphanumeric() || joins {
                 out.push(c);
             } else {
                 break;

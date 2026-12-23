@@ -97,7 +97,7 @@ pub fn pages_gray(data: &[u8], max_pages: usize, side: u32, page: &mut dyn FnMut
         match render_page(p, side.clamp(1, MAX_GRAY_SIDE)) {
             Ok((w, h, rgb)) => {
                 done += 1;
-                let data = rgb.chunks_exact(3).map(|c| luma(c[0], c[1], c[2])).collect();
+                let data = rgb.as_chunks::<3>().0.iter().map(|&[r, g, b]| luma(r, g, b)).collect();
                 if !page(Gray { width: w, height: h, data }) {
                     break;
                 }
