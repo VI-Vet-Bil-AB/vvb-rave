@@ -483,3 +483,20 @@ fn a_header_rows_values_shifted_by_a_word_before_them() {
     let alone = text::labelled("Förfallodatum\nFaktura 2026-12-31\n", today());
     assert_eq!(alone.due_date, NaiveDate::from_ymd_opt(2026, 12, 31), "within the column reach");
 }
+
+// --- Layouts seen in OCR'd bookkeeping documents ----------------------------
+// Synthetic text in the layouts found; made-up names and numbers.
+
+#[test]
+fn a_reference_is_not_a_date_nor_a_name_after_it() {
+    // A receipt's table: the period's dates under the first header, the
+    // reference under the second, further right.
+    let text = "Gäller perioden Betalningsreferens\n2026-11-01 - 2026-12-01 4f2a9c81d3e5b706\n";
+    assert_eq!(text::labelled(text, today()).reference.map(|r| r.value), Some("4f2a9c81d3e5b706".into()));
+    let letters = "Gäller perioden Betalningsreferens\n2026-11-01 - 2026-12-01 QWERTYUIOPASDFGHJKLZXCVBNM\n";
+    assert_eq!(text::labelled(letters, today()).reference, None, "a date is no reference");
+    // The payer's name after the number on the line under the label.
+    assert_eq!(text::labelled("Referensnummer 1234567890128 EXAMPLE AB", today()).reference.map(|r| r.value), Some("1234567890128".into()));
+    assert_eq!(text::labelled("Betalningsreferens RF18 5390 0754 7034", today()).reference.map(|r| r.value), Some("RF18539007547034".into()));
+    assert_eq!(text::labelled("Viitenumero 12345 67890 Example Oy", today()).reference.map(|r| r.value), Some("1234567890".into()));
+}

@@ -229,18 +229,48 @@ fn ocr_at_start(s: &str) -> Option<Reference> {
     (2..=25).contains(&first.len()).then(|| Reference { kind: ReferenceKind::Other, value: first.to_string() })
 }
 
+/// A date at the start of a value (`2026-01-02`, `02.01.2026`): not a
+/// reference (a table row's period stands before the reference under its
+/// header).
+static DATE_START: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^(?:\d{4}[-./]\d{1,2}[-./]\d{1,2}|\d{1,2}[-./]\d{1,2}[-./]\d{2,4})(?:$|[^\d])").expect("regex"));
+
 /// A reference of another kind at the start of `s`: an RF reference, else
-/// letters and digits (at least four digits, mostly digits).
+/// letters and digits (at least four digits, mostly digits). A group after
+/// a space belongs to it when it holds a digit (`12345 67890`), not a name
+/// after it (`1234567890 EXAMPLE AB`).
 fn reference_at_start(s: &str) -> Option<Reference> {
     let s = s.trim_start();
+    if DATE_START.is_match(s) {
+        return None;
+    }
+    // An RF reference may have groups of letters only.
+    if s.get(..2).is_some_and(|p| p.eq_ignore_ascii_case("rf"))
+        && let Some(rf) = rf_in(s.lines().next().unwrap_or_default())
+    {
+        return Some(rf);
+    }
     let token: String = {
         let mut out = String::new();
-        let mut chars = s.chars().peekable();
-        while let Some(c) = chars.next() {
-            let joins = (c == ' ' || c == '-') && chars.peek().is_some_and(|n| n.is_ascii_alphanumeric()) && out.len() < 35;
-            if c.is_ascii_alphanumeric() || joins {
-                out.push(c);
-            } else {
+        for (i, word) in s.split(' ').enumerate() {
+            let mut part = String::new();
+            let mut chars = word.chars().peekable();
+            while let Some(c) = chars.next() {
+                let joins = c == '-' && chars.peek().is_some_and(|n| n.is_ascii_alphanumeric());
+                if c.is_ascii_alphanumeric() || joins {
+                    part.push(c);
+                } else {
+                    break;
+                }
+            }
+            if i > 0 && (part.is_empty() || !part.chars().any(|c| c.is_ascii_digit()) || out.len() >= 35) {
+                break;
+            }
+            if i > 0 {
+                out.push(' ');
+            }
+            out.push_str(&part);
+            if part.len() < word.len() {
                 break;
             }
         }
