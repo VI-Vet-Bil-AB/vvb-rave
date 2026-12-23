@@ -172,7 +172,10 @@ impl Indexer {
         if done.added + done.replaced > 0 {
             // Tests read with an extractor of their own (`settle`).
             let has_reader = crate::search::extract::global().is_some() || cfg!(test);
-            super::docs::auto::process(&self.pools, &self.engine, user, has_reader).await;
+            // Replaced contents may have text known already, for files
+            // processed without text before.
+            let came = if done.replaced > 0 { super::docs::auto::TextCame::Any } else { super::docs::auto::TextCame::No };
+            super::docs::auto::process(&self.pools, &self.engine, user, has_reader, came).await;
         }
         Ok(done)
     }
@@ -327,8 +330,13 @@ impl Indexer {
             };
             tokio::task::spawn_blocking(move || ix3.set_result(&sha, &outcome)).await.map_err(|e| e.to_string())??;
             read += 1;
-            // New files: the document date from the text, the document rules.
-            super::docs::auto::process(&self.pools, &self.engine, user, true).await;
+            // New files: the document date from the text, the document
+            // rules; files with these bytes done without text before: again.
+            let came = match &text {
+                Some(t) if !t.trim().is_empty() => super::docs::auto::TextCame::Content(d.sha.clone()),
+                _ => super::docs::auto::TextCame::No,
+            };
+            super::docs::auto::process(&self.pools, &self.engine, user, true, came).await;
             // Scans and photos of documents: a searchable PDF, when the user
             // wants one (Settings → Files), with the OCR.
             if let (Some(data), Some(text), Some(maker), Some(ocr)) = (read_data, text, super::searchable::global(), x.ocr.as_deref()) {

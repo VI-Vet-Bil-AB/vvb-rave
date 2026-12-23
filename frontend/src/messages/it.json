@@ -3671,6 +3671,8 @@
         "yes": "Sì",
         "no": "No",
         "stop": "Fermati qui: le regole successive non si applicano a un file che ha soddisfatto questa",
+        "ruleMissing": "Rimanda a qualcosa che non esiste più",
+        "ruleMissingHint": "Questa regola indica una cartella, un tipo di documento, un corrispondente, un'etichetta o un campo (o un'opzione di un campo) che non esiste più. Quella parte viene saltata quando la regola viene eseguita; modifica la regola per sceglierne un'altra o disattivala.",
         "kinds": {
           "string": "Testo",
           "number": "Numero",
@@ -3738,7 +3740,8 @@
         "invitations": "Inviti",
         "calendarMail": "Risposte del calendario",
         "newAccess": "Nuovo accesso",
-        "fileRetention": "Blocco di conservazione"
+        "fileRetention": "Blocco di conservazione",
+        "docRules": "Regole dei documenti"
       },
       "triggers": {
         "auto": "automatico",
@@ -3804,7 +3807,8 @@
         "retentionSet": "Conserva i file per {years, plural, one {# anno} other {# anni}}",
         "retentionChanged": "Da {from} a {to} anni",
         "retentionOff": "Disattivato (era {from} anni)",
-        "retentionLifted": "Tolto da un amministratore (era {from} anni)"
+        "retentionLifted": "Tolto da un amministratore (era {from} anni)",
+        "docRulesSkipped": "{count, plural, one {# azione saltata} other {# azioni saltate}}: {rules}"
       },
       "retention": {
         "title": "Cronologia",

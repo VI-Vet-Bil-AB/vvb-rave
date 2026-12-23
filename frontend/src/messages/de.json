@@ -3671,6 +3671,8 @@
         "yes": "Ja",
         "no": "Nein",
         "stop": "Hier aufhören: spätere Regeln laufen nicht auf einer Datei, auf die diese Regel zutraf",
+        "ruleMissing": "Verweist auf etwas, das es nicht mehr gibt",
+        "ruleMissingHint": "Diese Regel nennt einen Ordner, Dokumenttyp, Korrespondenten, ein Tag oder ein Feld (oder eine Feldoption), das es nicht mehr gibt. Dieser Teil wird beim Ausführen übersprungen; bearbeite die Regel und wähle etwas anderes, oder schalte sie aus.",
         "kinds": {
           "string": "Text",
           "number": "Zahl",
@@ -3738,7 +3740,8 @@
         "invitations": "Einladungen",
         "calendarMail": "Kalenderantworten",
         "newAccess": "Neuer Zugriff",
-        "fileRetention": "Aufbewahrungssperre"
+        "fileRetention": "Aufbewahrungssperre",
+        "docRules": "Dokumentregeln"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3804,7 +3807,8 @@
         "retentionSet": "Dateien {years, plural, one {# Jahr} other {# Jahre}} aufbewahren",
         "retentionChanged": "Von {from} auf {to} Jahre",
         "retentionOff": "Ausgeschaltet (war {from} Jahre)",
-        "retentionLifted": "Von einem Administrator aufgehoben (war {from} Jahre)"
+        "retentionLifted": "Von einem Administrator aufgehoben (war {from} Jahre)",
+        "docRulesSkipped": "{count, plural, one {# Aktion übersprungen} other {# Aktionen übersprungen}}: {rules}"
       },
       "retention": {
         "title": "Verlauf",

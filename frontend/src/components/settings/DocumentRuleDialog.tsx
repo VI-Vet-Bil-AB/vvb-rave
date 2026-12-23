@@ -184,6 +184,11 @@ export function DocumentRuleDialog({ rule, onClose }: { rule: DocRule | null; on
         </>
       }
     >
+      {rule?.missing && (
+        <p className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-sm" role="status" data-testid="doc-rule-missing-note">
+          {t("ruleMissingHint")}
+        </p>
+      )}
       <div>
         <label className="mb-1 block text-sm font-medium" htmlFor="doc-rule-name">
           {tc("name")}

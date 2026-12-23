@@ -675,7 +675,8 @@ pub(crate) async fn search(services: &AppServices, session: &SessionState, q: &s
                     name: &f.name,
                     mime: &f.mime,
                     size: f.size.max(0) as u64,
-                    // The document date where there is one.
+                    // The document date where there is one, else when it last
+                    // changed (as the Date sort, `fdb::Sort::Date`).
                     time: doc.and_then(|d| d.date).unwrap_or(f.modified_at),
                     folder: f.is_folder(),
                     path: &path,

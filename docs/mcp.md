@@ -712,7 +712,7 @@ so everything is wrapped as untrusted data. Items are named by their id.
 - **`search_files`**: the Files search with its syntax: words (all must be in the name or in the
   file's text), `name:`, `content:`, `tag:` / `-tag:`, `type:` / `-type:`, `in:<folder or path>`
   (`in:trash` searches the trash), `from:` (files saved from mail), `larger:` / `smaller:`,
-  `after:` / `before:` (the document date when a file has one), and the [document
+  `after:` / `before:` (the document date when a file has one, else the date the file was last changed), and the [document
   fields](files.md#document-fields)' `correspondent:`, `type:` / `doctype:`, `asn:`,
   `field:<name>[:<value>]` and `amount>100`. Results carry a file's `document` (date,
   correspondent, type, ASN) when it has one. Name matches first, newest first, then text matches, best first, with a
@@ -734,8 +734,8 @@ so everything is wrapped as untrusted data. Items are named by their id.
   `read_file_text`.
 - **`get_document_fields`**: with `file_id`, the file's [document fields](files.md#document-fields)
   (date and whether it was read from the text, correspondent, type, ASN, custom field values,
-  notes); without, your document types, correspondents and custom field definitions with how
-  many files use each.
+  notes); without, your document types, correspondents and custom field definitions, each with
+  how many files (not in the trash) use it.
 
 With `files.write`:
 
@@ -756,10 +756,12 @@ With `files.write`:
 - **`add_file_tags`**, **`remove_file_tags`**: your existing tags, by name or id. These do
   not make tags; `create_tag` (with `mail.organize`) does.
 - **`set_document_fields`**: sets a file's `date` (`YYYY-MM-DD`), `correspondent` (any name; a
-  new one joins the list), `document_type` (one of your types by name; an unknown one is refused
-  with the list), `asn` and custom `fields` (by name, checked by their kind), and adds a `note`
-  (marked as an agent's). `null` clears. Agents cannot change the lists, the field definitions
-  or the rules.
+  new one joins your list of correspondents, so a bookkeeping agent can file a letter from
+  someone new), `document_type` (one of your types by name; an unknown one is refused with the
+  list), `asn` and custom `fields` (by name, checked by their kind; an unknown one is refused),
+  and adds a `note` (marked as an agent's). `null` clears. Adding a correspondent this way is
+  the only change an agent makes to your lists: it cannot rename or delete correspondents, and
+  cannot make, rename or delete document types, custom fields or rules.
 
 Each call is in the activity log as the other tools are (its arguments: ids, names and the query;
 a text file's content only as its first 80 characters, never file contents read).

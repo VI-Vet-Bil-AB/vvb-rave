@@ -203,7 +203,7 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   image*; an opened picture has *Save to Files* beside *Download*. *Copy image* needs https.
 - **Search** (the field above the list; operators show as chips) in the mail syntax: `tag:`, `-tag:`, `type:docs|sheets|slides|pdf|images|other`,
   `name:`, `content:`, `in:Projects/Specs` (or `in:trash`), `larger:10M`, `smaller:500k`, `before:` and
-  `after:` dates as in mail search (the document date when a file has one), the [document
+  `after:` dates as in mail search (the document date when a file has one, else the date the file was last changed), the [document
   fields](#document-fields)' `correspondent:`, `type:`, `asn:`, `field:` and `amount>`, and words in the name or inside the file: the text of PDFs,
   Word, Excel, PowerPoint, OpenDocument, RTF and text files, and of scans and photos with the
   built-in OCR, read as for [attachments](search.md#files). Name matches come first,
@@ -301,13 +301,16 @@ their name and text. All of it is per user and optional.
   `den 14 mars 2026`…) and picks the one beside a word such as *Fakturadatum*, *Datum*,
   *Invoice date* or *Date*, or under such a heading in a table, before the first one on the
   page; due dates, periods, birth dates and dates far in the future are passed over. A date
-  read from the text says so; one you set is never replaced. Without one, lists and search use
-  the upload date. The list's *Date* column sorts by it.
+  read from the text says so; one you set is never replaced. The list's *Date* column sorts by
+  it; a file without one sorts by the date it was last changed (its *Modified*; its *Date* stays
+  empty), and `date:`, `after:` and `before:` use that date too.
 - **Correspondent**: who it is from (or to), typed freely with the names used before
   suggested; a new name joins the list.
 - **Document type**: one of your own list (*Invoice*, *Receipt*, *Contract*…).
 - **ASN** (archive serial number): the number written on the paper copy, unique among your
-  files; *Next free number* gives the highest plus one.
+  files, including those in the trash, so a file restored from the trash never finds its number
+  taken; *Next free number* gives the highest plus one, the trash counted. Emptying the trash
+  frees its numbers.
 - **Custom fields**: fields you define in Settings, each of a kind: text, number, amount (with
   a currency, `1 234,50 kr` and `EUR 12.50` are understood), date, yes/no, web address or a
   choice from a list. Add one to a file with *Add field*.
@@ -323,11 +326,17 @@ their name and text. All of it is per user and optional.
   `-correspondent:` and `-type:` leave out.
 - **Rules**: Settings → Files → *Document fields* → *Document rules* run on files added after
   the upgrade, once each, when their text has been read (or at once for files without text).
+  A file that had no text then gets its text later (OCR turned on, a scan made a searchable
+  PDF): its date is read and the rules that its text makes hold run, once; rules that held
+  without the text ran already and are not run again.
   Conditions: the text contains, the name contains, the text matches a regular expression, the
   mail sender contains (for files saved from mail) or the file was added to a folder; all or
   any of them. Actions: set the document type, correspondent or a field, add a tag, move to a
   folder. Rules run in their order; *Stop here* keeps later rules off a file the rule matched.
-  An action that cannot be done (a folder that is gone) is skipped and the rest goes on.
+  An action that cannot be done (a folder, type, correspondent, tag or field that is gone) is
+  skipped and the rest goes on; Settings → Server → Activity lists it under *Document rules*
+  with the file and the rule. A rule that names something deleted is marked in Settings and can
+  still be switched off, renamed or deleted; choose something else in it to make it whole again.
 - **AI agents**: `get_document_fields` (with `files.read`) and `set_document_fields` (with
   `files.write`), see [AI agents](mcp.md#files).
 - **Export**: the user export's files manifest has each file's document fields and notes, and

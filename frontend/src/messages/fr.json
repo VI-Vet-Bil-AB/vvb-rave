@@ -3671,6 +3671,8 @@
         "yes": "Oui",
         "no": "Non",
         "stop": "S’arrêter ici : les règles suivantes ne s’appliquent pas à un fichier qui a rempli celle-ci",
+        "ruleMissing": "Désigne quelque chose qui n'existe plus",
+        "ruleMissingHint": "Cette règle désigne un dossier, un type de document, un correspondant, une étiquette ou un champ (ou une option de champ) qui n'existe plus. Cette partie est ignorée quand la règle s'applique ; modifiez la règle pour choisir autre chose, ou désactivez-la.",
         "kinds": {
           "string": "Texte",
           "number": "Nombre",
@@ -3738,7 +3740,8 @@
         "invitations": "Invitations",
         "calendarMail": "Réponses d'agenda",
         "newAccess": "Nouvel accès",
-        "fileRetention": "Verrou de conservation"
+        "fileRetention": "Verrou de conservation",
+        "docRules": "Règles de documents"
       },
       "triggers": {
         "auto": "automatique",
@@ -3804,7 +3807,8 @@
         "retentionSet": "Conserver les fichiers {years, plural, one {# an} other {# ans}}",
         "retentionChanged": "De {from} à {to} ans",
         "retentionOff": "Désactivé (était de {from} ans)",
-        "retentionLifted": "Levé par un administrateur (était de {from} ans)"
+        "retentionLifted": "Levé par un administrateur (était de {from} ans)",
+        "docRulesSkipped": "{count, plural, one {# action ignorée} other {# actions ignorées}}: {rules}"
       },
       "retention": {
         "title": "Historique",

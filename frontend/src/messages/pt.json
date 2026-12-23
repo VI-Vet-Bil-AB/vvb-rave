@@ -3671,6 +3671,8 @@
         "yes": "Sim",
         "no": "Não",
         "stop": "Parar aqui: as regras seguintes não se aplicam a um arquivo que atendeu a esta",
+        "ruleMissing": "Aponta para algo que já não existe",
+        "ruleMissingHint": "Esta regra indica uma pasta, tipo de documento, correspondente, etiqueta ou campo (ou uma opção de um campo) que já não existe. Essa parte é ignorada quando a regra é executada; edite a regra para escolher outra coisa, ou desative-a.",
         "kinds": {
           "string": "Texto",
           "number": "Número",
@@ -3738,7 +3740,8 @@
         "invitations": "Convites",
         "calendarMail": "Respostas do calendário",
         "newAccess": "Novo acesso",
-        "fileRetention": "Bloqueio de retenção"
+        "fileRetention": "Bloqueio de retenção",
+        "docRules": "Regras de documentos"
       },
       "triggers": {
         "auto": "automático",
@@ -3804,7 +3807,8 @@
         "retentionSet": "Manter arquivos por {years, plural, one {# ano} other {# anos}}",
         "retentionChanged": "De {from} para {to} anos",
         "retentionOff": "Desativado (eram {from} anos)",
-        "retentionLifted": "Removido por um administrador (eram {from} anos)"
+        "retentionLifted": "Removido por um administrador (eram {from} anos)",
+        "docRulesSkipped": "{count, plural, one {# ação ignorada} other {# ações ignoradas}}: {rules}"
       },
       "retention": {
         "title": "Histórico",

@@ -3671,6 +3671,8 @@
         "yes": "Ja",
         "no": "Nee",
         "stop": "Hier stoppen: latere regels gelden niet voor een bestand waarop deze regel van toepassing was",
+        "ruleMissing": "Verwijst naar iets dat niet meer bestaat",
+        "ruleMissingHint": "Deze regel noemt een map, documenttype, correspondent, label of veld (of een optie van een veld) dat niet meer bestaat. Dat deel wordt overgeslagen als de regel wordt uitgevoerd; bewerk de regel om iets anders te kiezen, of zet hem uit.",
         "kinds": {
           "string": "Tekst",
           "number": "Getal",
@@ -3738,7 +3740,8 @@
         "invitations": "Uitnodigingen",
         "calendarMail": "Agenda-antwoorden",
         "newAccess": "Nieuwe toegang",
-        "fileRetention": "Bewaarslot"
+        "fileRetention": "Bewaarslot",
+        "docRules": "Documentregels"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3804,7 +3807,8 @@
         "retentionSet": "Bestanden {years, plural, one {# jaar} other {# jaar}} bewaren",
         "retentionChanged": "Van {from} naar {to} jaar",
         "retentionOff": "Uitgezet (was {from} jaar)",
-        "retentionLifted": "Opgeheven door een beheerder (was {from} jaar)"
+        "retentionLifted": "Opgeheven door een beheerder (was {from} jaar)",
+        "docRulesSkipped": "{count, plural, one {# actie overgeslagen} other {# acties overgeslagen}}: {rules}"
       },
       "retention": {
         "title": "Geschiedenis",

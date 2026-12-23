@@ -4592,7 +4592,8 @@ async fn agents_read_document_fields_and_set_them_only_with_files_write() {
     let (err, text) = tool(&e, "get_document_fields", json!({})).await;
     assert!(!err, "{text}");
     let d = data_of(&text);
-    assert_eq!((d["document_types"].clone(), d["fields"][0]["kind"].as_str()), (json!(["Invoice"]), Some("monetary")));
+    assert_eq!((d["document_types"].clone(), d["fields"][0]["kind"].as_str()), (json!([{ "name": "Invoice", "files": 1 }]), Some("monetary")));
+    assert_eq!(d["fields"][0]["files"], 0);
     let (err, text) = tool(&e, "get_document_fields", json!({ "file_id": bill })).await;
     assert!(!err, "{text}");
     assert_eq!((data_of(&text)["document_type"].as_str(), data_of(&text)["date"].as_str()), (Some("Invoice"), Some("2026-11-28")));
@@ -4617,6 +4618,9 @@ async fn agents_read_document_fields_and_set_them_only_with_files_write() {
     assert!(!err, "{text}");
     let d = ds::document(&e.db(), bill).unwrap();
     assert_eq!((d.summary.doc_type.as_deref(), d.summary.correspondent.as_deref(), d.summary.asn), (Some("Invoice"), Some("Example Energy"), Some(3)));
+    // A new correspondent joined the list; types and fields are not made.
+    let l = ds::lists(&e.db()).unwrap();
+    assert_eq!((l.correspondents.len(), l.types.len(), l.fields.len()), (1, 1, 1));
     assert_eq!((d.fields[0].value.as_str(), d.notes[0].author.starts_with("mcp:")), ("1250.50", true));
     // Unknown types and fields are refused with the names there are; nothing changes.
     let (err, text) = tool(&e, "set_document_fields", json!({ "file_id": bill, "document_type": "Receipt", "asn": 4 })).await;
@@ -4624,6 +4628,8 @@ async fn agents_read_document_fields_and_set_them_only_with_files_write() {
     let (err, text) = tool(&e, "set_document_fields", json!({ "file_id": bill, "fields": { "Total": "5" } })).await;
     assert!(err && text.contains("Amount"), "{text}");
     assert_eq!(ds::document(&e.db(), bill).unwrap().summary.asn, Some(3));
+    let l = ds::lists(&e.db()).unwrap();
+    assert_eq!((l.types.len(), l.fields.len()), (1, 1), "no type or field made by an agent");
     let (err, text) = tool(&e, "set_document_fields", json!({ "file_id": bill, "date": "28/11/2026" })).await;
     assert!(err && text.contains("YYYY-MM-DD"), "{text}");
     let (err, _) = tool(&e, "set_document_fields", json!({ "file_id": bill })).await;

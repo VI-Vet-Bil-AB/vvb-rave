@@ -129,6 +129,12 @@ async fn a_files_fields_notes_and_asn_and_the_list_shows_them() {
     }
     ok(&e, "PATCH", &format!("/api/files/{c}/document"), Some(json!({ "asn": 7 }))).await;
     assert_eq!(names(&e.search("asn:7").await), ["c.pdf"]);
+    // Without a document date, the date operators use the date the file
+    // last changed, as the Date sort does (not when it was uploaded).
+    let old = upload_one(&e, "", "old.txt", b"old").await;
+    e.db().execute("UPDATE files SET created_at = strftime('%s', 'now'), modified_at = 1577836800 WHERE id = ?1", [old]).unwrap();
+    assert_eq!(names(&e.search("before:2021-01-01").await), ["old.txt"]);
+    assert!(names(&e.search("after:2021-01-01 old").await).is_empty());
 
     // Folders have no document.
     let (status, _) = e.json("GET", &format!("/api/files/{folder}/document"), None).await;

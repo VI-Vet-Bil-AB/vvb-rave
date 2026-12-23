@@ -3671,6 +3671,8 @@
         "yes": "Yes",
         "no": "No",
         "stop": "Stop here: later rules do not run on a file this rule matched",
+        "ruleMissing": "Points to something that no longer exists",
+        "ruleMissingHint": "This rule names a folder, document type, correspondent, tag or field (or a field's option) that no longer exists. That part is skipped when the rule runs; edit the rule to choose another, or switch it off.",
         "kinds": {
           "string": "Text",
           "number": "Number",
@@ -3738,7 +3740,8 @@
         "invitations": "Invitations",
         "calendarMail": "Calendar replies",
         "newAccess": "New access",
-        "fileRetention": "Retention lock"
+        "fileRetention": "Retention lock",
+        "docRules": "Document rules"
       },
       "triggers": {
         "auto": "automatic",
@@ -3804,7 +3807,8 @@
         "retentionSet": "Keep files for {years, plural, one {# year} other {# years}}",
         "retentionChanged": "From {from} to {to} years",
         "retentionOff": "Turned off (was {from} years)",
-        "retentionLifted": "Lifted by an administrator (was {from} years)"
+        "retentionLifted": "Lifted by an administrator (was {from} years)",
+        "docRulesSkipped": "{count, plural, one {# action skipped} other {# actions skipped}}: {rules}"
       },
       "retention": {
         "title": "History",

@@ -7,7 +7,7 @@ use super::auto;
 use super::rules::{self, DocRuleAction, DocRuleBody, DocRuleCondition, Facts};
 use super::store::{self as ds, DocChange, DocError, DocFieldChange, List};
 use crate::files::db::{self as fdb, NewContent, OnExisting};
-use crate::search::files::{DONE, FileDoc, PENDING};
+use crate::search::files::{DONE, FileDoc, NONE, PENDING};
 
 fn conn() -> Connection {
     crate::db::pool::open_test_db()
@@ -198,6 +198,33 @@ fn rules_are_checked_when_saved() {
 }
 
 #[test]
+fn a_rule_naming_something_deleted_is_marked_and_can_still_be_switched_off_or_deleted() {
+    let c = conn();
+    let t = ds::add_named(&c, List::Types, "Invoice", 1).unwrap();
+    let inbox = fdb::create_folder(&c, None, "Inbox", 1).unwrap().id;
+    let in_inbox = DocRuleCondition { kind: "folder".into(), value: String::new(), folder_id: Some(inbox) };
+    let r = rules::create(&c, &rule(vec![cond("text", "faktura")], vec![act("type", Some(t))]), 1).unwrap();
+    let f = rules::create(&c, &rule(vec![in_inbox], vec![act("type", Some(t))]), 1).unwrap();
+    assert!(!r.missing && !f.missing);
+    ds::delete_named(&c, List::Types, t).unwrap();
+    fdb::trash(&c, inbox, 2).unwrap();
+    assert!(rules::list(&c).unwrap().iter().all(|r| r.missing));
+    // Switched off and renamed as it is: not checked again.
+    let body = DocRuleBody { name: "Old invoices".into(), enabled: false, match_all: r.match_all, stop: r.stop, conditions: r.conditions.clone(), actions: r.actions.clone() };
+    let off = rules::update(&c, r.id, &body, 3).unwrap();
+    assert!(!off.enabled && off.missing && off.name == "Old invoices");
+    assert!(rules::update(&c, r.id, &DocRuleBody { name: " ".into(), ..body.clone() }, 3).is_err(), "the name is still checked");
+    // Changing what it does checks it all.
+    let t2 = ds::add_named(&c, List::Types, "Receipt", 3).unwrap();
+    let still_gone = DocRuleBody { actions: vec![act("type", Some(t)), act("type", Some(t2))], ..body.clone() };
+    assert!(matches!(rules::update(&c, r.id, &still_gone, 4), Err(DocError::Invalid(_))));
+    let fixed = rules::update(&c, r.id, &DocRuleBody { actions: vec![act("type", Some(t2))], ..body }, 4).unwrap();
+    assert!(!fixed.missing);
+    rules::delete(&c, f.id).unwrap();
+    assert_eq!(rules::list(&c).unwrap().len(), 1);
+}
+
+#[test]
 fn rules_set_fields_tag_and_move_in_order() {
     let c = conn();
     crate::db::tags::create_tag(&c, "t-bills", "Bills", "#ff0000").unwrap();
@@ -248,12 +275,33 @@ fn rules_set_fields_tag_and_move_in_order() {
     let d = ds::document(&c, k).unwrap();
     assert_eq!((d.summary.doc_type.as_deref(), d.summary.correspondent), (Some("Receipt"), None));
 
-    // A deleted folder: the move is skipped, the rest still done.
+    // A deleted folder and correspondent: the move and the correspondent
+    // are skipped, the rest still done.
     let x = file(&c, Some(inbox), "x.pdf");
     fdb::trash(&c, bills, 6).unwrap();
-    rules::run(&c, x, &Facts { name: "x.pdf", folders: &folders, text: "FAKTURA NR 9", sender: None }, 7).unwrap();
+    ds::delete_named(&c, List::Correspondents, energy).unwrap();
+    let applied = rules::run(&c, x, &Facts { name: "x.pdf", folders: &folders, text: "FAKTURA NR 9", sender: None }, 7).unwrap();
+    assert_eq!(applied.skipped.iter().map(|s| (s.action.as_str(), s.why.as_str())).collect::<Vec<_>>(), [("correspondent", "No such correspondent"), ("move", "No such folder")]);
     assert_eq!(fdb::get(&c, x).unwrap().parent_id, Some(inbox));
-    assert_eq!(ds::document(&c, x).unwrap().summary.doc_type.as_deref(), Some("Invoice"));
+    let d = ds::document(&c, x).unwrap();
+    assert_eq!((d.summary.doc_type.as_deref(), d.summary.correspondent), (Some("Invoice"), None));
+    assert_eq!(fdb::tags_of(&c, &[x]).unwrap()[&x][0].name, "Bills");
+}
+
+#[test]
+fn text_conditions_match_whatever_the_case_with_the_text_lowered_once() {
+    let c = conn();
+    let t = ds::add_named(&c, List::Types, "Receipt", 1).unwrap();
+    let k = ds::add_named(&c, List::Correspondents, "Example Shop", 1).unwrap();
+    // Two rules on the text, one on the name, one on the sender.
+    rules::create(&c, &rule(vec![cond("text", "ÅRSBESKED")], vec![act("type", Some(t))]), 1).unwrap();
+    rules::create(&c, &DocRuleBody { match_all: false, ..rule(vec![cond("text", "nothing here"), cond("sender", "SHOP.EXAMPLE")], vec![act("correspondent", Some(k))]) }, 1).unwrap();
+    let f = file(&c, None, "scan.pdf");
+    let text = format!("{}Årsbesked 2026", "x ".repeat(100_000));
+    let applied = rules::run(&c, f, &Facts { name: "SCAN.pdf", folders: &[], text: &text, sender: Some("Orders <orders@shop.example>") }, 2).unwrap();
+    assert_eq!(applied.rules.len(), 2);
+    let d = ds::document(&c, f).unwrap();
+    assert_eq!((d.summary.doc_type.as_deref(), d.summary.correspondent.as_deref()), (Some("Receipt"), Some("Example Shop")));
 }
 
 fn doc(id: i64, state: u64, text: &str) -> FileDoc {
@@ -335,6 +383,81 @@ fn a_file_processed_by_another_pass_meanwhile_is_not_processed_again() {
 }
 
 #[test]
+fn skipped_rule_actions_are_in_the_activity_log() {
+    let c = conn();
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+    let t = ds::add_named(&c, List::Types, "Invoice", 1).unwrap();
+    let gone = ds::add_named(&c, List::Types, "Old", 1).unwrap();
+    let r = rules::create(&c, &DocRuleBody { name: "Bills".into(), ..rule(vec![cond("name", "bill")], vec![act("type", Some(gone)), act("type", Some(t))]) }, 1).unwrap();
+    ds::delete_named(&c, List::Types, gone).unwrap();
+    let docs = fdb::create_folder(&c, None, "Docs", 1).unwrap().id;
+    let f = file(&c, Some(docs), "bill.pdf");
+    let ok = file(&c, Some(docs), "letter.pdf");
+    auto::process_one(&c, f, "", today, 5).unwrap();
+    auto::process_one(&c, ok, "", today, 5).unwrap();
+    assert_eq!(ds::document(&c, f).unwrap().summary.doc_type.as_deref(), Some("Invoice"), "the other action is done");
+    let page = crate::db::activity_log::list(&c, &crate::db::activity_log::Filter { limit: 10, ..Default::default() }).unwrap();
+    assert_eq!(page.entries.len(), 1, "only the file with a skipped action");
+    let e = &page.entries[0];
+    assert_eq!((e.source.as_str(), e.kind.as_str(), e.outcome.as_str(), e.folder.as_deref()), ("files", "doc_rules", "blocked", Some("Docs/bill.pdf")));
+    assert_eq!(e.details["doc_rules"]["file_id"], f);
+    assert_eq!(e.details["doc_rules"]["skipped"][0]["rule_id"], r.id);
+    assert_eq!(e.details["doc_rules"]["skipped"][0]["action"], "type");
+    assert!(e.summary.contains("Bills"), "{}", e.summary);
+}
+
+#[test]
+fn a_file_done_without_text_gets_its_date_and_text_rules_once_when_its_text_comes() {
+    let c = conn();
+    let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+    crate::db::tags::create_tag(&c, "t-scans", "Scans", "#00ff00").unwrap();
+    let invoice = ds::add_named(&c, List::Types, "Invoice", 1).unwrap();
+    let energy = ds::add_named(&c, List::Correspondents, "Example Energy", 1).unwrap();
+    let tag = DocRuleAction { kind: "tag".into(), id: None, tag_id: Some("t-scans".into()), value: None };
+    // On the name only; on the text only; on either (it held without the text).
+    rules::create(&c, &rule(vec![cond("name", "scan")], vec![tag]), 1).unwrap();
+    rules::create(&c, &rule(vec![cond("text", "faktura")], vec![act("type", Some(invoice))]), 1).unwrap();
+    rules::create(&c, &DocRuleBody { match_all: false, ..rule(vec![cond("name", "scan"), cond("text", "faktura")], vec![act("correspondent", Some(energy))]) }, 1).unwrap();
+    let f = file(&c, None, "scan.jpg");
+    let other = file(&c, None, "photo.jpg");
+    let text = std::cell::RefCell::new(String::new());
+    let state = std::cell::Cell::new(NONE);
+    let texts = |id: i64| Some(doc(id, if id == f { state.get() } else { NONE }, &if id == f { text.borrow().clone() } else { String::new() }));
+    // No text (OCR off): the name rules run, the file waits for its text.
+    let p = auto::process_ready(&c, &texts, true, today, 10).unwrap();
+    assert_eq!(p.files, [f, other]);
+    assert!(ds::is_processed(&c, f).unwrap() && ds::is_awaiting_text(&c, f).unwrap());
+    let d = ds::document(&c, f).unwrap();
+    assert_eq!((d.summary.doc_type, d.summary.correspondent.as_deref()), (None, Some("Example Energy")));
+    // The user clears what a rule set.
+    ds::apply(&c, f, &DocChange { correspondent_id: Some(None), ..Default::default() }, 11).unwrap();
+    // Still no text: nothing.
+    assert!(auto::process_arrived(&c, &texts, None, today, 12).unwrap().files.is_empty());
+    // OCR turned on: its text is read.
+    *text.borrow_mut() = "FAKTURA\nFakturadatum 2026-11-28".into();
+    state.set(DONE);
+    let sha = "08".repeat(32);
+    assert_eq!(fdb::live_contents(&c).unwrap().iter().find(|l| l.id == f).unwrap().sha, sha, "the test file's content");
+    assert!(auto::process_arrived(&c, &texts, Some(&"ff".repeat(32)), today, 13).unwrap().files.is_empty(), "other bytes");
+    let p = auto::process_arrived(&c, &texts, Some(&sha), today, 13).unwrap();
+    assert_eq!(p.files, [f]);
+    let d = ds::document(&c, f).unwrap();
+    assert_eq!((d.summary.date.as_deref(), d.summary.doc_type.as_deref()), (Some("2026-11-28"), Some("Invoice")));
+    assert_eq!(d.summary.correspondent, None, "a rule that held without the text is not run again");
+    assert_eq!(fdb::tags_of(&c, &[f]).unwrap()[&f].len(), 1);
+    assert!(!ds::is_awaiting_text(&c, f).unwrap());
+    // Once.
+    ds::apply(&c, f, &DocChange { type_id: Some(None), ..Default::default() }, 14).unwrap();
+    assert!(auto::process_arrived(&c, &texts, None, today, 15).unwrap().files.is_empty());
+    assert!(auto::process_ready(&c, &texts, true, today, 15).unwrap().files.is_empty());
+    assert_eq!(ds::document(&c, f).unwrap().summary.doc_type, None);
+    // A file done with its text never waits.
+    let g = file(&c, None, "letter.pdf");
+    auto::process_one(&c, g, "Hello", today, 16).unwrap();
+    assert!(ds::is_processed(&c, g).unwrap() && !ds::is_awaiting_text(&c, g).unwrap());
+}
+
+#[test]
 fn rules_see_the_sender_of_the_mail_a_file_came_from() {
     let c = conn();
     c.execute("INSERT INTO folders (name) VALUES ('INBOX')", []).unwrap();
@@ -374,11 +497,12 @@ fn search_sees_document_fields() {
     assert_eq!(d.date, ds::date_epoch("2026-11-28"));
     assert_eq!(d.correspondent.as_deref(), Some("example energy"));
     assert_eq!(d.fields, [("amount".to_string(), "monetary".to_string(), "1250.50".to_string(), Some(1250.5))]);
-    // Sorting by date: the document date, else when it was added.
+    // Sorting by date: the document date, else when it last changed (not
+    // when it was added).
     let g = file(&c, None, "b.pdf");
-    c.execute("UPDATE files SET created_at = ?2 WHERE id = ?1", rusqlite::params![g, ds::date_epoch("2026-12-01").unwrap()]).unwrap();
+    c.execute("UPDATE files SET modified_at = ?2, created_at = 0 WHERE id = ?1", rusqlite::params![g, ds::date_epoch("2026-12-01").unwrap()]).unwrap();
     let h = file(&c, None, "c.pdf");
-    c.execute("UPDATE files SET created_at = ?2 WHERE id = ?1", rusqlite::params![h, ds::date_epoch("2026-01-01").unwrap()]).unwrap();
+    c.execute("UPDATE files SET modified_at = ?2, created_at = 2000000000 WHERE id = ?1", rusqlite::params![h, ds::date_epoch("2026-01-01").unwrap()]).unwrap();
     let (rows, _) = fdb::list_children(&c, None, fdb::Sort::Date, false, 0, 10).unwrap();
     assert_eq!(rows.iter().map(|r| r.id).collect::<Vec<_>>(), [h, f, g]);
 }

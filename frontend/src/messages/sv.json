@@ -3671,6 +3671,8 @@
         "yes": "Ja",
         "no": "Nej",
         "stop": "Stanna här: senare regler körs inte på en fil som den här regeln träffade",
+        "ruleMissing": "Pekar på något som inte längre finns",
+        "ruleMissingHint": "Regeln anger en mapp, dokumenttyp, korrespondent, etikett eller ett fält (eller ett fälts alternativ) som inte längre finns. Den delen hoppas över när regeln körs; redigera regeln och välj något annat, eller stäng av den.",
         "kinds": {
           "string": "Text",
           "number": "Tal",
@@ -3738,7 +3740,8 @@
         "invitations": "Inbjudningar",
         "calendarMail": "Kalendersvar",
         "newAccess": "Ny åtkomst",
-        "fileRetention": "Bevarandelås"
+        "fileRetention": "Bevarandelås",
+        "docRules": "Dokumentregler"
       },
       "triggers": {
         "auto": "automatiskt",
@@ -3804,7 +3807,8 @@
         "retentionSet": "Behåll filer i {years, plural, one {# år} other {# år}}",
         "retentionChanged": "Från {from} till {to} år",
         "retentionOff": "Avstängt (var {from} år)",
-        "retentionLifted": "Hävt av en administratör (var {from} år)"
+        "retentionLifted": "Hävt av en administratör (var {from} år)",
+        "docRulesSkipped": "{count, plural, one {# åtgärd hoppades över} other {# åtgärder hoppades över}}: {rules}"
       },
       "retention": {
         "title": "Historik",
