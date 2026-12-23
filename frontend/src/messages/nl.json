@@ -8722,9 +8722,6 @@
       "no": "Nee",
       "versionCount": "{count, plural, one {# versie} other {# versies}}",
       "currentVersion": "Huidige versie van {date}",
-      "sortBy": "Sorteren op",
-      "ascending": "Oplopend",
-      "descending": "Aflopend",
       "bestMatch": "Beste overeenkomst"
     },
     "devices": {

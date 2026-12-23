@@ -8722,9 +8722,6 @@
       "no": "No",
       "versionCount": "{count, plural, one {# version} other {# versions}}",
       "currentVersion": "Current version from {date}",
-      "sortBy": "Sort by",
-      "ascending": "Ascending",
-      "descending": "Descending",
       "bestMatch": "Best match"
     },
     "devices": {

@@ -8722,9 +8722,6 @@
       "no": "Nej",
       "versionCount": "{count, plural, one {# version} other {# versioner}}",
       "currentVersion": "Nuvarande version från {date}",
-      "sortBy": "Sortera efter",
-      "ascending": "Stigande",
-      "descending": "Fallande",
       "bestMatch": "Bästa träff"
     },
     "devices": {

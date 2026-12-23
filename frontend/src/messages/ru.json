@@ -8722,9 +8722,6 @@
       "no": "Нет",
       "versionCount": "{count, plural, one {# версия} few {# версии} many {# версий} other {# версии}}",
       "currentVersion": "Текущая версия от {date}",
-      "sortBy": "Сортировать по",
-      "ascending": "По возрастанию",
-      "descending": "По убыванию",
       "bestMatch": "Лучшее совпадение"
     },
     "devices": {

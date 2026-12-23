@@ -8722,9 +8722,6 @@
       "no": "Nei",
       "versionCount": "{count, plural, one {# versjon} other {# versjoner}}",
       "currentVersion": "Gjeldende versjon fra {date}",
-      "sortBy": "Sorter etter",
-      "ascending": "Stigende",
-      "descending": "Synkende",
       "bestMatch": "Beste treff"
     },
     "devices": {

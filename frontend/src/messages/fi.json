@@ -8722,9 +8722,6 @@
       "no": "Ei",
       "versionCount": "{count, plural, one {# versio} other {# versiota}}",
       "currentVersion": "Nykyinen versio {date}",
-      "sortBy": "Järjestä",
-      "ascending": "Nouseva",
-      "descending": "Laskeva",
       "bestMatch": "Paras osuma"
     },
     "devices": {

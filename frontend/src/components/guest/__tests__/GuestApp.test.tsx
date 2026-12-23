@@ -165,8 +165,10 @@ describe("The page of people outside Rave", () => {
     fireEvent.click(screen.getByTestId("guest-view-grid"));
     await waitFor(() => expect(screen.queryByTestId("file-table")).toBeNull());
     // The order is set in the grid too, and kept with the view.
-    fireEvent.change(screen.getByRole("combobox", { name: "Sort by" }), { target: { value: "size" } });
-    fireEvent.click(screen.getByRole("button", { name: "Ascending" }));
+    fireEvent.pointerDown(screen.getByTestId("files-sort"), { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Size" }));
+    fireEvent.pointerDown(screen.getByTestId("files-sort"), { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Descending" }));
     await waitFor(() => expect(api.get).toHaveBeenCalledWith("/files/shared-with-me/s1/items?sort=size&desc=1", expect.anything()));
     expect(JSON.parse(localStorage.getItem("rav-guest-view:books@example.net") ?? "{}")).toEqual({ view: "grid", sort: "size", order: "desc" });
     clicks.mockRestore();

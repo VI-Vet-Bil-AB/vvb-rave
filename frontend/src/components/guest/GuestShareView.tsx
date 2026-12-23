@@ -2,11 +2,12 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { Archive, ArrowDownWideNarrow, ArrowLeft, ArrowUpNarrowWide, Check, ChevronRight, Download, Eye, EyeOff, FolderOpen, Info, LayoutGrid, List, Loader2, Search, SlidersHorizontal, Sparkles, Tag, X } from "lucide-react";
+import { Archive, ArrowLeft, Check, ChevronRight, Download, Eye, EyeOff, FolderOpen, Info, LayoutGrid, List, Loader2, Search, SlidersHorizontal, Sparkles, Tag, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { FileTable, type FileAction, type RowMenu } from "@/components/files/FileTable";
-import { FileGrid } from "@/components/files/FileGrid";
+import { FileGrid, thumbFit, useThumbCaps } from "@/components/files/FileGrid";
+import { SortMenu } from "@/components/files/SortMenu";
 import { AttachmentPreviewer } from "@/components/mail/ReadingPane/AttachmentPreviewer";
 import { sharedContentUrl } from "@/hooks/useFileSharing";
 import { useNewInShare, useSetSeen, useShareMarks, useToggleShareTag } from "@/hooks/useExternalPeople";
@@ -303,11 +304,12 @@ export function GuestShareView({
             ))}
         </nav>
         {!onlyNew && (
-          <SortControl
+          <SortMenu
             sort={inSearch ? (searchSort?.sort ?? null) : prefs.sort}
             order={inSearch ? (searchSort?.order ?? "asc") : prefs.order}
-            withDate={fieldsShown}
-            onChange={(sort, order) => (inSearch ? setSearchSort({ sort, order }) : setPrefs({ ...prefs, sort, order }))}
+            sorts={fieldsShown ? ["name", "modified", "date", "size", "type"] : ["name", "modified", "size", "type"]}
+            unsorted={tv("bestMatch")}
+            onSort={(sort, order) => (inSearch ? setSearchSort({ sort, order }) : setPrefs({ ...prefs, sort, order }))}
           />
         )}
         <div className="flex items-center gap-1" role="group" aria-label={tf("view.label")}>
@@ -481,63 +483,6 @@ export function GuestShareView({
   );
 }
 
-/**
- * The order of the list, in both the list and the grid (the list's headers
- * set it too). In a search, no order means the best match first.
- */
-function SortControl({
-  sort,
-  order,
-  withDate,
-  onChange,
-}: {
-  sort: GuestSort | null;
-  order: "asc" | "desc";
-  withDate: boolean;
-  onChange: (sort: GuestSort, order: "asc" | "desc") => void;
-}) {
-  const tv = useTranslations("guest.view");
-  const tc = useTranslations("files.columns");
-  const options: [GuestSort, string][] = [
-    ["name", tc("name")],
-    ["modified", tc("modified")],
-    ...(withDate ? ([["date", tc("docDate")]] as [GuestSort, string][]) : []),
-    ["size", tc("size")],
-    ["type", tc("type")],
-  ];
-  const desc = order === "desc";
-  return (
-    <div className="flex items-center gap-1">
-      <select
-        className="h-8 rounded-md border bg-background px-2 text-sm"
-        aria-label={tv("sortBy")}
-        title={tv("sortBy")}
-        value={sort ?? ""}
-        onChange={(e) => onChange(e.target.value as GuestSort, order)}
-        data-testid="guest-sort"
-      >
-        {sort === null && <option value="">{tv("bestMatch")}</option>}
-        {options.map(([value, label]) => (
-          <option key={value} value={value}>
-            {label}
-          </option>
-        ))}
-      </select>
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        disabled={sort === null}
-        aria-label={desc ? tv("descending") : tv("ascending")}
-        title={desc ? tv("descending") : tv("ascending")}
-        onClick={() => sort && onChange(sort, desc ? "asc" : "desc")}
-        data-testid="guest-sort-order"
-      >
-        {desc ? <ArrowDownWideNarrow className="size-4" /> : <ArrowUpNarrowWide className="size-4" />}
-      </Button>
-    </div>
-  );
-}
-
 /** Search filters: the date (the document date where the share shows it), correspondent and type, and its tags. */
 function SearchFilters({
   value,
@@ -638,6 +583,7 @@ function GuestPreview({
   onShow: (id: number) => void;
 }) {
   const fileOf = (a: Attachment) => files.find((f) => String(f.id) === a.id);
+  const thumbCaps = useThumbCaps();
   const attachments = useMemo<Attachment[]>(
     () => files.map((f) => ({ id: String(f.id), filename: f.name, content_type: f.mime || "application/octet-stream", size: f.size, content_id: null, inline: false })),
     [files],
@@ -659,6 +605,11 @@ function GuestPreview({
       officeUrlOf={(a) => guestPreviewPdfUrl(share, Number(a.id))}
       heicUrlOf={(a) => guestPreviewJpgUrl(share, Number(a.id))}
       videoUrlOf={(a) => guestVideoUrl(share, Number(a.id))}
+      // The strip's tiles: the grid's thumbnails (cached with them), not the files.
+      thumbUrlOf={(a) => {
+        const f = fileOf(a);
+        return f && thumbFit(f, thumbCaps) ? guestThumbUrl(share, f) : null;
+      }}
       posterUrlOf={(a) => {
         const f = fileOf(a);
         return f && caps.videoThumbs ? guestThumbUrl(share, f) : null;
