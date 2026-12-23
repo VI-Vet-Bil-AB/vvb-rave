@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useStartPaperlessImport } from "@/hooks/useFilesImport";
 import { useFileList } from "@/hooks/useFiles";
-import { errorMessage } from "@/lib/apiErrors";
+import { ApiRequestError, errorMessage } from "@/lib/apiErrors";
 import { useTranslations } from "@/lib/i18n";
 import type { FilesImportView, PaperlessReport } from "@/types/files";
 import { FolderPickerDialog } from "./FolderPickerDialog";
@@ -32,6 +32,29 @@ function FolderName({ id }: { id: number }) {
   const { data } = useFileList(id);
   const name = data?.path?.[data.path.length - 1]?.name;
   return <>{name ?? "…"}</>;
+}
+
+type PaperlessT = ReturnType<typeof useTranslations<"files.import.paperless">>;
+
+/** Why starting failed, in the user's language (the server's codes of the start). */
+function startError(t: PaperlessT, e: unknown): string {
+  if (e instanceof ApiRequestError) {
+    switch (e.code) {
+      case "FILES_IMPORT_BAD_TOKEN":
+        return t("errBadToken");
+      case "FILES_IMPORT_FORBIDDEN":
+        return t("errForbidden");
+      case "FILES_IMPORT_URL_REFUSED":
+        return t("errUrlRefused");
+      case "FILES_IMPORT_NOT_PAPERLESS":
+        return t("errNotPaperless");
+      case "FILES_IMPORT_UNREACHABLE":
+        return t("errUnreachable", { reason: e.detail ?? e.serverMessage ?? "" });
+      case "FILES_IMPORT_UNAVAILABLE":
+        return t("notOffered");
+    }
+  }
+  return errorMessage(e);
 }
 
 /** The form: address, token, folder, choices, Dry run and Import. */
@@ -60,7 +83,7 @@ export function PaperlessImportForm({ privateHosts, last }: { privateHosts: bool
         onSuccess: () => {
           if (!dry) setToken("");
         },
-        onError: (e) => toast.error(errorMessage(e)),
+        onError: (e) => toast.error(startError(t, e)),
       },
     );
   return (

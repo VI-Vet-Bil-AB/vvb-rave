@@ -294,8 +294,10 @@ pub async fn start_paperless(Extension(session): Extension<SessionState>, servic
             ApiError::Unreachable(why) => (StatusCode::BAD_GATEWAY, format!("Paperless-ngx could not be reached ({why})")),
             ApiError::RateLimited(_) => (StatusCode::BAD_GATEWAY, "Paperless-ngx asked to wait".to_string()),
         };
+        // Why, for the browser's own words: the address' code, or `timeout`, `connect`, `tls`, `status 502`, ...
         let detail = match &e {
             ApiError::Url(c) => Some(c.to_string()),
+            ApiError::Unreachable(why) => Some(why.clone()),
             _ => None,
         };
         let err = status(st, e.code(), msg);

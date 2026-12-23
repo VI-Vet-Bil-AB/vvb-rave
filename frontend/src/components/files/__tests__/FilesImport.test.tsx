@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { expectNoAxeViolations } from "@/test/dialog";
@@ -47,6 +47,8 @@ interface Server {
   jobs: FilesImportView[];
   driveScope?: boolean;
   extraAccounts?: { id: number; email: string; drive_scope?: boolean }[];
+  /** POST /files/import/paperless answers with this error. */
+  paperlessError?: { status: number; code: string; message: string; detail?: string };
 }
 
 function stub(s: Server) {
@@ -57,6 +59,7 @@ function stub(s: Server) {
     calls.push({ method, url, body: init?.body ? JSON.parse(String(init.body)) : undefined });
     if (url === "/files/import")
       return json(200, { jobs: s.jobs, google_configured: true, max_archive_bytes: 2 * 1024 * 1024 * 1024, paperless: true, paperless_private_hosts: false });
+    if (url === "/files/import/paperless" && s.paperlessError) return json(s.paperlessError.status, { error: s.paperlessError });
     if (url === "/files/import/paperless") return json(201, job({ id: 12, kind: "paperless", dry_run: true, source_url: "https://paperless.example.com" }));
     if (url === "/calendar/google")
       return json(200, { configured: true, accounts: [
@@ -179,6 +182,26 @@ describe("Files → Import", () => {
     fireEvent.click(within(form).getByRole("button", { name: "Import" }));
     await waitFor(() => expect(token.value).toBe(""));
     expect((calls.filter((c) => c.url === "/files/import/paperless").at(-1)?.body as { dry_run: boolean }).dry_run).toBe(false);
+  });
+
+  it("says in the user's words why Paperless-ngx could not be imported from", async () => {
+    Object.values(toasts).forEach((f) => f.mockClear());
+    stub({ jobs: [], paperlessError: { status: 502, code: "FILES_IMPORT_UNREACHABLE", message: "Paperless-ngx could not be reached (timeout)", detail: "timeout" } });
+    renderDialog();
+    const form = await screen.findByTestId("paperless-form");
+    fireEvent.change(within(form).getByLabelText("Server address"), { target: { value: "https://paperless.example.com" } });
+    fireEvent.change(within(form).getByLabelText("API token"), { target: { value: "0123456789abcdef" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Dry run" }));
+    await waitFor(() => expect(toasts.error).toHaveBeenLastCalledWith("Paperless-ngx could not be reached: timeout"));
+    cleanup();
+    stub({ jobs: [], paperlessError: { status: 400, code: "FILES_IMPORT_URL_REFUSED", message: "This address cannot be used (refused)", detail: "refused" } });
+    renderDialog();
+    const again = await screen.findByTestId("paperless-form");
+    fireEvent.change(within(again).getByLabelText("Server address"), { target: { value: "http://10.0.0.5" } });
+    fireEvent.change(within(again).getByLabelText("API token"), { target: { value: "0123456789abcdef" } });
+    fireEvent.click(within(again).getByRole("button", { name: "Import" }));
+    await waitFor(() => expect(toasts.error).toHaveBeenLastCalledWith(expect.stringMatching(/^This address is not allowed/)));
+    Object.values(toasts).forEach((f) => f.mockClear());
   });
 
   it("shows a dry run's findings and asks for the token again to go on", async () => {
