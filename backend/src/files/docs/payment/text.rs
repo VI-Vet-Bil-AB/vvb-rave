@@ -94,7 +94,7 @@ fn value_start(text: &str, lower: &str, mut at: usize) -> usize {
 /// before `line_end`: a header row's next column.
 fn next_label_at(lower: &str, from: usize, line_end: usize) -> Option<usize> {
     let line = &lower[..line_end];
-    [vocab::DUE, vocab::AMOUNT, vocab::AMOUNT_WEAK, vocab::OCR, vocab::REFERENCE, vocab::PAYEE, vocab::BANKGIRO, vocab::PLUSGIRO, vocab::BIC]
+    [vocab::DUE, vocab::AMOUNT, vocab::AMOUNT_TOTAL, vocab::AMOUNT_WEAK, vocab::OCR, vocab::REFERENCE, vocab::PAYEE, vocab::BANKGIRO, vocab::PLUSGIRO, vocab::BIC]
         .iter()
         .flat_map(|list| labels_at(line, list))
         .map(|(s, _)| s)
@@ -197,7 +197,7 @@ fn due_at_start(s: &str, today: NaiveDate) -> Option<NaiveDate> {
 
 static AMOUNT_RE: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(
-        r"(?i)^(?:(sek|eur|usd|gbp|nok|dkk|chf|pln|rub|kr\.?|€|\$|£)\s*)?(-?\d{1,3}(?:[ \u{a0}.,']\d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,]\d{1,2})?)(?:\s*(sek|eur|usd|gbp|nok|dkk|chf|pln|rub|kr\.?|:-|€|\$|£|руб\.?|₽))?",
+        r"(?i)^(?:(?:(?:i|in)\s+)?(sek|eur|usd|gbp|nok|dkk|chf|pln|rub|kr\.?|€|us\$|\$|£)\s*)?(-?\d{1,3}(?:[ \u{a0}.,']\d{3})+(?:[.,]\d{1,2})?|-?\d+(?:[.,]\d{1,2})?)(?:\s*(sek|eur|usd|gbp|nok|dkk|chf|pln|rub|kr\.?|:-|€|us\$|\$|£|руб\.?|₽))?",
     )
     .expect("regex")
 });
@@ -207,7 +207,7 @@ fn currency_of(word: &str) -> String {
     match w.as_str() {
         "kr" | ":-" => "SEK".into(),
         "€" => "EUR".into(),
-        "$" => "USD".into(),
+        "$" | "us$" => "USD".into(),
         "£" => "GBP".into(),
         "руб" | "₽" => "RUB".into(),
         "" => String::new(),
@@ -215,7 +215,17 @@ fn currency_of(word: &str) -> String {
     }
 }
 
-/// An amount at the start of `s` (`1 250,00 kr`, `SEK 1250.00`, `€ 12.50`).
+/// Words a whole number may stand before and still be an amount
+/// (`Totalt 1250 inkl. moms`): what may follow it but the line's end.
+const AFTER_WHOLE: &[&str] = &["inkl", "ink", "incl", "inc", "exkl", "excl", "moms", "vat", "mva", "mwst"];
+
+/// Whether a number as written has no cents (`1 250`, `1.250`, not `12,50`).
+fn whole_number(n: &str) -> bool {
+    !n.rfind(['.', ',']).is_some_and(|i| n.len() - i - 1 <= 2)
+}
+
+/// An amount at the start of `s` (`1 250,00 kr`, `SEK 1250.00`, `€ 12.50`,
+/// `i USD 25,00`).
 pub fn amount_at_start(s: &str) -> Option<Amount> {
     let c = AMOUNT_RE.captures(s.trim_start())?;
     let all = c.get(0)?;
@@ -223,6 +233,21 @@ pub fn amount_at_start(s: &str) -> Option<Amount> {
     // Not the start of a longer number or word (a date, an account).
     if rest.chars().next().is_some_and(|ch| ch.is_alphanumeric() || ch == '-' || ch == '/') && c.get(3).is_none() {
         return None;
+    }
+    // A currency sign that goes with the next number (`2026 €12.00`).
+    if c.get(3).is_some() && rest.chars().next().is_some_and(|ch| ch.is_ascii_digit()) {
+        return None;
+    }
+    // A whole number without a currency ends its line or stands before
+    // words of VAT; else it counts something else (`Sida 2 av 2`, `3 st`,
+    // `30 dagar`) or is part of a date or a number (`May 4, 2026`).
+    if whole_number(&c[2]) && c.get(1).is_none() && c.get(3).is_none() {
+        let after = rest.trim_start();
+        let word: String = after.chars().take_while(|ch| ch.is_alphabetic()).collect::<String>().to_lowercase();
+        let ends = after.is_empty() || after.starts_with('\n');
+        if !ends && !AFTER_WHOLE.contains(&word.as_str()) {
+            return None;
+        }
     }
     let value = crate::files::docs::store::parse_decimal(&c[2])?;
     if !(value > 0.0 && value < 1e10) {
@@ -452,7 +477,9 @@ pub fn labelled(text: &str, today: NaiveDate) -> Details {
     let amount = after_labels_with(text, &lower, vocab::AMOUNT, &amount_at_start, sums)
         .into_iter()
         .next()
-        // A total: the last one (after the lines and the VAT).
+        // A total: the last one (after the lines and the VAT), one that
+        // says what it is before a bare "Total".
+        .or_else(|| after_labels_with(text, &lower, vocab::AMOUNT_TOTAL, &amount_at_start, sums).into_iter().last())
         .or_else(|| after_labels_with(text, &lower, vocab::AMOUNT_WEAK, &amount_at_start, sums).into_iter().last());
     let reference = after_labels(text, &lower, vocab::OCR, &ocr_at_start)
         .into_iter()

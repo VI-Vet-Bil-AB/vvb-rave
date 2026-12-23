@@ -529,3 +529,19 @@ fn a_total_without_vat_or_the_vat_is_not_the_amount() {
     assert_eq!(a("Totalt 1 250,00\nTotal (exkl. moms)\n1 000,00"), Some(1250.0));
     assert_eq!(a("Summa moms\n250,00"), None);
 }
+
+#[test]
+fn a_named_total_wins_over_a_bare_total() {
+    let a = |t: &str| text::labelled(t, today()).amount;
+    assert_eq!(a("Momsgrundande belopp 1 000,00\nMomsbelopp (25%) 250,00\nTotalt belopp (SEK) 1 250,00").map(|a| a.value), Some(1250.0));
+    // A card receipt: the total on its own line, a cost split further down.
+    let receipt = "Totalbelopp\n1 250,00 SEK\n(Moms 250,00 SEK)\nSpecifikation\nTotal 900,00 100,00 1 000,00\n";
+    assert_eq!(a(receipt), Some(sek(1250.0)));
+    // In a currency named before it; a page number is no amount.
+    assert_eq!(a("Totalt i USD 12,50 US$\nSida 2 av 2"), Some(Amount { value: 12.5, currency: "USD".into() }));
+    assert_eq!(a("Totalt i SEK 118,40 kr"), Some(sek(118.4)));
+    assert_eq!(a("Summa\nSida 2 av 2"), None);
+    assert_eq!(a("Summa 3 st"), None);
+    // Under a header in a payment history: a date's day is no amount.
+    assert_eq!(a("Amount paid €12.00\nPayment method Date Amount paid Receipt number\nCard - 1234 May 4, 2026 €12.00 1234-5678"), Some(Amount { value: 12.0, currency: "EUR".into() }));
+}

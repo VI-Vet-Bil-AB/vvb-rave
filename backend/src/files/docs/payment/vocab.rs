@@ -66,6 +66,22 @@ pub const AMOUNT: &[&str] = &[
     "итого к оплате", "сумма к оплате", "к оплате", "всего к оплате",
 ];
 
+/// Labels of a total that say what it is (with VAT, the whole, what was
+/// paid): the last one counts, before any of [`AMOUNT_WEAK`].
+pub const AMOUNT_TOTAL: &[&str] = &[
+    // Swedish
+    "totalt belopp", "total belopp", "totalbelopp", "slutsumma", "betalt belopp", "kvittosumma", "totalt inkl. moms", "total inkl. moms",
+    "summa inkl. moms", "totalt inkl moms", "total inkl moms", "summa inkl moms",
+    // English
+    "total amount", "invoice total", "grand total", "amount paid", "total paid", "total incl. vat", "total including vat",
+    // German
+    "gesamtsumme", "endbetrag", "bruttobetrag",
+    // Finnish, Danish, Norwegian, Dutch
+    "loppusumma", "totalbeløb", "totalbeløp", "totaalbedrag",
+    // French, Italian
+    "montant total", "totale fattura",
+];
+
 /// Weaker labels of the amount (a total): the last one in the text counts,
 /// and only with the amount right after it.
 pub const AMOUNT_WEAK: &[&str] = &["totalt", "summa", "total", "gesamt", "summe", "yhteensä", "i alt", "totaal", "totale", "итого", "всего"];
@@ -213,7 +229,7 @@ mod tests {
 
     #[test]
     fn labels_are_lower_case() {
-        for list in [DUE, AMOUNT, AMOUNT_WEAK, NOT_TO_PAY, OCR, REFERENCE, PAYEE, BANKGIRO, PLUSGIRO, BIC, INVOICE_TYPES] {
+        for list in [DUE, AMOUNT, AMOUNT_TOTAL, AMOUNT_WEAK, NOT_TO_PAY, OCR, REFERENCE, PAYEE, BANKGIRO, PLUSGIRO, BIC, INVOICE_TYPES] {
             for w in list {
                 assert_eq!(*w, w.to_lowercase(), "{w}");
             }
