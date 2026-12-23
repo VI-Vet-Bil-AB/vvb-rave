@@ -299,6 +299,15 @@ pub mod codes {
     /// Snooze, mute and follow-up reminders are for the member's own mail,
     /// not a shared mailbox's.
     pub const SHARED_MAILBOX_PERSONAL: &str = "SHARED_MAILBOX_PERSONAL";
+    /// The shared mailbox has no Archive or Trash folder to move its mail
+    /// to (`detail`: `archive` or `trash`); the member's own are not used.
+    pub const SHARED_MAILBOX_NO_FOLDER: &str = "SHARED_MAILBOX_NO_FOLDER";
+
+    // Notification actions (`routes::push_actions`)
+    /// A quick reply from a notification would go to several recipients, or
+    /// to another domain than the original sender's: the user answers in
+    /// Rave, where the recipient shows.
+    pub const QUICK_REPLY_OPEN_IN_APP: &str = "QUICK_REPLY_OPEN_IN_APP";
 
     // Connecting to the mail server (see `ConnectError::code`)
     pub const SERVER_UNREACHABLE: &str = "SERVER_UNREACHABLE";

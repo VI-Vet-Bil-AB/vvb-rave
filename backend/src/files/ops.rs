@@ -487,12 +487,28 @@ async fn add_snippets(services: &AppServices, user: &str, parsed: &query::FileQu
 
 /// The files of `within` (a share's items, `routes::files_guest`) whose
 /// name or text in `user`'s Files index has all of `words`, with their
-/// scores. Nothing of the index outside `within` is returned.
+/// scores, best first. The index is searched among `within` only: the
+/// owner's other files neither show nor take places, and every match in
+/// the share is found.
 pub(crate) async fn text_hits_within(services: &AppServices, user: &str, words: &[String], within: &HashSet<i64>) -> HashMap<i64, f32> {
-    let parsed = query::FileQuery { words: words.to_vec(), ..Default::default() };
-    let mut hits = text_hits(services, user, &parsed).await.all;
-    hits.retain(|id, _| within.contains(id));
-    hits
+    if words.is_empty() || within.is_empty() || !services.search_engine.has_files_index(user) {
+        return HashMap::new();
+    }
+    let (engine, user, words) = (services.search_engine.clone(), user.to_string(), words.to_vec());
+    let only: Vec<i64> = within.iter().copied().collect();
+    let found = tokio::task::spawn_blocking(move || -> Result<Vec<(i64, f32)>, String> {
+        let ix = engine.open_files_index(&user)?;
+        ix.search_in(&words, &[], Some(&only), only.len())
+    })
+    .await;
+    match found {
+        Ok(Ok(hits)) => hits.into_iter().filter(|(id, _)| within.contains(id)).collect(),
+        Ok(Err(e)) => {
+            tracing::warn!(error = %e, "Share search: the text index could not be searched; names only");
+            HashMap::new()
+        }
+        Err(_) => HashMap::new(),
+    }
 }
 
 /// A snippet of the text of each of `ids` in `user`'s Files index with

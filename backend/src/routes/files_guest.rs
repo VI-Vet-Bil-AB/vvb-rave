@@ -7,6 +7,8 @@
 //! - `GET .../details?file=`: one item's details: document fields with the
 //!   custom fields (never notes), versions and when the current one was made.
 //! - `GET .../text?file=`: the text the owner's Files search read from a file.
+//! - `GET .../payment?file=`: the payment details found in a file, read-only,
+//!   while the share shows document fields.
 //! - `GET .../search?q=&from=&to=&correspondent=&type=&tag=&sort=&desc=`:
 //!   names and the Files index text (OCR included), with snippets; `filters`
 //!   lists the correspondents and document types to filter on.
@@ -76,6 +78,27 @@ fn bad_input(why: &str) -> AppError {
 
 fn doc_err(e: dstore::DocError) -> FilesError {
     crate::files::ops::doc_db_error(e)
+}
+
+/// The heavier reads of a share (search, its filters, zips and their
+/// check, payment details) each recipient session may make: a burst of
+/// [`HEAVY_BURST`], then [`HEAVY_PER_SECOND`] a second.
+static HEAVY: std::sync::LazyLock<governor::DefaultKeyedRateLimiter<String>> = std::sync::LazyLock::new(|| {
+    let rate = std::num::NonZeroU32::new(HEAVY_PER_SECOND).expect("not zero");
+    let burst = std::num::NonZeroU32::new(HEAVY_BURST).expect("not zero");
+    governor::RateLimiter::keyed(governor::Quota::per_second(rate).allow_burst(burst))
+});
+const HEAVY_BURST: u32 = 60;
+const HEAVY_PER_SECOND: u32 = 2;
+
+/// A turn for one of the heavier reads, or 429 `RATE_LIMITED`.
+fn heavy_turn(session: &SessionState) -> Result<(), AppError> {
+    if HEAVY.len() > 10_000 {
+        HEAVY.retain_recent();
+    }
+    // One session: the login, its account id and when it was signed in.
+    let key = format!("{}\n{}\n{}", session.email.to_lowercase(), session.account_id, session.created_at);
+    HEAVY.check_key(&key).map_err(|_| status(StatusCode::TOO_MANY_REQUESTS, codes::RATE_LIMITED, "Too many searches or zips at once; wait a moment"))
 }
 
 /// The share (theirs, live) with its item and whether it shows document fields.
@@ -313,7 +336,47 @@ pub async fn text(
 ) -> Result<Response, AppError> {
     let (share, root, _) = the_share(&services, &session, id).await?;
     let (f, v) = item_in(&services, &share, &root, q.file).await?;
-    Ok(Json(super::files_text::text_of(&services, &share.owner_hash, &f, &v).await).into_response())
+    let text = super::files_text::text_of(&services, &share.owner_hash, &f, &v).await;
+    super::files_share::log_view(&services, &session, &share, &f).await;
+    Ok(Json(text).into_response())
+}
+
+/// `GET /api/files/shared-with-me/{share}/payment?file=`: the payment
+/// details found in a file of the share (due date, amount, account,
+/// reference, payee; `files::docs::payment::found`), as the owner's
+/// *Payment* section shows them, read-only: only while the share shows
+/// document fields (else 404). Found and kept as for the owner's own look
+/// (in the owner's `user_meta`); never written to the file's fields, and
+/// without what the owner's fields hold.
+pub async fn payment(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<FileQuery>,
+) -> Result<Response, AppError> {
+    use crate::files::docs::payment;
+    // Reading a file's QR codes the first time is work: as search.
+    heavy_turn(&session)?;
+    let (share, root, shown) = the_share(&services, &session, id).await?;
+    if !shown {
+        return Err(status(StatusCode::NOT_FOUND, super::files_docs::codes::NOT_FOUND, "This share does not show document fields"));
+    }
+    let (f, _) = item_in(&services, &share, &root, q.file).await?;
+    let (engine, owner, fid) = (services.search_engine.clone(), share.owner_hash.clone(), f.id);
+    let text = if engine.has_files_index(&owner) {
+        tokio::task::spawn_blocking(move || engine.open_files_index(&owner).ok().and_then(|ix| ix.get(fid)).map(|d| d.text)).await.ok().flatten().unwrap_or_default()
+    } else {
+        String::new()
+    };
+    let found = payment::run::details(&services.config, &services.db_pool_manager, &share.owner_hash, f.id, text)
+        .await
+        .map_err(super::files_docs::doc_error)?;
+    let mut found = found.unwrap_or(payment::found::PaymentDetails { file_id: f.id, items: Vec::new(), strong: false });
+    for item in &mut found.items {
+        item.saved = false;
+        item.other = None;
+    }
+    Ok(Json(found).into_response())
 }
 
 // ---------------------------------------------------------------------------
@@ -390,14 +453,20 @@ fn build_query(q: &SearchQuery, shown: bool, allowed_tags: &[String]) -> Result<
 /// `top` (`a/b`, empty right inside it).
 fn tree(c: &rusqlite::Connection, top: &FileRow) -> fdb::R<(Vec<FileRow>, HashMap<i64, String>)> {
     let rows = fdb::subtree_live(c, top.id, MAX_TREE)?;
+    let paths = paths_below(&rows, top.id);
+    Ok((rows, paths))
+}
+
+/// The folder path of each of `rows` below `top` (not included), through
+/// items of `rows` only.
+fn paths_below(rows: &[FileRow], top: i64) -> HashMap<i64, String> {
     let by_id: HashMap<i64, &FileRow> = rows.iter().map(|r| (r.id, r)).collect();
     let mut paths: HashMap<i64, String> = HashMap::new();
-    for r in &rows {
+    for r in rows {
         let mut parts = Vec::new();
         let mut at = r.parent_id;
-        // Up to `top` (not included), through items of the tree only.
         while let Some(p) = at {
-            if p == top.id || parts.len() > 256 {
+            if p == top || parts.len() > 256 {
                 break;
             }
             let Some(f) = by_id.get(&p) else { break };
@@ -407,7 +476,7 @@ fn tree(c: &rusqlite::Connection, top: &FileRow) -> fdb::R<(Vec<FileRow>, HashMa
         parts.reverse();
         paths.insert(r.id, parts.join("/"));
     }
-    Ok((rows, paths))
+    paths
 }
 
 /// `GET /api/files/shared-with-me/{share}/search`: items of the share
@@ -419,6 +488,7 @@ pub async fn search(
     Path(id): Path<String>,
     Query(q): Query<SearchQuery>,
 ) -> Result<Response, AppError> {
+    heavy_turn(&session)?;
     let (share, root, shown) = the_share(&services, &session, id).await?;
     let sid = share.id.clone();
     let allowed = server(&services, move |c| ext::share_tags(c, &sid)).await?;
@@ -442,7 +512,7 @@ pub async fn search(
                 t.name = t.id.clone();
             }
         }
-        let all_docs = if shown { docs::all_docs(c).map_err(doc_err)? } else { HashMap::new() };
+        let all_docs = if shown { docs::docs_of(c, &ids).map_err(doc_err)? } else { HashMap::new() };
         let mut found: Vec<(Option<f32>, FileRow)> = rows
             .into_iter()
             // The shared folder itself is not a result (a shared file is).
@@ -519,6 +589,7 @@ pub struct FiltersResponse {
 
 /// `GET /api/files/shared-with-me/{share}/filters`: what search can filter on.
 pub async fn filters(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<String>) -> Result<Response, AppError> {
+    heavy_turn(&session)?;
     let (share, root, shown) = the_share(&services, &session, id).await?;
     if !shown {
         return Ok(Json(FiltersResponse { fields: false, correspondents: vec![], types: vec![] }).into_response());
@@ -583,31 +654,137 @@ fn unique(taken: &mut HashSet<String>, dir: &str, name: &str) -> String {
     path
 }
 
+/// Most rows (files and folders) one zip looks at, across all its picks
+/// (a few in tests, to reach it).
+const ZIP_MAX_ROWS: usize = if cfg!(test) { 40 } else { MAX_TREE as usize };
+
+/// Items below a folder with their paths below it ([`ShareTree::below`]).
+type Below = (Vec<FileRow>, HashMap<i64, String>);
+
+/// A share's live items, read once per zip request: picks are found in it
+/// rather than each walking and reading the owner's Files again.
+struct ShareTree {
+    rows: HashMap<i64, FileRow>,
+    children: HashMap<i64, Vec<i64>>,
+    /// Every live item of the share is in `rows` (it has at most
+    /// [`MAX_TREE`]); else picks outside `rows` are looked up one by one.
+    complete: bool,
+}
+
+impl ShareTree {
+    fn read(c: &rusqlite::Connection, root: &FileRow) -> fdb::R<Self> {
+        let rows = fdb::subtree_live(c, root.id, MAX_TREE + 1)?;
+        let complete = rows.len() <= MAX_TREE as usize;
+        let mut children: HashMap<i64, Vec<i64>> = HashMap::new();
+        for r in &rows {
+            if let Some(p) = r.parent_id.filter(|_| r.id != root.id) {
+                children.entry(p).or_default().push(r.id);
+            }
+        }
+        Ok(ShareTree { rows: rows.into_iter().map(|r| (r.id, r)).collect(), children, complete })
+    }
+
+    /// Item `id` of the share and the ids above it up to the shared item
+    /// (included); NotFound when it is not the share's.
+    fn find(&self, c: &rusqlite::Connection, root: i64, id: i64) -> fdb::R<(FileRow, Vec<i64>)> {
+        if let Some(f) = self.rows.get(&id) {
+            let mut above = Vec::new();
+            let mut at = (f.id != root).then_some(f.parent_id).flatten();
+            while let Some(p) = at {
+                if above.len() > 4096 {
+                    return Err(FilesError::NotFound);
+                }
+                above.push(p);
+                if p == root {
+                    break;
+                }
+                at = self.rows.get(&p).and_then(|r| r.parent_id);
+            }
+            return Ok((f.clone(), above));
+        }
+        if self.complete {
+            return Err(FilesError::NotFound);
+        }
+        let f = sh::within(c, root, id)?;
+        let path = fdb::path_of(c, id)?;
+        let at = path.iter().position(|p| p.id == root).ok_or(FilesError::NotFound)?;
+        Ok((f, path[at..path.len() - 1].iter().map(|p| p.id).collect()))
+    }
+
+    /// The live items below folder `f` (not included) with their paths
+    /// below it, at most `budget`; None when there are more.
+    fn below(&self, c: &rusqlite::Connection, f: &FileRow, budget: usize) -> fdb::R<Option<Below>> {
+        let rows: Vec<FileRow> = if self.complete {
+            let mut out = Vec::new();
+            let mut next = vec![f.id];
+            while let Some(id) = next.pop() {
+                for child in self.children.get(&id).into_iter().flatten() {
+                    if out.len() >= budget {
+                        return Ok(None);
+                    }
+                    let r = &self.rows[child];
+                    if r.is_folder() {
+                        next.push(r.id);
+                    }
+                    out.push(r.clone());
+                }
+            }
+            // As `subtree_live` has them: folders first, then by id.
+            out.sort_by_key(|r| (!r.is_folder(), r.id));
+            out
+        } else {
+            let limit = u32::try_from(budget.saturating_add(2)).unwrap_or(u32::MAX);
+            let mut rows = fdb::subtree_live(c, f.id, limit)?;
+            rows.retain(|r| r.id != f.id);
+            if rows.len() > budget {
+                return Ok(None);
+            }
+            rows
+        };
+        let paths = paths_below(&rows, f.id);
+        Ok(Some((rows, paths)))
+    }
+}
+
 /// The files to put in the zip: each picked file at the top, each picked
-/// folder with what is in it under its name.
-fn zip_entries(c: &rusqlite::Connection, root: &FileRow, picked: &[i64]) -> fdb::R<Vec<ZipEntry>> {
+/// folder with what is in it under its name. A pick inside another pick is
+/// in the zip once, under the outer one. The share's tree is read once;
+/// None when the picks hold more than [`ZIP_MAX_ROWS`] items or
+/// [`ZIP_MAX_FILES`] files.
+fn zip_entries(c: &rusqlite::Connection, root: &FileRow, picked: &[i64]) -> fdb::R<Option<Vec<ZipEntry>>> {
+    let share = ShareTree::read(c, root)?;
+    let found: Vec<(FileRow, Vec<i64>)> = picked.iter().map(|id| share.find(c, root.id, *id)).collect::<fdb::R<_>>()?;
+    let ids: HashSet<i64> = found.iter().map(|(f, _)| f.id).collect();
     let mut out = Vec::new();
     let mut taken = HashSet::new();
-    for id in picked {
-        let f = sh::within(c, root.id, *id)?;
-        if !f.is_folder() {
-            out.push(entry_of(c, &f, unique(&mut taken, "", &f.name))?);
+    let mut rows = 0usize;
+    for (f, above) in &found {
+        if above.iter().any(|a| ids.contains(a)) {
             continue;
         }
-        let top = unique(&mut taken, "", &f.name);
-        let (rows, paths) = tree(c, &f)?;
-        for r in rows.iter().filter(|r| !r.is_folder()) {
-            let dir = match paths.get(&r.id).map(String::as_str) {
-                Some("") | None => top.clone(),
-                Some(p) => format!("{top}/{p}"),
-            };
-            out.push(entry_of(c, r, unique(&mut taken, &dir, &r.name))?);
+        rows += 1;
+        if !f.is_folder() {
+            out.push(entry_of(c, f, unique(&mut taken, "", &f.name))?);
+        } else {
+            let top = unique(&mut taken, "", &f.name);
+            let Some((inside, paths)) = share.below(c, f, ZIP_MAX_ROWS.saturating_sub(rows))? else { return Ok(None) };
+            rows += inside.len();
+            for r in inside.iter().filter(|r| !r.is_folder()) {
+                let dir = match paths.get(&r.id).map(String::as_str) {
+                    Some("") | None => top.clone(),
+                    Some(p) => format!("{top}/{p}"),
+                };
+                out.push(entry_of(c, r, unique(&mut taken, &dir, &r.name))?);
+                if out.len() > ZIP_MAX_FILES {
+                    return Ok(None);
+                }
+            }
         }
-        if out.len() > ZIP_MAX_FILES {
-            break;
+        if rows > ZIP_MAX_ROWS || out.len() > ZIP_MAX_FILES {
+            return Ok(None);
         }
     }
-    Ok(out)
+    Ok(Some(out))
 }
 
 fn entry_of(c: &rusqlite::Connection, f: &FileRow, path: String) -> fdb::R<ZipEntry> {
@@ -646,6 +823,7 @@ pub async fn zip(
     Path(id): Path<String>,
     Query(q): Query<ZipQuery>,
 ) -> Result<Response, AppError> {
+    heavy_turn(&session)?;
     let (share, root, _) = the_share(&services, &session, id).await?;
     let picked: Vec<i64> = match (&q.files, q.folder) {
         (Some(_), Some(_)) => return Err(bad_input("files or folder, not both")),
@@ -665,6 +843,7 @@ pub async fn zip(
     let (entries, first) = on_owner(&services, &share.owner_hash, move |c| Ok((zip_entries(c, &r, &p)?, sh::within(c, r.id, p[0])?)))
         .await
         .map_err(|_| share_not_found())?;
+    let entries = entries.ok_or_else(too_large)?;
     // One folder: named after it; anything else after the shared item.
     let stem = if picked.len() == 1 && first.is_folder() { first.name.clone() } else { root.name.clone() };
     let zip_name = format!("{}.zip", stem.trim_end_matches(".zip"));
@@ -730,7 +909,9 @@ pub async fn preview_pdf(
     let (share, root, _) = the_share(&services, &session, id).await?;
     let (f, v) = item_in(&services, &share, &root, q.file).await?;
     let store = store_of(&services, &share).await?;
-    super::files::preview_pdf_of(&services, &converter, &share.owner_hash, &store, &f, &v).await
+    let res = super::files::preview_pdf_of(&services, &converter, &share.owner_hash, &store, &f, &v).await?;
+    viewed(&services, &session, &share, &f, res.status()).await;
+    Ok(res)
 }
 
 /// `GET /api/files/shared-with-me/{share}/preview.jpg?file=`: a HEIC, PSD
@@ -745,7 +926,9 @@ pub async fn preview_jpg(
     let (share, root, _) = the_share(&services, &session, id).await?;
     let (f, v) = item_in(&services, &share, &root, q.file).await?;
     let store = store_of(&services, &share).await?;
-    super::files::preview_jpg_of(&share.owner_hash, &store, &f, &v, &headers).await
+    let res = super::files::preview_jpg_of(&share.owner_hash, &store, &f, &v, &headers).await?;
+    viewed(&services, &session, &share, &f, res.status()).await;
+    Ok(res)
 }
 
 /// `GET /api/files/shared-with-me/{share}/video.mp4?file=`: a video of the
@@ -760,7 +943,17 @@ pub async fn video(
     let (share, root, _) = the_share(&services, &session, id).await?;
     let (f, v) = item_in(&services, &share, &root, q.file).await?;
     let store = store_of(&services, &share).await?;
-    super::video_preview::file_of(&services.config, &share.owner_hash, &store, &f, &v, &headers).await
+    let res = super::video_preview::file_of(&services.config, &share.owner_hash, &store, &f, &v, &headers).await?;
+    viewed(&services, &session, &share, &f, res.status()).await;
+    Ok(res)
+}
+
+/// A preview that went out (not a "not modified", not still being made) is
+/// a view in the owner's log for a person outside Rave; thumbnails are not.
+async fn viewed(services: &AppServices, session: &SessionState, share: &Share, f: &FileRow, answer: StatusCode) {
+    if answer == StatusCode::OK || answer == StatusCode::PARTIAL_CONTENT {
+        super::files_share::log_view(services, session, share, f).await;
+    }
 }
 
 /// `GET /api/files/shared-with-me/{share}/thumb?file=[&v=etag]`: a file's
@@ -882,6 +1075,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/files/shared-with-me/{share}/items", get(items))
         .route("/files/shared-with-me/{share}/details", get(details))
         .route("/files/shared-with-me/{share}/text", get(text))
+        .route("/files/shared-with-me/{share}/payment", get(payment))
         .route("/files/shared-with-me/{share}/search", get(search))
         .route("/files/shared-with-me/{share}/filters", get(filters))
         .route("/files/shared-with-me/{share}/zip", get(zip))

@@ -1056,9 +1056,9 @@ async fn downloads_are_in_the_owners_log() {
     assert_eq!(downloads.len(), 1, "{v}");
     assert!(downloads[0]["detail"].as_str().unwrap().contains("\"invoice.pdf\""));
 
-    // Ranges that take the file from its first byte are downloads too: a
-    // suffix as long as the file, the start spelled another way. Only what
-    // was served counts.
+    // Ranges that take the file from its first byte are downloads too (a
+    // suffix as long as the file, the start spelled another way), but the
+    // same file by the same person is noted once in the window.
     let mut served = vec![];
     for range in ["bytes=-12", "bytes=00-", "bytes=0-3", "bytes=99-"] {
         let (s, _, body) = e.send(Some(&guest), "GET", &format!("/api/files/shared-with-me/{share}/content"), &[("range", range.into())], Body::empty()).await;
@@ -1070,7 +1070,36 @@ async fn downloads_are_in_the_owners_log() {
     assert!(served.contains(&"bytes=-12") && served.contains(&"bytes=0-3"), "{served:?}");
     let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/external-people", None).await;
     let n = v["people"][0]["activity"].as_array().unwrap().iter().filter(|a| a["event"] == "external_download").count();
-    assert_eq!(n, 1 + served.len(), "every way to the first byte is logged ({served:?}): {v}");
+    assert_eq!(n, 1, "the same file again within the window is not noted again ({served:?}): {v}");
+}
+
+/// The file itself is a download whatever the request says (`view=1` is
+/// only the page's), noted once a while; its text and previews are views;
+/// thumbnails are not noted.
+#[tokio::test]
+async fn whole_files_are_downloads_and_text_and_previews_views() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Shared").await;
+    let file = e.upload(Some(folder), "notes.txt", b"meeting notes").await;
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let share = v["items"][0]["id"].as_str().unwrap().to_string();
+    let base = format!("/api/files/shared-with-me/{share}");
+    let events = |v: &serde_json::Value, kind: &str| v["people"][0]["activity"].as_array().unwrap().iter().filter(|a| a["event"] == kind).count();
+
+    for _ in 0..2 {
+        let (s, _, body) = e.send(Some(&guest), "GET", &format!("{base}/content?file={file}&view=1"), &[], Body::empty()).await;
+        assert_eq!((s, body.as_slice()), (StatusCode::OK, b"meeting notes".as_slice()));
+    }
+    for _ in 0..2 {
+        let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/text?file={file}"), None).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    e.send(Some(&guest), "GET", &format!("{base}/thumb?file={file}"), &[], Body::empty()).await;
+    let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/external-people", None).await;
+    assert_eq!(events(&v, "external_download"), 1, "the whole file, view=1 or not, once in the window: {v}");
+    assert_eq!(events(&v, "external_preview"), 1, "the text twice: one view: {v}");
 }
 
 #[test]
@@ -1449,4 +1478,147 @@ async fn invited_by(e: &Env, token: String) -> serde_json::Value {
     let (s, v) = e.json(None, "POST", "/api/auth/external/invitation", Some(json!({ "token": token }))).await;
     assert_eq!(s, StatusCode::OK, "{v}");
     v["invited_by"].clone()
+}
+
+/// A share's search finds its own text matches however the owner's other
+/// files rank: the index is searched among the share's files only, and
+/// nothing of the rest is counted.
+#[tokio::test]
+async fn a_share_search_finds_its_files_when_unshared_ones_rank_higher() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Shared").await;
+    let shared = e.upload(Some(folder), "letter.txt", b"A long letter about many things, the garden, the roof, and once the word budget.").await;
+    let private = e.folder("Private").await;
+    for i in 0..5 {
+        e.upload(Some(private), &format!("plan-{i}.txt"), format!("budget budget budget budget {i}").as_bytes()).await;
+    }
+    let indexer = crate::files::text::Indexer::new(
+        e.services.search_engine.clone(),
+        e.services.db_pool_manager.clone(),
+        e.t.data.clone(),
+        e.services.config.files_dir().map(str::to_string),
+    );
+    indexer.settle(&e.alice_hash, &crate::search::extract::Extractor::new(Some(crate::search::extract::tests::builtin()), None)).await;
+    let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/search?q=budget", None).await;
+    let owner: Vec<i64> = v["items"].as_array().unwrap().iter().map(|i| i["id"].as_i64().unwrap()).collect();
+    assert_eq!(owner.len(), 6, "{v}");
+    assert_eq!(owner.last(), Some(&shared), "the shared file ranks last for the owner: {v}");
+
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let base = format!("/api/files/shared-with-me/{}", v["items"][0]["id"].as_str().unwrap());
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/search?q=budget"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    let found: Vec<i64> = v["items"].as_array().unwrap().iter().map(|i| i["id"].as_i64().unwrap()).collect();
+    assert_eq!((found, v["total"].as_u64()), (vec![shared], Some(1)), "{v}");
+}
+
+/// A zip reads the share once: a pick inside another pick is in it once,
+/// and folders count towards its limit even without files in them.
+#[tokio::test]
+async fn zip_picks_inside_others_count_once_and_empty_folders_count_too() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Shared").await;
+    let top = e.upload(Some(folder), "top.txt", b"top").await;
+    let (_, v) = e.json(Some(&e.alice), "POST", "/api/files/folders", Some(json!({ "name": "Sub", "parent_id": folder }))).await;
+    let sub = v["id"].as_i64().unwrap();
+    let deep = e.upload(Some(sub), "deep.txt", b"deep").await;
+    let (_, v) = e.json(Some(&e.alice), "POST", "/api/files/folders", Some(json!({ "name": "Many", "parent_id": folder }))).await;
+    let many = v["id"].as_i64().unwrap();
+    for i in 0..45 {
+        let (s, v) = e.json(Some(&e.alice), "POST", "/api/files/folders", Some(json!({ "name": format!("Empty {i}"), "parent_id": many }))).await;
+        assert!(s.is_success(), "{v}");
+    }
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let base = format!("/api/files/shared-with-me/{}", v["items"][0]["id"].as_str().unwrap());
+
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/zip?files={sub},{deep},{top}&check=1"), None).await;
+    assert_eq!((s, v["files"].as_u64()), (StatusCode::OK, Some(2)), "deep.txt once, in Sub: {v}");
+    let (s, _, b) = e.send(Some(&guest), "GET", &format!("{base}/zip?files={deep},{sub},{top}"), &[], Body::empty()).await;
+    assert_eq!(s, StatusCode::OK);
+    assert_eq!(zip_names(&b), ["Sub/deep.txt", "top.txt"]);
+
+    // 46 folders and no file: past the rows a zip may look at.
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/zip?folder={many}&check=1"), None).await;
+    assert_eq!((s, code(&v)), (StatusCode::PAYLOAD_TOO_LARGE, codes::FILES_ZIP_TOO_LARGE), "{v}");
+    let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/zip?files={sub},{many}&check=1"), None).await;
+    assert_eq!((s, code(&v)), (StatusCode::PAYLOAD_TOO_LARGE, codes::FILES_ZIP_TOO_LARGE), "{v}");
+}
+
+/// Search, its filters and zips are limited per session: a burst, then a
+/// few a second.
+#[tokio::test]
+async fn heavy_share_reads_are_limited_per_session() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Shared").await;
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let base = format!("/api/files/shared-with-me/{}", v["items"][0]["id"].as_str().unwrap());
+    let mut limited = None;
+    for i in 0..100 {
+        let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/filters"), None).await;
+        if s == StatusCode::TOO_MANY_REQUESTS {
+            assert_eq!(code(&v), codes::RATE_LIMITED);
+            limited = Some(i);
+            break;
+        }
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    assert!(limited.is_some_and(|i| i >= 60), "{limited:?}");
+    // Listing is not limited.
+    let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/items"), None).await;
+    assert_eq!(s, StatusCode::OK);
+}
+
+/// The payment details found in a file of the share, read-only: only while
+/// the share shows document fields, only for the share's files, and never
+/// written to the file's fields.
+#[tokio::test]
+async fn a_guest_sees_payment_details_only_with_the_fields_and_writes_nothing() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Bills").await;
+    let statement = e.upload(Some(folder), "statement.txt", "Example Energi AB\nAtt betala 250,00 kr\nBankgiro 5050-5056\nOCR 1234567890128\n".as_bytes()).await;
+    let letter = e.upload(Some(folder), "letter.txt", "Hej!\nAtt betala 99,00 kr".as_bytes()).await;
+    let outside = e.upload(None, "other.txt", "Att betala 10,00 kr".as_bytes()).await;
+    let indexer = crate::files::text::Indexer::new(
+        e.services.search_engine.clone(),
+        e.services.db_pool_manager.clone(),
+        e.t.data.clone(),
+        e.services.config.files_dir().map(str::to_string),
+    );
+    indexer.settle(&e.alice_hash, &crate::search::extract::Extractor::new(Some(crate::search::extract::tests::builtin()), None)).await;
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let share = v["items"][0]["id"].as_str().unwrap().to_string();
+    let base = format!("/api/files/shared-with-me/{share}");
+
+    let (s, p) = e.json(Some(&guest), "GET", &format!("{base}/payment?file={statement}"), None).await;
+    assert_eq!(s, StatusCode::OK, "{p}");
+    let roles: Vec<&str> = p["items"].as_array().unwrap().iter().map(|i| i["role"].as_str().unwrap()).collect();
+    assert_eq!(roles, ["amount", "account", "reference"], "{p}");
+    assert_eq!(p["items"][1]["copy"], "5050-5056");
+    assert!(p["items"].as_array().unwrap().iter().all(|i| i["saved"] == false && i["other"].is_null()), "nothing about the owner's fields: {p}");
+    // A weak find is shown, and stays out of the fields.
+    let (s, p) = e.json(Some(&guest), "GET", &format!("{base}/payment?file={letter}"), None).await;
+    assert_eq!((s, p["items"][0]["role"].as_str()), (StatusCode::OK, Some("amount")), "{p}");
+    let (_, d) = e.json(Some(&e.alice), "GET", &format!("/api/files/{letter}/document"), None).await;
+    assert_eq!(d["fields"], json!([]), "{d}");
+
+    // Not the share's, or a folder: not found.
+    for f in [outside, folder + 10_000] {
+        let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/payment?file={f}"), None).await;
+        assert_eq!(s, StatusCode::NOT_FOUND, "{f}");
+    }
+    let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/payment?file={folder}"), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND, "the shared folder itself");
+
+    // The owner hides the fields: gone.
+    assert_eq!(e.json(Some(&e.alice), "PUT", &format!("/api/files/shares/{share}/fields"), Some(json!({ "show": false }))).await.0, StatusCode::OK);
+    let (s, _) = e.json(Some(&guest), "GET", &format!("{base}/payment?file={statement}"), None).await;
+    assert_eq!(s, StatusCode::NOT_FOUND);
 }

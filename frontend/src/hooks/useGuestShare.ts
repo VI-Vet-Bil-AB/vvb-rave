@@ -56,7 +56,7 @@ export function useGuestFilters(share: string) {
   });
 }
 
-/** The file for the preview (noted as a view, not a download). */
+/** The file for the preview (the whole file: noted as a download all the same). */
 export function guestViewUrl(share: string, file: number, etag?: string): string {
   return apiLinkUrl(`${base(share)}/content?file=${file}&view=1${etag ? `&v=${encodeURIComponent(etag)}` : ""}`);
 }
@@ -92,6 +92,11 @@ export function guestFileUrls(share: string): FileUrls {
 /** Where the text of a share's file is (the *Text* section of its details). */
 export function guestTextPath(share: string, file: number): string {
   return `${base(share)}/text?file=${file}`;
+}
+
+/** The payment details found in a file of the share (only while it shows document fields). */
+export function guestPaymentPath(share: string, file: number): string {
+  return `${base(share)}/payment?file=${file}`;
 }
 
 /** A zip of the picked items (`files`), or of a folder. */

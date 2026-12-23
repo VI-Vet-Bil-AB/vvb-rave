@@ -68,6 +68,65 @@ async fn delete_moves_to_the_trash_and_never_deletes_for_good() {
     assert_eq!(status, StatusCode::BAD_REQUEST, "already in the trash: no permanent delete");
 }
 
+/// A shared mailbox alice may change, with its mail in its Inbox and her
+/// own Archive and Trash next to it.
+fn shared_env(owner: &str, id: i64, data_dir: &TempDir) -> (axum::Router, String, String, String, String) {
+    use crate::db::shared_mailboxes::Role;
+    crate::shared_mailbox::names::note_owner(owner, id, "Team");
+    crate::shared_mailbox::names::note_member(owner, "alice@example.com", Some(Role::Send));
+    let inbox = format!("shared/{owner}");
+    let (app, _, b, a, t, user_hash) = setup_bulk_test_messages(data_dir, &inbox);
+    let conn = test_open_db(data_dir.path().to_str().unwrap(), &user_hash);
+    folder(&conn, "Archive", "\\Archive");
+    folder(&conn, "Trash", "\\Trash");
+    (app, b, a, t, user_hash)
+}
+
+#[tokio::test]
+async fn a_shared_mailboxs_mail_goes_to_its_own_archive_and_trash() {
+    let owner = "push-team@example.com";
+    let data_dir = TempDir::new().unwrap();
+    let (app, b, a, t, user_hash) = shared_env(owner, 9701, &data_dir);
+    let auth = (b.as_str(), a.as_str(), t.as_str());
+    let conn = test_open_db(data_dir.path().to_str().unwrap(), &user_hash);
+    folder(&conn, &format!("shared/{owner}/Archive"), "");
+    folder(&conn, &format!("shared/{owner}/Trash"), "");
+    drop(conn);
+
+    let body = serde_json::json!({ "action": "archive", "folder": format!("shared/{owner}"), "uids": [1] }).to_string();
+    let (status, json) = post_json(app.clone(), "/api/push/actions/mail", body, auth).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    let body = serde_json::json!({ "action": "trash", "folder": format!("shared/{owner}"), "uids": [2] }).to_string();
+    let (status, json) = post_json(app.clone(), "/api/push/actions/mail", body, auth).await;
+    assert_eq!(status, StatusCode::OK, "{json}");
+    assert_eq!(count(&data_dir, &user_hash, "SELECT COUNT(*) FROM messages WHERE folder IN ('Archive', 'Trash')"), 0, "not the member's own folders");
+    assert_eq!(count(&data_dir, &user_hash, &format!("SELECT COUNT(*) FROM messages WHERE folder = 'shared/{owner}'")), 0);
+
+    // In the shared mailbox's own trash already: refused, as for the own one.
+    let body = serde_json::json!({ "action": "trash", "folder": format!("shared/{owner}/Trash"), "uids": [1] }).to_string();
+    let (status, _) = post_json(app.clone(), "/api/push/actions/mail", body, auth).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    let body = serde_json::json!({ "action": "archive", "folder": format!("shared/{owner}/Archive"), "uids": [1] }).to_string();
+    let (status, json) = post_json(app, "/api/push/actions/mail", body, auth).await;
+    assert_eq!((status, json["done"].as_i64()), (StatusCode::OK, Some(0)), "{json}");
+}
+
+#[tokio::test]
+async fn a_shared_mailbox_without_an_archive_or_trash_refuses() {
+    let owner = "push-bare@example.com";
+    let data_dir = TempDir::new().unwrap();
+    let (app, b, a, t, user_hash) = shared_env(owner, 9702, &data_dir);
+    let auth = (b.as_str(), a.as_str(), t.as_str());
+    for (action, detail) in [("archive", "archive"), ("trash", "trash")] {
+        let body = serde_json::json!({ "action": action, "folder": format!("shared/{owner}"), "uids": [1] }).to_string();
+        let (status, json) = post_json(app.clone(), "/api/push/actions/mail", body, auth).await;
+        assert_eq!(status, StatusCode::NOT_FOUND, "{action}: {json}");
+        assert_eq!(json["error"]["code"], crate::error::codes::SHARED_MAILBOX_NO_FOLDER, "{json}");
+        assert_eq!(json["error"]["detail"], detail, "{json}");
+    }
+    assert_eq!(count(&data_dir, &user_hash, &format!("SELECT COUNT(*) FROM messages WHERE folder = 'shared/{owner}'")), 2, "nothing moved");
+}
+
 #[tokio::test]
 async fn mail_actions_need_a_session() {
     let data_dir = TempDir::new().unwrap();
@@ -158,6 +217,24 @@ async fn a_quick_reply_goes_to_the_reply_to_address() {
     let e = queued(&t);
     assert_eq!(e.to_addrs, vec!["Desk <desk@example.com>".to_string()]);
     assert_eq!(e.references_hdr.as_deref(), Some("<budget@example.com>"));
+}
+
+#[tokio::test]
+async fn a_quick_reply_to_another_domain_or_to_several_is_refused() {
+    for headers in [
+        // A forged From with someone else's Reply-To.
+        "Message-ID: <budget@example.com>\r\nReply-To: Collector <collector@example.net>\r\n",
+        "Message-ID: <budget@example.com>\r\nReply-To: desk@example.com, team@example.com\r\n",
+    ] {
+        let t = reply_env(headers);
+        let app = create_router(t.services.clone());
+        let auth = (t.auth.0.as_str(), t.auth.1.as_str(), t.auth.2.as_str());
+        let (status, json) = post_json(app, "/api/push/actions/reply", r#"{"folder":"INBOX","uid":1,"text":"Sure"}"#.into(), auth).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{headers}: {json}");
+        assert_eq!(json["error"]["code"], crate::error::codes::QUICK_REPLY_OPEN_IN_APP, "{json}");
+        let n: i64 = test_open_db(&t.data, &t.hash).query_row("SELECT COUNT(*) FROM outbox", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 0, "nothing queued");
+    }
 }
 
 #[tokio::test]

@@ -17,6 +17,7 @@ use crate::error::AppError;
 use crate::mcp::reply_identity::{ReplyAccount, extract_header, reply_identity_id};
 use crate::routes::AppServices;
 use crate::send::SendRequest;
+use crate::shared_mailbox::Kind;
 
 /// Most mails one action takes: a push stands for at most 20 new ones, the
 /// app's notification lists a few pushes.
@@ -49,7 +50,9 @@ pub struct MailActionBody {
 
 /// `POST /api/push/actions/mail {action, folder, uids}` → `{status, done,
 /// failed_uids}`: a mail notification's Mark as read, Archive or Delete.
-/// Mail already in the archive (Archive) is left where it is.
+/// Mail already in the archive (Archive) is left where it is. Mail in a
+/// shared mailbox goes to that mailbox's Archive or Trash
+/// ([`special_folder`]).
 pub async fn mail(
     Extension(session): Extension<SessionState>,
     services: AppServices,
@@ -66,19 +69,27 @@ pub async fn mail(
     let answer = match b.action {
         MailAction::Read => crate::messages::set_flags(&session, &services, &folder, uids, vec!["\\Seen".to_string()], true).await?,
         MailAction::Archive => {
-            let folders = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, db::folders::get_all_folders)
-                .await
-                .map_err(AppError::InternalError)?;
-            let archive = crate::tag_jobs::find_archive(&folders).ok_or_else(|| AppError::NotFound("There is no archive folder".to_string()))?;
+            let archive = match special_folder(&session, &services, &folder, Kind::Archive).await? {
+                Some(f) => f,
+                None => {
+                    let folders = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, db::folders::get_all_folders)
+                        .await
+                        .map_err(AppError::InternalError)?;
+                    crate::tag_jobs::find_archive(&folders).ok_or_else(|| AppError::NotFound("There is no archive folder".to_string()))?
+                }
+            };
             if archive == folder {
                 return Ok(Json(serde_json::json!({ "status": "ok", "done": 0, "failed_uids": [] })).into_response());
             }
             crate::messages::move_messages(&session, &services, &folder, &archive, uids).await?
         }
         MailAction::Trash => {
-            let trash = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, |c| Ok(crate::filters::trash_folder(c)))
-                .await
-                .map_err(AppError::InternalError)?;
+            let trash = match special_folder(&session, &services, &folder, Kind::Trash).await? {
+                Some(f) => f,
+                None => db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, |c| Ok(crate::filters::trash_folder(c)))
+                    .await
+                    .map_err(AppError::InternalError)?,
+            };
             if trash == folder {
                 return Err(AppError::BadRequest("The mail is in the trash already".to_string()));
             }
@@ -87,6 +98,24 @@ pub async fn mail(
     };
     let done = asked.saturating_sub(answer.failed_uids.len());
     Ok(Json(serde_json::json!({ "status": "ok", "done": done, "failed_uids": answer.failed_uids })).into_response())
+}
+
+/// For mail in a shared mailbox, that mailbox's own Archive or Trash (as
+/// the member names it), never the member's own: its mail stays in it.
+/// None for a personal folder. A shared mailbox without the folder is
+/// refused (404 `SHARED_MAILBOX_NO_FOLDER`).
+async fn special_folder(session: &SessionState, services: &AppServices, folder: &str, kind: Kind) -> Result<Option<String>, AppError> {
+    let Some(root) = crate::shared_mailbox::names::root_of(folder) else { return Ok(None) };
+    let wanted = root.special(kind);
+    let folders = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, db::folders::get_all_folders)
+        .await
+        .map_err(AppError::InternalError)?;
+    if !folders.iter().any(|f| f.name == wanted) {
+        return Err(AppError::NotFound(format!("The shared mailbox has no {} folder", kind.folder()))
+            .with_code(crate::error::codes::SHARED_MAILBOX_NO_FOLDER)
+            .with_detail(kind.as_str()));
+    }
+    Ok(Some(wanted))
 }
 
 #[derive(Debug, Deserialize)]
@@ -104,7 +133,11 @@ pub struct ReplyBody {
 /// language, from the identity the web would pick
 /// ([`crate::mcp::reply_identity`]). It goes through the Outbox, after the
 /// user's undo-send delay, as the web's sends do. Not for mail in a shared
-/// mailbox (the web answers it from the mailbox's address): refused.
+/// mailbox (the web answers it from the mailbox's address): refused. The
+/// notification does not show the recipient, so a reply that would go to
+/// several, or to another domain than the original From's (a Reply-To
+/// elsewhere), is refused too (400 `QUICK_REPLY_OPEN_IN_APP`): the app
+/// says it could not, and the user answers in Rave, where they see it.
 pub async fn reply(
     Extension(session): Extension<SessionState>,
     services: AppServices,
@@ -136,6 +169,14 @@ pub async fn reply(
     if to.is_empty() {
         return Err(AppError::BadRequest("The message has no sender to reply to".to_string()));
     }
+    // The notification does not show who the reply goes to: only to the
+    // one sender's own domain, so that a forged From with someone else's
+    // Reply-To cannot draw a reply from the lock screen.
+    if let Err(why) = safe_recipient(&to, &detail.from_address) {
+        return Err(AppError::BadRequest(format!("Open the message in Rave to reply: {why}"))
+            .with_code(crate::error::codes::QUICK_REPLY_OPEN_IN_APP));
+    }
+    let to: Vec<String> = to.into_iter().map(|(_, m)| m).collect();
     let raw = detail.raw_headers.as_str();
     let message_id = extract_header(raw, "Message-ID");
     let refs = extract_header(raw, "References");
@@ -179,23 +220,36 @@ pub async fn reply(
 /// Who the reply goes to, as the web's `replyRecipients` (Reply, not Reply
 /// all): the Reply-To when there is one, else the sender; for the user's
 /// own message (`mine`: their addresses, lower case) its To without their
-/// addresses, else its Reply-To without them, else the sender.
-fn reply_to(detail: &crate::messages::types::MessageDetailResponse, mine: &[String]) -> Vec<String> {
+/// addresses, else its Reply-To without them, else the sender. Each as
+/// (address, `Name <address>`).
+fn reply_to(detail: &crate::messages::types::MessageDetailResponse, mine: &[String]) -> Vec<(String, String)> {
     let is_mine = |a: &str| mine.contains(&a.trim().to_lowercase());
     let reply_to = header_mailboxes(&detail.raw_headers);
-    let from = mailbox(Some(detail.from_name.as_str()), &detail.from_address);
+    let from = mailbox(Some(detail.from_name.as_str()), &detail.from_address).map(|m| (detail.from_address.trim().to_string(), m));
     if !is_mine(&detail.from_address) {
-        return if reply_to.is_empty() { from.into_iter().collect() } else { reply_to.into_iter().map(|(_, m)| m).collect() };
+        return if reply_to.is_empty() { from.into_iter().collect() } else { reply_to };
     }
-    let others: Vec<String> = detail.to_addresses.iter().filter(|a| !is_mine(&a.address)).filter_map(|a| mailbox(a.name.as_deref(), &a.address)).collect();
+    let others: Vec<(String, String)> =
+        detail.to_addresses.iter().filter(|a| !is_mine(&a.address)).filter_map(|a| Some((a.address.trim().to_string(), mailbox(a.name.as_deref(), &a.address)?))).collect();
     if !others.is_empty() {
         return others;
     }
-    let others: Vec<String> = reply_to.into_iter().filter(|(a, _)| !is_mine(a)).map(|(_, m)| m).collect();
+    let others: Vec<(String, String)> = reply_to.into_iter().filter(|(a, _)| !is_mine(a)).collect();
     if !others.is_empty() {
         return others;
     }
     from.into_iter().collect()
+}
+
+/// Whether a quick reply may go to `to` without the user seeing it: one
+/// recipient, at the domain of the original's From. Else why not.
+fn safe_recipient(to: &[(String, String)], from: &str) -> Result<(), &'static str> {
+    let [(address, _)] = to else { return Err("it would go to several recipients") };
+    let domain = |a: &str| a.trim().rsplit_once('@').map(|(_, d)| d.trim_end_matches('.').to_ascii_lowercase()).filter(|d| !d.is_empty());
+    match (domain(address), domain(from)) {
+        (Some(a), Some(f)) if a == f => Ok(()),
+        _ => Err("it would go to another domain than the sender's"),
+    }
 }
 
 /// The Reply-To header's mailboxes: (address, `Name <address>`).
@@ -307,6 +361,18 @@ mod tests {
         assert_eq!(reply_subject("Lunch"), "Re: Lunch");
         assert_eq!(reply_subject("RE: Lunch"), "RE: Lunch");
         assert_eq!(reply_subject("Re:Lunch"), "Re: Re:Lunch");
+    }
+
+    #[test]
+    fn quick_replies_go_to_one_address_at_the_senders_domain() {
+        let one = |a: &str| vec![(a.to_string(), a.to_string())];
+        assert!(safe_recipient(&one("desk@Example.com"), "bob@example.com.").is_ok());
+        assert!(safe_recipient(&one("desk@example.net"), "bob@example.com").is_err());
+        assert!(safe_recipient(&one("desk@mail.example.com"), "bob@example.com").is_err(), "a subdomain is another domain");
+        assert!(safe_recipient(&one("desk@example.com"), "not an address").is_err());
+        let two = [one("a@example.com"), one("b@example.com")].concat();
+        assert!(safe_recipient(&two, "a@example.com").is_err());
+        assert!(safe_recipient(&[], "a@example.com").is_err());
     }
 
     #[test]

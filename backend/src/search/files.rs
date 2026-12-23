@@ -29,7 +29,7 @@ use std::ops::Bound;
 use std::sync::{Arc, Mutex};
 
 use tantivy::collector::{Count, TopDocs};
-use tantivy::query::{BooleanQuery, BoostQuery, Occur, Query, RangeQuery, TermQuery};
+use tantivy::query::{BooleanQuery, BoostQuery, ConstScoreQuery, Occur, Query, RangeQuery, TermQuery, TermSetQuery};
 use tantivy::schema::{Field, IndexRecordOption, Schema, Value, FAST, INDEXED, STORED, STRING, TEXT};
 use tantivy::{DocAddress, Index, IndexReader, IndexWriter, Order, ReloadPolicy, TantivyDocument, Term};
 
@@ -624,6 +624,13 @@ impl FilesIndex {
     /// `content_words` in their text; best first (a name match weighs more),
     /// with their score. At most `limit`.
     pub fn search(&self, words: &[String], content_words: &[String], limit: usize) -> Result<Vec<(i64, f32)>, String> {
+        self.search_in(words, content_words, None, limit)
+    }
+
+    /// [`Self::search`] among `only` (file ids) when given: the index's
+    /// other files are not looked at, so none of them takes a place in the
+    /// `limit` (a share's search, `routes::files_guest`).
+    pub fn search_in(&self, words: &[String], content_words: &[String], only: Option<&[i64]>, limit: usize) -> Result<Vec<(i64, f32)>, String> {
         let f = &self.fields;
         let term = |field: Field, t: &str| TermQuery::new(Term::from_field_text(field, t), IndexRecordOption::WithFreqs);
         let mut clauses: Vec<(Occur, Box<dyn Query>)> = Vec::new();
@@ -641,6 +648,14 @@ impl FilesIndex {
             return Ok(Vec::new());
         }
         clauses.push((Occur::Must, self.term(f.kind, KIND_FILE)));
+        if let Some(only) = only {
+            if only.is_empty() {
+                return Ok(Vec::new());
+            }
+            let ids = only.iter().filter(|id| **id >= 0).map(|id| Term::from_field_u64(f.file_id, *id as u64));
+            // A filter: it narrows, it does not add to the score.
+            clauses.push((Occur::Must, Box::new(ConstScoreQuery::new(Box::new(TermSetQuery::new(ids)), 0.0))));
+        }
         let searcher = self.reader.searcher();
         let found = searcher
             .search(&BooleanQuery::new(clauses), &TopDocs::with_limit(limit.max(1)).order_by_score())
@@ -711,6 +726,27 @@ mod tests {
         assert!(ids(&ix, &["invoice", "nowhere"]).is_empty(), "every word");
         assert!(ix.search(&[], &words(&["a"]), 10).unwrap().is_empty(), "content: is the text only");
         assert_eq!(ix.texts(&[1, 2]).len(), 1);
+    }
+
+    /// A share's search looks among its files only: better matches
+    /// elsewhere in the index take no place in the limit.
+    #[test]
+    fn a_search_among_some_files_finds_them_however_they_rank() {
+        let (_d, ix) = setup();
+        let files: Vec<LiveFile> = (1..=6).map(|i| file(i, &format!("f{i}.txt"), &format!("s{i}"))).collect();
+        let shas: Vec<String> = (1..=6).map(|i| format!("s{i}")).collect();
+        ix.reconcile(&files, &shas.iter().cloned().collect(), PRIO_BACKFILL).unwrap();
+        for i in 1..=5 {
+            ix.set_result(&format!("s{i}"), &Outcome::Text("invoice invoice invoice invoice".into())).unwrap();
+        }
+        ix.set_result("s6", &Outcome::Text("an invoice among many other words of a long letter about something else".into())).unwrap();
+        let top = ix.search(&words(&["invoice"]), &[], 1).unwrap();
+        assert_ne!(top[0].0, 6, "file 6 ranks last in the whole index");
+        assert_eq!(ix.search_in(&words(&["invoice"]), &[], Some(&[6, 99]), 1).unwrap().iter().map(|h| h.0).collect::<Vec<_>>(), [6]);
+        let two = ix.search_in(&words(&["invoice"]), &[], Some(&[6, 2]), 10).unwrap();
+        assert_eq!(two.iter().map(|h| h.0).collect::<Vec<_>>(), [2, 6], "best first");
+        assert!(ix.search_in(&words(&["invoice"]), &[], Some(&[]), 10).unwrap().is_empty());
+        assert_eq!(ix.search_in(&words(&["invoice"]), &[], None, 10).unwrap().len(), 6);
     }
 
     /// A file read with nothing found (a scan before OCR, a PDF that gave no

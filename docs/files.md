@@ -492,7 +492,10 @@ their name and text. All of it is per user and optional.
     into a bank's app) and, in small letters, where it was found (*QR code*, *Payment slip*,
     *Text*); an IBAN's BIC has a line of its own. A tick marks a value its field already holds; a
     field that holds a value you set says so under it. The section is not there when nothing is
-    found. Closing it is remembered in the browser.
+    found. Closing it is remembered in the browser. [People outside Rave](#people-outside-rave)
+    see it read-only on a share that shows document fields (`GET
+    /api/files/shared-with-me/{share}/payment?file=`); looking there finds and keeps the values
+    as your own look does, and never writes them to the fields.
   - **Written to the fields by themselves** when the find is strong: a checked account number or
     a value from a QR code or the payment slip's line, with an amount or a due date, whatever the
     document's type. For an **invoice** everything found is written: a file whose document type is
@@ -732,17 +735,24 @@ did, and while no mail has gone out, your default sender identity is shown inste
     Files.
   - **Download** a file, **several at once** (tick them, or click and shift-click, or select all)
     or a **whole folder** as one zip, made as it downloads. One zip holds at most 5,000 files
-    and 4 GB, or 500 picked items; past that they pick fewer.
+    and 4 GB, or 500 picked items, and looks at 20,000 items (files and folders) at most; past
+    that they pick fewer. A picked item inside another picked folder is in the zip once.
   - **Search** in the share: names and the text of the files (also text read from scans), with
     the matching words shown; filter on the document date (else the last change), correspondent,
-    document type and the tags they may set. Only ever within the share.
+    document type and the tags they may set. Only ever within the share: the text index is
+    searched among the share's files alone, so every match in it is found however your other
+    files rank, and nothing about those shows. Searches, zips and payment details are limited
+    per session (a burst of 60, then 2 a second; past that *Too many requests*).
   - **Details**, the Files details beside the list (a sheet on phones), with ‹ › to the previous
     and next file: size, where it is, modified, how many versions and when the current one was
     made (with *Download*), the tags they may set, the *Text* your Files search read from the
     file, and, unless you turn them off, its document fields (document date, correspondent,
-    type, ASN and custom fields), also as columns in the list. *Show document fields* under
-    each such share in the Share dialog turns these off for that share (on by default). Notes
-    are never shown, and nothing in the details can be changed but those tags.
+    type, ASN and custom fields), also as columns in the list, with the **Payment** section
+    (below) read-only: the values found with their copy buttons and where each was found, no
+    *Save to fields* and nothing about what the fields hold. *Show document fields* under each
+    such share in the Share dialog turns these off for that share (on by default), the Payment
+    section with them. Notes are never shown, and nothing in the details can be changed but
+    those tags.
   - **Their settings**: language, theme, how dates are written, the daily mail below, their
     password, and the browsers signed in to their account (sign out one, or every other one),
     and sign out.
@@ -816,8 +826,11 @@ did, and while no mail has gone out, your default sender identity is shown inste
     out everywhere else* signs out their other browsers, and turning them off everywhere signs
     them out at the next request. They see and end only their own sessions.
   - **Downloads are noted**: each download and zip is in your activity for them, with the file
-    (or the zip's name and how many files) and when; a file they view is noted too, at most once
-    in 10 minutes.
+    (or the zip's name and how many files) and when. A file their page shows whole (a picture, a
+    PDF or a text file opened in the preview) is a download too, since the whole file went to
+    them; the same file again within 10 minutes is not noted twice. Reading a file's text or a preview Rave made of it (an office file as PDF, a picture as
+    JPEG, a video converted for the browser) is noted as a view, at most once in 10 minutes per
+    file; thumbnails in the grid are not noted.
 - **Only their page on the internet**: to let people outside Rave in without exposing the rest of
   Rave, give them a port of their own: `FILES_EXTERNAL_BIND=0.0.0.0:3012` and
   `FILES_EXTERNAL_URL=https://files.example.com` (the address they reach it at, for the links in
