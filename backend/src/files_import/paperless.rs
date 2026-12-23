@@ -230,6 +230,11 @@ pub struct PaperlessReport {
     /// Tags whose name has a `/`: nested tags here (`A/B` below `A`).
     #[serde(default)]
     pub nested_tags: Vec<String>,
+    /// Import: documents whose original was a file here already; what that
+    /// file had no value for was filled in from Paperless.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(type = "number"))]
+    pub matched_existing: u64,
 }
 
 fn push_capped<T>(v: &mut Vec<T>, x: T) {
@@ -1053,7 +1058,7 @@ struct Applied {
 }
 
 /// Set a document's fields, tags and notes on file `fid` (in the write's transaction).
-fn apply_doc(c: &Connection, fid: i64, doc: &Value, notes: &[Value], lists: &Lists, now: i64) -> Result<Applied, FilesError> {
+fn apply_doc(c: &Connection, fid: i64, doc: &Value, notes: &[Value], lists: &Lists, mark: bool, now: i64) -> Result<Applied, FilesError> {
     let title = text_of(&doc["title"]);
     let mut out = Applied::default();
     let mut skipped_values: Vec<PaperlessSkippedValue> = Vec::new();
@@ -1155,13 +1160,49 @@ fn apply_doc(c: &Connection, fid: i64, doc: &Value, notes: &[Value], lists: &Lis
     // Paperless classified it: with its text, Rave's date reading and rules
     // leave it be; without (nothing read there), they run once when Rave
     // reads text from it (OCR), as for any file processed without text.
-    let has_text = doc["content"].as_str().is_some_and(|t| !t.trim().is_empty());
-    let marked = if has_text { ds::mark_processed(c, fid, now) } else { ds::mark_processed_without_text(c, fid, now) };
-    if let Err(e) = marked {
-        db_err(e)?;
+    if mark {
+        let has_text = doc["content"].as_str().is_some_and(|t| !t.trim().is_empty());
+        let marked = if has_text { ds::mark_processed(c, fid, now) } else { ds::mark_processed_without_text(c, fid, now) };
+        if let Err(e) = marked {
+            db_err(e)?;
+        }
     }
     out.skipped = skipped_values;
     Ok(out)
+}
+
+/// A document's fields on a file that was here already (its content is the
+/// document's original): only what the file has no value for is set (date,
+/// correspondent, type, ASN, each custom field, notes when it has none);
+/// tags are added. Whether Rave's rules ran on it stays as it was.
+fn fill_doc(c: &Connection, fid: i64, doc: &Value, notes: &[Value], lists: &Lists, now: i64) -> Result<Applied, FilesError> {
+    let have = match ds::document(c, fid) {
+        Ok(d) => d,
+        Err(DocError::Db(e)) => return Err(FilesError::Db(e)),
+        Err(_) => return Ok(Applied::default()),
+    };
+    let mut doc = doc.clone();
+    let s = &have.summary;
+    if s.date.is_some() {
+        doc["created"] = Value::Null;
+    }
+    if s.correspondent.is_some() {
+        doc["correspondent"] = Value::Null;
+    }
+    if s.doc_type.is_some() {
+        doc["document_type"] = Value::Null;
+    }
+    if s.asn.is_some() {
+        doc["archive_serial_number"] = Value::Null;
+    }
+    let set: HashSet<String> = have.fields.iter().filter(|f| !f.value.trim().is_empty()).map(|f| f.name.to_lowercase()).collect();
+    if let Some(cfs) = doc["custom_fields"].as_array().cloned() {
+        let keep: Vec<Value> =
+            cfs.into_iter().filter(|cf| id_of(&cf["field"]).and_then(|i| lists.fields.get(&i)).is_none_or(|f| !set.contains(&f.name.to_lowercase()))).collect();
+        doc["custom_fields"] = Value::Array(keep);
+    }
+    let notes: &[Value] = if have.notes.is_empty() { notes } else { &[] };
+    apply_doc(c, fid, &doc, notes, lists, false, now)
 }
 
 fn note_applied(c: &Connection, job: i64, a: Applied) -> Result<(), FilesError> {
@@ -1270,8 +1311,13 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
         let written = sink
             .write(api::body_stream(resp, api::DOWNLOAD_TIMEOUT), mime, format!("paperless:{doc_id}"), move |c, content| {
                 let now = super::now();
-                if live_with_any_version(c, &content.sha256)?.is_some() {
-                    db::settle(c, job, &iid, &skipped(super::DUPLICATE), now).map_err(FilesError::Db)?;
+                if let Some(existing) = live_with_any_version(c, &content.sha256)? {
+                    // Already here: what it lacks of the document's fields is filled in.
+                    let applied = fill_doc(c, existing, &doc2, &notes, &lists, now)?;
+                    note_applied(c, job, applied)?;
+                    update_report(c, job, |r| r.matched_existing += 1).map_err(FilesError::Db)?;
+                    let s = Settle { local_id: Some(existing), ..skipped(super::DUPLICATE) };
+                    db::settle(c, job, &iid, &s, now).map_err(FilesError::Db)?;
                     return Ok(None);
                 }
                 let parent = match &type_name {
@@ -1279,7 +1325,7 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
                     None => root,
                 };
                 let (f, _) = fdb::add_file(c, Some(parent), &name, content, OnExisting::Rename, quota, now)?;
-                let applied = apply_doc(c, f.id, &doc2, &notes, &lists, now)?;
+                let applied = apply_doc(c, f.id, &doc2, &notes, &lists, true, now)?;
                 note_applied(c, job, applied)?;
                 super::keep_modified(c, f.id, modified_at)?;
                 let v = f.current_version_id;

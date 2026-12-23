@@ -7585,7 +7585,8 @@
         "errTooMany": "Trop d'importations lancées en peu de temps. Attendez quelques minutes et réessayez.",
         "errRedirect": "Le serveur a répondu par une redirection : indiquez l'adresse à laquelle Paperless-ngx est servi (peut-être en https).",
         "lastFolder": "le dossier de l'importation précédente, {name}",
-        "nestedTags": "Étiquettes avec « / » dans le nom, imbriquées ici (A/B est sous A)"
+        "nestedTags": "Étiquettes avec « / » dans le nom, imbriquées ici (A/B est sous A)",
+        "matchedExisting": "{count, plural, one {# document était déjà un fichier ici : ce qui lui manquait a été complété depuis Paperless-ngx} other {# documents étaient déjà des fichiers ici : ce qui leur manquait a été complété depuis Paperless-ngx}}"
       }
     },
     "saveEditedImageHint": "L’image modifiée est enregistrée comme nouveau fichier, avec un lien vers son message.",

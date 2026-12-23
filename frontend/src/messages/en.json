@@ -7585,7 +7585,8 @@
         "errTooMany": "Too many imports started in a short time. Wait a few minutes and try again.",
         "errRedirect": "The server answered with a redirect: give the address Paperless-ngx is served at (perhaps https).",
         "lastFolder": "the folder of the earlier import, {name}",
-        "nestedTags": "Tags with “/” in their name, nested here (A/B is below A)"
+        "nestedTags": "Tags with “/” in their name, nested here (A/B is below A)",
+        "matchedExisting": "{count, plural, one {# document was already a file here: what that file lacked was filled in from Paperless-ngx} other {# documents were already files here: what those files lacked was filled in from Paperless-ngx}}"
       }
     },
     "saveEditedImageHint": "The edited picture is saved as a new file with a link to its message.",

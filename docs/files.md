@@ -329,7 +329,9 @@ again); it is never shown again or written to a log. Rave only reads from Paperl
 - **Import again** (start it again with the same address) brings only what is new, into the
   folder of the earlier import unless you choose another or *Use a new folder*: each
   Paperless document is remembered by its id, and a document whose original is already in My
-  files is skipped as *already in Files*.
+  files is skipped as *already in Files*: what that file has no value for (date,
+  correspondent, type, ASN, a custom field; notes when it has none) is filled in from Paperless
+  and its tags are added, never changing what is set; the summary counts these.
 
 What comes over:
 

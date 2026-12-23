@@ -7585,7 +7585,8 @@
         "errTooMany": "Liian monta tuontia aloitettu lyhyessä ajassa. Odota muutama minuutti ja yritä uudelleen.",
         "errRedirect": "Palvelin vastasi uudelleenohjauksella: anna osoite, jossa Paperless-ngx toimii (ehkä https).",
         "lastFolder": "aiemman tuonnin kansio, {name}",
-        "nestedTags": "Tunnisteet, joiden nimessä on ”/”, ovat täällä sisäkkäisiä (A/B on A:n alla)"
+        "nestedTags": "Tunnisteet, joiden nimessä on ”/”, ovat täällä sisäkkäisiä (A/B on A:n alla)",
+        "matchedExisting": "{count, plural, one {# asiakirja oli jo tiedostona täällä: siltä puuttuneet tiedot täydennettiin Paperless-ngx:stä} other {# asiakirjaa oli jo tiedostoina täällä: niiltä puuttuneet tiedot täydennettiin Paperless-ngx:stä}}"
       }
     },
     "saveEditedImageHint": "Muokattu kuva tallennetaan uutena tiedostona, jossa on linkki sen viestiin.",

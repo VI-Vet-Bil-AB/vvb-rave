@@ -253,12 +253,12 @@ describe("Files → Import", () => {
       values_skipped: [], archive_skipped: [],
       rules: [{ name: "Paperless tag: Bills", created: false, reason: null }, { name: "Paperless tag: Guess", created: false, reason: "auto" }, { name: "Paperless tag: Old", created: false, reason: "deleted" }],
       saved_views: [{ name: "Power bills", created: false, query: "tag:Bills", reason: null, detail: "" }, { name: "Inbox", created: false, query: null, reason: "unsupported_filter", detail: "rule 7" }],
-      storage_paths: ["By year"], not_readable: [], nested_tags: ["Home/Insurance"],
+      storage_paths: ["By year"], not_readable: [], nested_tags: ["Home/Insurance"], matched_existing: 0,
     };
     stub({
       jobs: [
         job({ id: 12, kind: "paperless", state: "done", dry_run: true, source_url: "https://paperless.example.com", root_name: null, report }),
-        job({ id: 13, kind: "paperless", state: "stopped", source_url: "https://paperless.example.com", needs_token: true, report: { ...report, documents: 3, listed: 3 } }),
+        job({ id: 13, kind: "paperless", state: "stopped", source_url: "https://paperless.example.com", needs_token: true, report: { ...report, documents: 3, listed: 3, matched_existing: 2 } }),
       ],
     });
     renderDialog();
@@ -274,6 +274,7 @@ describe("Files → Import", () => {
     expect(within(dry).getByText("Tags with “/” in their name, nested here (A/B is below A)")).toBeTruthy();
     expect(within(dry).getByText("Home/Insurance")).toBeTruthy();
     const stopped = screen.getByTestId("files-import-13");
+    expect(within(stopped).getByText("2 documents were already files here: what those files lacked was filled in from Paperless-ngx")).toBeTruthy();
     expect(within(stopped).queryByRole("button", { name: "Resume" })).toBeNull();
     expect(within(stopped).getByText("Enter the API token and choose Import to go on where it stopped.")).toBeTruthy();
     expect((screen.getByLabelText("Server address") as HTMLInputElement).value).toBe("https://paperless.example.com");

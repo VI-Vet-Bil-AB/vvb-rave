@@ -247,6 +247,7 @@ export function PaperlessReportView({ job, report }: { job: FilesImportView; rep
           {t("dryDocuments", { count: report.documents, already: report.already_imported, size: fileSize(report.bytes), archive: report.with_archive, notes: report.notes })}
         </p>
       )}
+      {!dry && (report.matched_existing ?? 0) > 0 && <p>{t("matchedExisting", { count: report.matched_existing })}</p>}
       <button type="button" className="inline-flex items-center gap-1 underline underline-offset-2" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
         {open ? <ChevronDown className="size-3" /> : <ChevronRight className="size-3" />}
         {t("details")}

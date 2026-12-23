@@ -7585,7 +7585,8 @@
         "errTooMany": "Demasiadas importaciones iniciadas en poco tiempo. Espera unos minutos e inténtalo de nuevo.",
         "errRedirect": "El servidor respondió con una redirección: indica la dirección en la que se sirve Paperless-ngx (quizá https).",
         "lastFolder": "la carpeta de la importación anterior, {name}",
-        "nestedTags": "Etiquetas con «/» en el nombre, anidadas aquí (A/B queda bajo A)"
+        "nestedTags": "Etiquetas con «/» en el nombre, anidadas aquí (A/B queda bajo A)",
+        "matchedExisting": "{count, plural, one {# documento ya era un archivo aquí: lo que le faltaba se completó desde Paperless-ngx} other {# documentos ya eran archivos aquí: lo que les faltaba se completó desde Paperless-ngx}}"
       }
     },
     "saveEditedImageHint": "La imagen editada se guarda como un archivo nuevo con un enlace a su mensaje.",

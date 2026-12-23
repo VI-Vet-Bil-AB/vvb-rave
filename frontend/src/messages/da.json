@@ -7585,7 +7585,8 @@
         "errTooMany": "For mange importer startet på kort tid. Vent et par minutter, og prøv igen.",
         "errRedirect": "Serveren svarede med en omdirigering: angiv adressen, som Paperless-ngx kører på (måske https).",
         "lastFolder": "mappen fra den tidligere import, {name}",
-        "nestedTags": "Tags med “/” i navnet, indlejret her (A/B ligger under A)"
+        "nestedTags": "Tags med “/” i navnet, indlejret her (A/B ligger under A)",
+        "matchedExisting": "{count, plural, one {# dokument fandtes allerede som fil her: det, filen manglede, blev udfyldt fra Paperless-ngx} other {# dokumenter fandtes allerede som filer her: det, filerne manglede, blev udfyldt fra Paperless-ngx}}"
       }
     },
     "saveEditedImageHint": "Det redigerede billede gemmes som en ny fil med et link til dets besked.",

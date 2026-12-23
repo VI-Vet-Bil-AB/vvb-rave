@@ -636,6 +636,39 @@ async fn rules_and_views_deleted_after_an_import_are_not_made_again() {
 }
 
 #[tokio::test]
+async fn a_document_already_here_fills_in_what_the_file_lacks() {
+    let fx = fixture(paperless()).await;
+    // The receipt's original is a file here already, with a correspondent of its own and a note.
+    let existing = fx
+        .q(|c| {
+            let sha = crate::files::filter_save::sha256_hex(b"\xff\xd8\xff jpeg receipt");
+            let content = fdb::NewContent { sha256: sha, size: 16, mime: "image/jpeg".into(), created_by: "web".into(), note: None, source: "upload".into() };
+            let (f, _) = fdb::add_file(c, None, "receipt.jpg", &content, fdb::OnExisting::Rename, None, now()).map_err(|e| format!("{e:?}"))?;
+            let mine = ds::find_or_add(c, ds::List::Correspondents, "Corner Cafe", now()).map_err(|e| format!("{e:?}"))?;
+            ds::apply(c, f.id, &ds::DocChange { correspondent_id: Some(Some(mine)), ..Default::default() }, now()).map_err(|e| format!("{e:?}"))?;
+            Ok(f.id)
+        })
+        .await;
+    fx.mock.lock().unwrap().docs.get_mut(&2).unwrap().meta["correspondent"] = json!(5);
+    let id = fx.start().await;
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let tree = fx.tree().await;
+    assert!(!tree.contains_key(&p("Coffee receipt.pdf")), "not brought again");
+    let d = fx.q(move |c| ds::document(c, existing).map_err(|e| format!("{e:?}"))).await;
+    assert_eq!(d.summary.correspondent.as_deref(), Some("Corner Cafe"), "what was set stays");
+    assert_eq!(d.summary.doc_type.as_deref(), Some("Receipt"), "what was empty is filled in");
+    assert_eq!(d.summary.date.as_deref(), Some("2026-02-01"));
+    let processed: Option<i64> =
+        fx.q(move |c| c.query_row("SELECT processed_at FROM file_documents WHERE file_id = ?1", [existing], |r| r.get(0)).map_err(|e| e.to_string())).await;
+    assert_eq!(processed, None, "whether the rules ran stays as it was");
+    let v = fx.view(id).await;
+    assert_eq!(v.report.unwrap().matched_existing, 1);
+    assert_eq!(v.reasons.get(super::DUPLICATE), Some(&1));
+    let it = fx.q(move |c| db::get_item(c, id, "doc:2")).await.unwrap();
+    assert_eq!(it.local_id, Some(existing));
+}
+
+#[tokio::test]
 async fn stop_and_resume_also_between_the_two_downloads() {
     let fx = fixture(paperless()).await;
     // The archive copy of the first document fails once: the job waits.
