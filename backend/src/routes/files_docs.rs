@@ -3,7 +3,8 @@
 //! (`/api/files/document-fields`), each file's date, correspondent, type,
 //! ASN, custom field values and notes (`/api/files/{id}/document`), setting
 //! a type or correspondent on many files at once, and the document rules
-//! (`/api/files/document-rules`). 404 `FILES_DISABLED` unless FILES_ENABLED.
+//! (`/api/files/document-rules`), and reading a file's date or payment
+//! details from it again. 404 `FILES_DISABLED` unless FILES_ENABLED.
 
 use axum::extract::Path;
 use axum::http::StatusCode;
@@ -17,7 +18,7 @@ use crate::auth::session::SessionState;
 use crate::error::AppError;
 use crate::files::db as fdb;
 use crate::files::docs::rules::{self, DocRule, DocRuleBody};
-use crate::files::docs::store::{self as ds, DocChange, DocError, DocLists, FileDocument, List};
+use crate::files::docs::store::{self as ds, DocChange, DocError, DocLists, FileDocument, List, RegexWhy};
 use crate::files::ops::{self, publish};
 use crate::routes::files::parse_id;
 
@@ -27,6 +28,9 @@ pub mod codes {
     pub const ASN_TAKEN: &str = "DOC_ASN_TAKEN";
     pub const INVALID: &str = "DOC_INVALID";
     pub const NO_DATE: &str = "DOC_NO_DATE";
+    pub const NO_PAYMENT: &str = "DOC_NO_PAYMENT";
+    pub const REGEX_INVALID: &str = "DOC_REGEX_INVALID";
+    pub const REGEX_GROUP: &str = "DOC_REGEX_GROUP";
 }
 
 pub(crate) fn doc_error(e: DocError) -> AppError {
@@ -35,6 +39,10 @@ pub(crate) fn doc_error(e: DocError) -> AppError {
         DocError::Taken(name) => ops::status(StatusCode::CONFLICT, codes::NAME_TAKEN, "That name is already used").with_detail(name),
         DocError::AsnTaken(name) => ops::status(StatusCode::CONFLICT, codes::ASN_TAKEN, "Another file has that ASN").with_detail(name),
         DocError::Invalid(why) => ops::status(StatusCode::BAD_REQUEST, codes::INVALID, why),
+        DocError::Regex(RegexWhy::Invalid) => ops::status(StatusCode::BAD_REQUEST, codes::REGEX_INVALID, "The regular expression cannot be used"),
+        DocError::Regex(RegexWhy::NoGroup) => {
+            ops::status(StatusCode::BAD_REQUEST, codes::REGEX_GROUP, "The regular expression needs a capture group, (...), around the value")
+        }
         DocError::Db(e) => AppError::InternalError(format!("Document fields: {e}")),
     }
 }
@@ -209,28 +217,72 @@ pub async fn patch_document(Extension(session): Extension<SessionState>, service
     Ok(Json(doc).into_response())
 }
 
+/// The file's text as the Files search read it (empty: none, or not yet).
+async fn file_text(services: &AppServices, session: &SessionState, id: i64) -> String {
+    let user = session.user_hash.clone();
+    let engine = services.search_engine.clone();
+    if !engine.has_files_index(&user) {
+        return String::new();
+    }
+    tokio::task::spawn_blocking(move || engine.open_files_index(&user).ok().and_then(|ix| ix.get(id)).map(|d| d.text)).await.ok().flatten().unwrap_or_default()
+}
+
 /// `POST /api/files/{id}/document/read-date`: the date read from the
 /// file's text again (replacing one set before). 422 `DOC_NO_DATE` when
 /// the text has none (or is not read yet).
 pub async fn read_date(Extension(session): Extension<SessionState>, services: AppServices, Path(id): Path<String>) -> Result<Response, AppError> {
     let id = parse_id(&id)?;
-    let user = session.user_hash.clone();
-    let engine = services.search_engine.clone();
-    let text = if engine.has_files_index(&user) {
-        tokio::task::spawn_blocking(move || engine.open_files_index(&user).ok().and_then(|ix| ix.get(id)).map(|d| d.text))
-            .await
-            .ok()
-            .flatten()
-            .unwrap_or_default()
-    } else {
-        String::new()
-    };
+    let text = file_text(&services, &session, id).await;
     let Some(date) = crate::files::docs::date::extract_iso(&text) else {
         return Err(ops::status(StatusCode::UNPROCESSABLE_ENTITY, codes::NO_DATE, "No date found in the file's text"));
     };
     let now = crate::files::now();
     let doc = drun(&services, &session, move |c| {
         ds::replace_auto_date(c, id, &date, now)?;
+        ds::document(c, id)
+    })
+    .await?;
+    publish_file(&services, &session, id).await;
+    Ok(Json(doc).into_response())
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct ReadPaymentBody {
+    /// The interface language shown (`sv`): new fields are named in it.
+    #[serde(default)]
+    #[cfg_attr(feature = "ts-export", ts(optional))]
+    pub lang: Option<String>,
+}
+
+/// `POST /api/files/{id}/document/read-payment`: the payment details read
+/// from the file's QR codes and text again (`files::docs::payment`), into
+/// the fields made for them (again, when deleted). Values set by hand stay.
+/// 422 `DOC_NO_PAYMENT` when nothing is found.
+pub async fn read_payment(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Json(body): Json<ReadPaymentBody>,
+) -> Result<Response, AppError> {
+    use crate::files::docs::payment;
+    let id = parse_id(&id)?;
+    // A folder or a file gone: as the document's own answer.
+    drun(&services, &session, move |c| ds::document(c, id)).await?;
+    let text = file_text(&services, &session, id).await;
+    let codes = payment::run::qr_codes(&services.config, &services.db_pool_manager, &session.user_hash, id).await;
+    let d = payment::read(&text, &codes, chrono::Utc::now().date_naive());
+    if d.is_empty() {
+        return Err(ops::status(StatusCode::UNPROCESSABLE_ENTITY, codes::NO_PAYMENT, "No payment details found in the file"));
+    }
+    let lang = match body.lang.as_deref().and_then(crate::push_text::supported) {
+        Some(l) => l,
+        None => crate::push_text::lang_for(&services.db_pool_manager, Some(&services.server_db), &session.user_hash).await,
+    };
+    let now = crate::files::now();
+    let doc = drun(&services, &session, move |c| {
+        payment::apply::apply(c, id, &d, lang, true, now)?;
         ds::document(c, id)
     })
     .await?;
@@ -393,6 +445,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
         .route("/files/document-rules/{id}", put(update_rule).delete(delete_rule))
         .route("/files/{id}/document", get(document).patch(patch_document))
         .route("/files/{id}/document/read-date", post(read_date))
+        .route("/files/{id}/document/read-payment", post(read_payment))
         .route("/files/{id}/notes", post(add_note))
         .route("/files/{id}/notes/{note}", axum::routing::delete(delete_note))
         .layer(axum::middleware::from_fn(crate::routes::files::guard))

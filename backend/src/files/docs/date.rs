@@ -319,6 +319,18 @@ pub fn extract(text: &str, today: NaiveDate) -> Option<NaiveDate> {
         .map(|(_, f)| f.date)
 }
 
+/// The date written at the very start of `s` (after spaces), in any of the
+/// formats [`extract`] reads; for a value after a label (the payment
+/// details' due date).
+pub fn at_start(s: &str, today: NaiveDate) -> Option<NaiveDate> {
+    let s = s.trim_start();
+    let head = match s.char_indices().nth(40) {
+        Some((i, _)) => &s[..i],
+        None => s,
+    };
+    candidates(head, today).into_iter().find(|f| f.at == 0).map(|f| f.date)
+}
+
 /// `extract` as `YYYY-MM-DD`, with today's date.
 pub fn extract_iso(text: &str) -> Option<String> {
     extract(text, chrono::Utc::now().date_naive()).map(|d| d.format("%Y-%m-%d").to_string())

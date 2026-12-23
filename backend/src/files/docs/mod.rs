@@ -6,12 +6,15 @@
 //!   correspondents and custom field definitions; each file's document
 //!   date, correspondent, type, ASN, custom field values and notes.
 //! - [`date`]: the document date read from a file's text.
+//! - [`payment`]: the payment details read from invoices (QR codes, the
+//!   payment slip's line, the text) into fields of their own.
 //! - [`rules`]: rules that set fields, tag or move a file when it is added.
 //! - [`auto`]: the date and the rules, once per new file, after its text is read.
 //! - [`Doc`]: what the Files search (`crate::files::query`) matches.
 
 pub mod auto;
 pub mod date;
+pub mod payment;
 pub mod rules;
 pub mod store;
 #[cfg(test)]

@@ -194,3 +194,67 @@ async fn new_files_get_their_date_from_the_text_and_the_rules_run_once() {
     let r = ok(&e, "DELETE", &format!("/api/files/document-rules/{id}"), None).await;
     assert_eq!(r["rules"], json!([]));
 }
+
+#[tokio::test]
+async fn invoices_get_their_payment_details_and_the_button_reads_them_again() {
+    let e = env(|_| {});
+    let l = ok(&e, "POST", "/api/files/document-fields/types", Some(json!({ "name": "Invoice" }))).await;
+    let invoice = id_named(&l["types"], "Invoice");
+    ok(
+        &e,
+        "POST",
+        "/api/files/document-rules",
+        Some(json!({ "name": "Bills", "conditions": [{ "kind": "text", "value": "Faktura" }], "actions": [{ "kind": "type", "id": invoice }] })),
+    )
+    .await;
+    let text = "Example Energi AB\nFaktura\nFörfallodatum 2026-12-28\nAtt betala 1 250,00 kr\nBankgiro 5050-5056\nOCR 1234567890128\n";
+    let bill = upload_one(&e, "", "bill.txt", text.as_bytes()).await;
+    e.settle().await;
+    let d = ok(&e, "GET", &format!("/api/files/{bill}/document"), None).await;
+    let field = |d: &serde_json::Value, name: &str| d["fields"].as_array().unwrap().iter().find(|f| f["name"] == name).map(|f| f["value"].as_str().unwrap().to_string());
+    assert_eq!(field(&d, "Due date").as_deref(), Some("2026-12-28"));
+    assert_eq!(field(&d, "Amount to pay").as_deref(), Some("1250.00"));
+    assert_eq!(field(&d, "Payment account").as_deref(), Some("Bankgiro 5050-5056"));
+    assert_eq!(field(&d, "Payment reference").as_deref(), Some("1234567890128"));
+    assert_eq!(d["payment_auto"].as_array().unwrap().len(), 4);
+    assert_eq!(d["correspondent"], json!(null), "the correspondent is not touched");
+
+    // The user's amount stays when it is read again.
+    let amount = d["fields"].as_array().unwrap().iter().find(|f| f["name"] == "Amount to pay").unwrap()["field_id"].as_i64().unwrap();
+    ok(&e, "PATCH", &format!("/api/files/{bill}/document"), Some(json!({ "fields": [{ "field_id": amount, "value": "1200" }] }))).await;
+    let d = ok(&e, "POST", &format!("/api/files/{bill}/document/read-payment"), Some(json!({ "lang": "sv" }))).await;
+    assert_eq!(field(&d, "Amount to pay").as_deref(), Some("1200.00"));
+    assert_eq!(d["payment_auto"].as_array().unwrap().len(), 3);
+
+    // A deleted field comes back with the button, named in the language shown.
+    let due = d["fields"].as_array().unwrap().iter().find(|f| f["name"] == "Due date").unwrap()["field_id"].as_i64().unwrap();
+    ok(&e, "DELETE", &format!("/api/files/document-fields/fields/{due}"), None).await;
+    let d = ok(&e, "POST", &format!("/api/files/{bill}/document/read-payment"), Some(json!({ "lang": "sv" }))).await;
+    assert_eq!(field(&d, "Förfallodatum").as_deref(), Some("2026-12-28"));
+
+    // Not an invoice: nothing read by itself; nothing to read: 422.
+    let letter = upload_one(&e, "", "letter.txt", b"Hej!\nAtt betala 99,00 kr").await;
+    let empty = upload_one(&e, "", "empty.txt", b"nothing here").await;
+    e.settle().await;
+    let d = ok(&e, "GET", &format!("/api/files/{letter}/document"), None).await;
+    assert_eq!(d["fields"], json!([]));
+    let (status, body) = e.json("POST", &format!("/api/files/{empty}/document/read-payment"), Some(json!({}))).await;
+    assert_eq!((status, code(&body)), (StatusCode::UNPROCESSABLE_ENTITY, "DOC_NO_PAYMENT"));
+}
+
+#[tokio::test]
+async fn a_rule_sets_a_field_from_the_text_and_its_expression_is_checked() {
+    let e = env(|_| {});
+    let l = ok(&e, "POST", "/api/files/document-fields/fields", Some(json!({ "name": "Customer no", "kind": "string" }))).await;
+    let customer = id_named(&l["fields"], "Customer no");
+    let rule = |re: &str| json!({ "name": "Customer", "conditions": [{ "kind": "text", "value": "Kundnummer" }], "actions": [{ "kind": "field_text", "id": customer, "value": re }] });
+    let (status, body) = e.json("POST", "/api/files/document-rules", Some(rule(r"Kundnummer:?\s*\d+"))).await;
+    assert_eq!((status, code(&body)), (StatusCode::BAD_REQUEST, "DOC_REGEX_GROUP"));
+    let (status, body) = e.json("POST", "/api/files/document-rules", Some(rule(r"Kundnummer:?\s*(\d+"))).await;
+    assert_eq!((status, code(&body)), (StatusCode::BAD_REQUEST, "DOC_REGEX_INVALID"));
+    ok(&e, "POST", "/api/files/document-rules", Some(rule(r"Kundnummer:?\s*(\d+)"))).await;
+    let f = upload_one(&e, "", "bill.txt", b"Kundnummer: 445566\nTack").await;
+    e.settle().await;
+    let d = ok(&e, "GET", &format!("/api/files/{f}/document"), None).await;
+    assert_eq!(d["fields"][0]["value"], "445566");
+}

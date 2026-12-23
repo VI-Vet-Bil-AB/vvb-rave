@@ -1,0 +1,387 @@
+//! The payment details: each detector with right and wrong check digits,
+//! the order they win in, and writing them (never over the user's values).
+//! Generic numbers only: their check digits are made to fit.
+
+use chrono::NaiveDate;
+
+use super::*;
+use crate::files::docs::store::{self as ds, DocChange, DocFieldChange};
+use crate::files::db::{self as fdb, NewContent, OnExisting};
+
+fn today() -> NaiveDate {
+    NaiveDate::from_ymd_opt(2026, 12, 22).unwrap()
+}
+
+fn d(y: i32, m: u32, day: u32) -> NaiveDate {
+    NaiveDate::from_ymd_opt(y, m, day).unwrap()
+}
+
+fn bg(n: &str) -> Account {
+    Account { kind: AccountKind::Bankgiro, number: n.into(), bic: None }
+}
+
+fn ocr(v: &str) -> Reference {
+    Reference { kind: ReferenceKind::Ocr, value: v.into() }
+}
+
+fn sek(v: f64) -> Amount {
+    Amount { value: v, currency: "SEK".into() }
+}
+
+// --- The payment slip line -------------------------------------------------
+
+#[test]
+fn slip_line_bankgiro_and_plusgiro() {
+    let got = slip::read("Inbetalning/Girering AVI\n# 1234567890128 #   1250 00   0 >   50505056 #41#\n");
+    assert_eq!(got.account, Some(bg("50505056")));
+    assert_eq!(got.amount, Some(sek(1250.0)));
+    assert_eq!(got.reference, Some(ocr("1234567890128")));
+    assert_eq!(got.account.unwrap().display(), "Bankgiro 5050-5056");
+
+    let pg = slip::read("# 1234567890128 #   429 00   1 >   12345674 #14#");
+    assert_eq!(pg.account.as_ref().map(|a| (a.kind, a.display())), Some((AccountKind::Plusgiro, "PlusGiro 123 45 67-4".to_string())));
+    assert_eq!(pg.amount, Some(sek(429.0)));
+    // OCR'd with spaces inside the numbers.
+    let spaced = slip::read("#  1234 5678 90128 #  1250 00  0 >  5050505 6 #41#");
+    assert_eq!(spaced.account, Some(bg("50505056")));
+}
+
+#[test]
+fn slip_line_checks() {
+    // The amount's check digit is wrong: the line is not trusted.
+    assert_eq!(slip::read("# 1234567890128 #   1250 00   1 >   50505056 #41#"), Details::default());
+    // The account's Luhn digit is wrong.
+    assert_eq!(slip::read("# 1234567890128 #   1250 00   0 >   50505057 #41#"), Details::default());
+    // An unknown type.
+    assert_eq!(slip::read("# 1234567890128 #   1250 00   0 >   50505056 #99#"), Details::default());
+    // The reference without a right check digit is left out; the rest stays.
+    let r = slip::read("# 1234567890127 #   1250 00   0 >   50505056 #41#");
+    assert_eq!((r.reference, r.account.is_some()), (None, true));
+    // No amount printed (the payer writes it), no reference.
+    let open = slip::read("#   #            >   50505056 #41#");
+    assert_eq!((open.amount, open.reference, open.account), (None, None, Some(bg("50505056"))));
+}
+
+// --- QR codes ------------------------------------------------------------
+
+const EPC: &str = "BCD\n002\n1\nSCT\nCOBADEFFXXX\nExample GmbH\nDE89 3704 0044 0532 0130 00\nEUR12.50\n\nRF18 5390 0754 7034\n";
+
+#[test]
+fn epc_qr() {
+    let got = qr::read(EPC, today()).unwrap();
+    assert_eq!(got.payee.as_deref(), Some("Example GmbH"));
+    assert_eq!(got.amount, Some(Amount { value: 12.5, currency: "EUR".into() }));
+    let account = got.account.unwrap();
+    assert_eq!(account.display(), "IBAN DE89 3704 0044 0532 0130 00 (BIC COBADEFFXXX)");
+    assert_eq!(got.reference.map(|r| r.display()), Some("RF18 5390 0754 7034".to_string()));
+    // CRLF lines, no BIC (version 002), the text as the reference.
+    let crlf = "BCD\r\n002\r\n1\r\nSCT\r\n\r\nExample\r\nDE89370400440532013000\r\n\r\n\r\n\r\nInvoice 1001";
+    let got = qr::read(crlf, today()).unwrap();
+    assert_eq!(got.account.unwrap().bic, None);
+    assert_eq!(got.reference.map(|r| (r.kind, r.value)), Some((ReferenceKind::Other, "Invoice 1001".into())));
+    // A wrong IBAN is left out, the rest kept.
+    let bad = qr::read(&EPC.replace("DE89", "DE88"), today()).unwrap();
+    assert!(bad.account.is_none() && bad.payee.is_some());
+    // Not EPC: another version, another service.
+    assert!(qr::read(&EPC.replace("\n002\n", "\n003\n"), today()).is_none());
+    assert!(qr::read("https://example.com/pay", today()).is_none());
+}
+
+#[test]
+fn swedish_invoice_qr() {
+    let json = r#"{"uqr":1,"tp":1,"nme":"Example Energi AB","cc":"SE","cid":"556000-0000","iref":"1234567890128","idt":"20261201","ddt":"20261231","due":1250.5,"pt":"BG","acc":"5050-5056"}"#;
+    let got = qr::read(json, today()).unwrap();
+    assert_eq!(got.payee.as_deref(), Some("Example Energi AB"));
+    assert_eq!(got.due_date, Some(d(2026, 12, 31)));
+    assert_eq!(got.amount, Some(sek(1250.5)));
+    assert_eq!(got.account, Some(bg("50505056")));
+    assert_eq!(got.reference, Some(ocr("1234567890128")));
+    // Leniently: keys in another case, the amount as text with a comma,
+    // dashes in the date, PlusGiro, another currency.
+    let loose = r#"{"UQR":"1","NME":"Example","DDT":"2026-12-31","DUE":"99,50","CUR":"eur","PT":"pg","ACC":"1234567-4"}"#;
+    let got = qr::read(loose, today()).unwrap();
+    assert_eq!(got.due_date, Some(d(2026, 12, 31)));
+    assert_eq!(got.amount, Some(Amount { value: 99.5, currency: "EUR".into() }));
+    assert_eq!(got.account.map(|a| a.kind), Some(AccountKind::Plusgiro));
+    // IBAN with its bank code.
+    let iban = r#"{"uqr":1,"pt":"IBAN","acc":"SE45 5000 0000 0583 9825 7466","bc":"ESSESESS"}"#;
+    assert_eq!(qr::read(iban, today()).unwrap().account.map(|a| a.display()), Some("IBAN SE45 5000 0000 0583 9825 7466 (BIC ESSESESS)".into()));
+    // Wrong check digits leave the account out.
+    assert!(qr::read(r#"{"uqr":1,"pt":"BG","acc":"5050-5057","nme":"X"}"#, today()).unwrap().account.is_none());
+    // Not this format: no `uqr`, or not JSON.
+    assert!(qr::read(r#"{"nme":"X"}"#, today()).is_none());
+    assert!(qr::read("{nope", today()).is_none());
+}
+
+// --- The text -----------------------------------------------------------
+
+#[test]
+fn iban_and_rf_anywhere() {
+    let got = text::iban_rf("Betala till IBAN: SE45 5000 0000 0583 9825 7466 BIC: ESSESESS\nReferens RF18 5390 0754 7034 tack");
+    assert_eq!(got.account.unwrap().display(), "IBAN SE45 5000 0000 0583 9825 7466 (BIC ESSESESS)");
+    assert_eq!(got.reference.unwrap().value, "RF18539007547034");
+    // Run into the next word, and a wrong one before a right one.
+    let got = text::iban_rf("IBAN GB82 WEST 1234 5698 7654 32GBP\nalso FI2112345600000786 FI2112345600000785");
+    assert_eq!(got.account.unwrap().number, "GB82WEST12345698765432");
+    assert_eq!(text::iban_rf("Kontonummer SE45 5000 0000 0583 9825 7467").account, None);
+    assert_eq!(text::iban_rf("RF19 5390 0754 7034").reference, None);
+}
+
+#[test]
+fn giro_numbers_after_their_labels() {
+    assert_eq!(text::giro("Bankgiro: 5050-5056").account, Some(bg("50505056")));
+    assert_eq!(text::giro("BG 123-4566").account, Some(bg("1234566")));
+    assert_eq!(text::giro("Bankgironummer 50505056\n").account, Some(bg("50505056")));
+    assert_eq!(text::giro("Bankgiro 5050-5057").account, None, "Luhn");
+    assert_eq!(text::giro("Telefon 5050-5056").account, None, "no label");
+    let pg = text::giro("Plusgiro: 123 45 67-4").account.unwrap();
+    assert_eq!((pg.kind, pg.number.as_str()), (AccountKind::Plusgiro, "12345674"));
+    assert_eq!(text::giro("Postgiro 1234567-4").account.map(|a| a.number), Some("12345674".into()));
+    assert_eq!(text::giro("PG 1234567-5").account, None);
+    // A Bankgiro before a PlusGiro, whichever comes first.
+    assert_eq!(text::giro("Plusgiro 123 45 67-4  Bankgiro 5050-5056").account.map(|a| a.kind), Some(AccountKind::Bankgiro));
+    // In a table: the number under its header.
+    assert_eq!(text::giro("Bankgiro      OCR\n5050-5056     1234567890128").account, Some(bg("50505056")));
+}
+
+#[test]
+fn labelled_values_in_several_languages() {
+    let cases: &[(&str, Option<NaiveDate>, Option<f64>, Option<&str>)] = &[
+        ("Faktura\nFakturadatum 2026-11-28\nFörfallodatum 2026-12-28\nOCR-nummer: 1234567890128\nAtt betala 1 250,00 kr", Some(d(2026, 12, 28)), Some(1250.0), Some("1234567890128")),
+        ("Fakturadatum 1/12/2026 Förfallodatum 31/12/2026", Some(d(2026, 12, 31)), None, None),
+        ("Fakturadatum      Förfallodatum      OCR               Att betala\n2026-11-28        2026-12-28         1234567890128     1 250,00\n", Some(d(2026, 12, 28)), Some(1250.0), Some("1234567890128")),
+        ("INVOICE\nInvoice date: 03/11/2026\nDue date: 03/12/2026\nAmount due: EUR 99.00", Some(d(2026, 12, 3)), Some(99.0), None),
+        ("Rechnung\nFällig am 15.01.2027\nZu zahlen: 1.234,50 €\nVerwendungszweck: RE-2026-1001", Some(d(2027, 1, 15)), Some(1234.5), Some("RE-2026-1001")),
+        ("Lasku\nEräpäivä 31.12.2026\nMaksettava yhteensä 45,90 EUR\nViitenumero 12345 67890", Some(d(2026, 12, 31)), Some(45.9), Some("1234567890")),
+        ("Faktura\nForfaldsdato: 31-12-2026\nAt betale: 500,00 DKK", Some(d(2026, 12, 31)), Some(500.0), None),
+        ("Forfallsdato 31.12.2026\nÅ betale 1 000,00\nKID: 1234567890128", Some(d(2026, 12, 31)), Some(1000.0), Some("1234567890128")),
+        ("Factuur\nVervaldatum: 31-12-2026\nTe betalen: € 75,00\nBetalingskenmerk 1234 5678 9012 3456", Some(d(2026, 12, 31)), Some(75.0), Some("1234567890123456")),
+        ("Facture\nDate d'échéance : 31/12/2026\nNet à payer : 120,00 €", Some(d(2026, 12, 31)), Some(120.0), None),
+        ("Fattura\nScadenza 31/12/2026\nTotale da pagare € 80,00", Some(d(2026, 12, 31)), Some(80.0), None),
+        ("Factura\nFecha de vencimiento: 31/12/2026\nTotal a pagar: 60,00 €", Some(d(2026, 12, 31)), Some(60.0), None),
+        ("Fatura\nData de vencimento 31/12/2026\nValor a pagar 70,00 €", Some(d(2026, 12, 31)), Some(70.0), None),
+        ("Счёт\nСрок оплаты: 31.12.2026\nИтого к оплате: 1 500,00 руб.", Some(d(2026, 12, 31)), Some(1500.0), None),
+    ];
+    for (text, due, amount, reference) in cases {
+        let got = text::labelled(text, today());
+        assert_eq!(got.due_date, *due, "due in {text}");
+        assert_eq!(got.amount.as_ref().map(|a| a.value), *amount, "amount in {text}");
+        assert_eq!(got.reference.as_ref().map(|r| r.value.as_str()), *reference, "reference in {text}");
+    }
+}
+
+#[test]
+fn labelled_details() {
+    // Currencies.
+    let a = |t: &str| text::labelled(t, today()).amount;
+    assert_eq!(a("Att betala: 1 250,00 kr"), Some(sek(1250.0)));
+    assert_eq!(a("Att betala SEK 1250.00"), Some(sek(1250.0)));
+    assert_eq!(a("Amount due $1,250.50"), Some(Amount { value: 1250.5, currency: "USD".into() }));
+    assert_eq!(a("Att betala 300:-"), Some(sek(300.0)));
+    // The strong label wins over a total, wherever it is; a total alone: the last one.
+    assert_eq!(a("Totalt 1 000,00\nAtt betala 1 250,00").map(|a| a.value), Some(1250.0));
+    assert_eq!(a("Summa 100,00\nMoms 25,00\nTotalt 125,00").map(|a| a.value), Some(125.0));
+    // A label with something else after it is not the amount.
+    assert_eq!(a("Att betala senast 2026-12-31"), None);
+    assert_eq!(a("Totalt exkl. moms 1 000,00"), None);
+    // A due date years away (a typo, a contract's end) is not taken.
+    assert_eq!(text::labelled("Förfallodatum 2036-12-31", today()).due_date, None);
+    // An OCR number without a right check digit is still a reference.
+    let r = text::labelled("OCR 1234567890127", today()).reference.unwrap();
+    assert_eq!((r.kind, r.value.as_str()), (ReferenceKind::Other, "1234567890127"));
+    // OCR digits run into an amount: the Luhn-valid part.
+    assert_eq!(text::labelled("OCR 1234567890128 1 250,00", today()).reference, Some(ocr("1234567890128")));
+    // A person's reference is not a payment reference.
+    assert_eq!(text::labelled("Er referens: Alice Example", today()).reference, None);
+    // The payee.
+    assert_eq!(text::labelled("Betalningsmottagare: Example Energi AB   Org.nr 556000-0000", today()).payee.as_deref(), Some("Example Energi AB"));
+    // In a table: the name under its header, not the next header.
+    assert_eq!(text::labelled("Payee  Due date\nExample Ltd  2026-12-31", today()).payee.as_deref(), Some("Example Ltd"));
+}
+
+// --- Priority ------------------------------------------------------------
+
+#[test]
+fn qr_then_slip_then_text() {
+    let text = "Förfallodatum 2026-12-30\nAtt betala 1 000,00 kr\nBankgiro 123-4566\nOCR 1234567890128\n\
+                # 9876543210 #   1250 00   0 >   50505056 #41#\n";
+    let only_text = read(text, &[], today());
+    // The slip line beats the labelled text for the account and amount;
+    // its reference 9876543210 has no right check digit, so the label's wins.
+    assert_eq!(only_text.account, Some(bg("50505056")));
+    assert_eq!(only_text.amount, Some(sek(1250.0)));
+    assert_eq!(only_text.reference, Some(ocr("1234567890128")));
+    assert_eq!(only_text.due_date, Some(d(2026, 12, 30)));
+    // A QR code beats both; what it lacks comes from the text.
+    let qr = r#"{"uqr":1,"ddt":"20261231","due":1300,"pt":"BG","acc":"123-4566"}"#.to_string();
+    let with_qr = read(text, &[qr, "not a payment code".into()], today());
+    assert_eq!(with_qr.due_date, Some(d(2026, 12, 31)));
+    assert_eq!(with_qr.amount, Some(sek(1300.0)));
+    assert_eq!(with_qr.account, Some(bg("1234566")));
+    assert_eq!(with_qr.reference, Some(ocr("1234567890128")));
+    // Nothing at all.
+    assert!(read("Hello, world", &[], today()).is_empty());
+    assert!(read("", &[], today()).is_empty());
+}
+
+// --- Writing -------------------------------------------------------------
+
+fn conn() -> rusqlite::Connection {
+    crate::db::pool::open_test_db()
+}
+
+fn file(c: &rusqlite::Connection, name: &str) -> i64 {
+    let content = NewContent { sha256: "ab".repeat(32), size: 3, mime: "application/pdf".into(), created_by: "web".into(), note: None, source: "upload".into() };
+    fdb::add_file(c, None, name, &content, OnExisting::Rename, None, crate::files::now()).unwrap().0.id
+}
+
+fn invoice() -> Details {
+    Details {
+        due_date: Some(d(2026, 12, 31)),
+        amount: Some(sek(1250.5)),
+        account: Some(bg("50505056")),
+        reference: Some(ocr("1234567890128")),
+        payee: Some("Example Energi AB".into()),
+    }
+}
+
+fn value(c: &rusqlite::Connection, f: i64, name: &str) -> Option<(String, String)> {
+    ds::values(c, f).unwrap().into_iter().find(|v| v.name == name).map(|v| (v.value, v.currency))
+}
+
+#[test]
+fn fields_are_made_in_the_language_and_kept_by_id() {
+    let c = conn();
+    let f = file(&c, "bill.pdf");
+    assert_eq!(apply::apply(&c, f, &invoice(), "sv", false, 1).unwrap(), 5);
+    let defs = ds::field_defs(&c).unwrap();
+    let kinds: Vec<(&str, &str)> = defs.iter().map(|d| (d.name.as_str(), d.kind.as_str())).collect();
+    assert_eq!(
+        kinds,
+        [("Förfallodatum", "date"), ("Att betala", "monetary"), ("Betalkonto", "string"), ("Betalningsreferens", "string"), ("Betalningsmottagare", "string")]
+    );
+    assert_eq!(value(&c, f, "Att betala"), Some(("1250.50".into(), "SEK".into())));
+    assert_eq!(value(&c, f, "Betalkonto").unwrap().0, "Bankgiro 5050-5056");
+    // Renamed by the user: still used, no new field.
+    let due = defs[0].id;
+    ds::update_field(&c, due, Some("Pay by"), None, None).unwrap();
+    let g = file(&c, "bill2.pdf");
+    apply::apply(&c, g, &invoice(), "en", false, 2).unwrap();
+    assert_eq!(ds::field_defs(&c).unwrap().len(), 5);
+    assert_eq!(value(&c, g, "Pay by").unwrap().0, "2026-12-31");
+    // Deleted by the user: the automatic reading leaves it out; the button
+    // (recreate) makes it again, in the language given.
+    ds::delete_field(&c, due).unwrap();
+    let h = file(&c, "bill3.pdf");
+    apply::apply(&c, h, &invoice(), "en", false, 3).unwrap();
+    assert_eq!(ds::field_defs(&c).unwrap().len(), 4);
+    apply::apply(&c, h, &invoice(), "en", true, 4).unwrap();
+    assert_eq!(value(&c, h, "Due date").unwrap().0, "2026-12-31");
+}
+
+#[test]
+fn an_existing_field_of_the_name_is_taken_over_and_another_kind_is_not() {
+    let c = conn();
+    let mine = ds::add_field(&c, "Due date", "date", &[], "", 1).unwrap();
+    ds::add_field(&c, "Payee", "number", &[], "", 1).unwrap();
+    let f = file(&c, "bill.pdf");
+    apply::apply(&c, f, &invoice(), "en", false, 1).unwrap();
+    assert_eq!(ds::values(&c, f).unwrap().iter().find(|v| v.field_id == mine).unwrap().value, "2026-12-31");
+    assert_eq!(value(&c, f, "Payee (2)").unwrap().0, "Example Energi AB");
+}
+
+#[test]
+fn values_the_user_set_are_never_replaced() {
+    let c = conn();
+    let f = file(&c, "bill.pdf");
+    apply::apply(&c, f, &Details { due_date: Some(d(2026, 12, 30)), amount: Some(sek(10.0)), ..Default::default() }, "en", false, 1).unwrap();
+    let doc = ds::document(&c, f).unwrap();
+    assert_eq!(doc.payment_auto.len(), 2, "both read");
+    // The user changes the amount.
+    let amount = ds::field_by_name(&c, "Amount to pay").unwrap().unwrap().id;
+    ds::apply(&c, f, &DocChange { fields: Some(vec![DocFieldChange { field_id: amount, value: Some("12".into()), currency: None }]), ..Default::default() }, 2).unwrap();
+    assert_eq!(ds::document(&c, f).unwrap().payment_auto.len(), 1);
+    // Read again (the QR code, the button): the date read before is
+    // replaced, the user's amount is not; an empty field is filled.
+    let n = apply::apply(&c, f, &invoice(), "en", true, 3).unwrap();
+    assert_eq!(n, 4);
+    assert_eq!(value(&c, f, "Due date").unwrap().0, "2026-12-31");
+    assert_eq!(value(&c, f, "Amount to pay").unwrap().0, "12.00");
+    // The correspondent is not touched.
+    assert_eq!(ds::document(&c, f).unwrap().summary.correspondent, None);
+    // Nothing found: nothing written, no field made.
+    let g = file(&c, "empty.pdf");
+    assert_eq!(apply::apply(&c, g, &Details::default(), "en", true, 4).unwrap(), 0);
+    // A file deleted for good takes what was remembered with it.
+    fdb::purge(&c, &[f]).unwrap();
+    apply::apply(&c, g, &invoice(), "en", true, 5).unwrap();
+    let left: i64 = c.query_row("SELECT COUNT(*) FROM user_meta WHERE key LIKE 'files.payment_auto.%'", [], |r| r.get(0)).unwrap();
+    assert_eq!(left, 1);
+}
+
+// --- Rules and new files -------------------------------------------------
+
+use crate::files::docs::rules::{self, DocRuleAction, DocRuleBody, DocRuleCondition, Facts};
+use crate::files::docs::store::{DocError, List, RegexWhy};
+
+fn rule(actions: Vec<DocRuleAction>) -> DocRuleBody {
+    DocRuleBody {
+        name: "Bills".into(),
+        enabled: true,
+        match_all: true,
+        stop: false,
+        conditions: vec![DocRuleCondition { kind: "text".into(), value: "faktura".into(), folder_id: None }],
+        actions,
+    }
+}
+
+fn from_text(field: i64, re: &str) -> DocRuleAction {
+    DocRuleAction { kind: "field_text".into(), id: Some(field), tag_id: None, value: Some(re.into()) }
+}
+
+#[test]
+fn set_field_from_text_is_checked_and_converts_to_the_fields_kind() {
+    let c = conn();
+    let customer = ds::add_field(&c, "Customer no", "string", &[], "", 1).unwrap();
+    let delivered = ds::add_field(&c, "Delivered", "date", &[], "", 1).unwrap();
+    let freight = ds::add_field(&c, "Freight", "monetary", &[], "", 1).unwrap();
+    assert_eq!(rules::create(&c, &rule(vec![from_text(customer, r"Kundnummer\s*\d+")]), 1), Err(DocError::Regex(RegexWhy::NoGroup)));
+    assert_eq!(rules::create(&c, &rule(vec![from_text(customer, r"Kundnummer\s*(\d+")]), 1), Err(DocError::Regex(RegexWhy::Invalid)));
+    assert_eq!(rules::create(&c, &rule(vec![from_text(customer, "")]), 1), Err(DocError::Regex(RegexWhy::Invalid)));
+    assert!(matches!(rules::create(&c, &rule(vec![from_text(999, r"(\d+)")]), 1), Err(DocError::Invalid(_))));
+    let pay = DocRuleAction { kind: "payment".into(), id: None, tag_id: None, value: None };
+    rules::create(
+        &c,
+        &rule(vec![from_text(customer, r"Kundnummer:?\s*(\d+)"), from_text(delivered, r"Levererad\s+(.+)"), from_text(freight, r"Frakt\s+(.+)"), pay]),
+        1,
+    )
+    .unwrap();
+    let f = file(&c, "bill.pdf");
+    let text = "Faktura\nKundnummer: 445566\nLevererad 14 mars 2026\nFrakt 49,00 kr\n";
+    let applied = rules::run(&c, f, &Facts { name: "bill.pdf", folders: &[], text, sender: None }, 2).unwrap();
+    assert!(applied.payment && applied.skipped.is_empty());
+    assert_eq!(value(&c, f, "Customer no").unwrap().0, "445566");
+    assert_eq!(value(&c, f, "Delivered").unwrap().0, "2026-03-14");
+    assert_eq!(value(&c, f, "Freight"), Some(("49.00".into(), "SEK".into())));
+    // Nothing found: nothing set, no Activity log line.
+    let g = file(&c, "other.pdf");
+    let applied = rules::run(&c, g, &Facts { name: "other.pdf", folders: &[], text: "Faktura utan nummer", sender: None }, 3).unwrap();
+    assert!(applied.skipped.is_empty() && ds::values(&c, g).unwrap().is_empty());
+}
+
+#[test]
+fn invoices_get_their_payment_details_once_their_text_is_read() {
+    let c = conn();
+    let t = ds::add_named(&c, List::Types, "Faktura", 1).unwrap();
+    rules::create(&c, &rule(vec![DocRuleAction { kind: "type".into(), id: Some(t), tag_id: None, value: None }]), 1).unwrap();
+    let f = file(&c, "bill.pdf");
+    let today = chrono::Utc::now().date_naive();
+    let due = (today + chrono::Days::new(30)).format("%Y-%m-%d").to_string();
+    crate::files::docs::auto::process_one(&c, f, &format!("Faktura\nFörfallodatum {due}\nAtt betala 100,00 kr"), today, 5).unwrap();
+    assert_eq!(value(&c, f, "Due date").unwrap().0, due);
+    assert_eq!(value(&c, f, "Amount to pay").unwrap().0, "100.00");
+    // Not an invoice (no rule made it one): nothing read.
+    let g = file(&c, "receipt.pdf");
+    crate::files::docs::auto::process_one(&c, g, "Kvitto\nAtt betala 100,00 kr", today, 6).unwrap();
+    assert!(ds::values(&c, g).unwrap().is_empty());
+}
