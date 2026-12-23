@@ -236,3 +236,50 @@ async fn a_second_start_adds_to_the_running_job_and_a_round_counts_once() {
     assert_eq!((v.state.as_str(), v.done, v.counts.made), ("done", 2, 2));
     assert_eq!(fx.name(b).await, "b.pdf");
 }
+
+/// A check keeps to its budget: while another check's look holds the
+/// worker, its own PDFs stay unknown (asked again later) rather than the
+/// request waiting for the other one to end.
+#[tokio::test]
+async fn a_check_does_not_wait_behind_another_look() {
+    let fx = fixture(0, WORKER);
+    let scan = fx.add(None, "scan.pdf", b"%PDF-1.4 scan").await;
+    let held = probing().lock_owned().await;
+    let started = std::time::Instant::now();
+    let found = tokio::time::timeout(PROBE_BUDGET * 3, check(&fx.env, USER, vec![scan])).await.expect("the check waited on the other look").unwrap();
+    assert_eq!(found[&scan], Status::Unknown);
+    assert!(started.elapsed() < PROBE_BUDGET * 2);
+    drop(held);
+    assert_eq!(check(&fx.env, USER, vec![scan]).await.unwrap()[&scan], Status::Candidate);
+}
+
+/// Files added to a job asked to stop (it has not yet): it goes on with
+/// them rather than ending cancelled with them left undone.
+#[tokio::test]
+async fn files_added_while_stopping_are_made() {
+    let fx = fixture(0, WORKER);
+    let a = fx.add(None, "a.jpg", b"photo a").await;
+    let b = fx.add(None, "b.jpg", b"photo b").await;
+    let first = fx.q(move |c| start(c, Scope::Files { ids: vec![a] }, "a.jpg", vec![a])).await;
+    let id = first.clone();
+    fx.q(move |c| jobs::request_cancel(c, &id)).await;
+    let second = fx.q(move |c| start(c, Scope::Files { ids: vec![b] }, "b.jpg", vec![b])).await;
+    assert_eq!(first, second);
+    assert!(!fx.job(&first).await.cancel_requested);
+    let v = run_to_end(&fx, &first).await;
+    assert_eq!((v.state.as_str(), v.done, v.counts.made), ("done", 2, 2));
+}
+
+/// A folder in a selection counts its scans only, as *Make searchable* on
+/// the folder does; a file picked counts whatever it is.
+#[tokio::test]
+async fn a_folder_picked_with_files_counts_its_scans_only() {
+    let fx = fixture(0, WORKER);
+    let dir = fx.folder(None, "Receipts").await;
+    let a = fx.add(Some(dir), "a.jpg", b"photo a").await;
+    let _letter = fx.add(Some(dir), "letter.txt", b"a letter").await;
+    let notes = fx.add(None, "notes.txt", b"notes").await;
+    let scope = Scope::Files { ids: vec![dir, notes] };
+    let files = fx.q(move |c| files_of(c, &scope).map_err(|e| e.to_string())).await;
+    assert_eq!(files, vec![a, notes]);
+}

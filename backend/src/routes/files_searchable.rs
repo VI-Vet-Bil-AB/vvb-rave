@@ -162,6 +162,8 @@ pub async fn resume(Extension(session): Extension<SessionState>, services: AppSe
     let ok = db(&services, &session, move |c| {
         let Some(v) = sj::job(c, &job)? else { return Ok(None) };
         if v.state == state::RUNNING {
+            // Still stopping: it goes on instead.
+            sj::go_on(c, &job)?;
             return Ok(Some(true));
         }
         // One at a time: another running is resumed instead.

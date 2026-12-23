@@ -338,7 +338,7 @@ pub async fn checked(env: &Env, user: &str, ids: Vec<i64>) -> Result<Checked, St
             && let (Some(store), Some(sha)) = (&store, &it.sha)
         {
             looked += 1;
-            if let Some(found) = probe(env, user, store, sha, &it.content_type()).await {
+            if let Some(found) = probe(env, user, store, sha, &it.content_type(), started + PROBE_BUDGET).await {
                 let mut seen = it.clone();
                 seen.look = Some(found);
                 status = status_of(&seen, &env.ocr, max_upload, text.as_deref());
@@ -350,12 +350,28 @@ pub async fn checked(env: &Env, user: &str, ids: Vec<i64>) -> Result<Checked, St
 }
 
 /// One quick look at a time, server-wide.
-static PROBING: LazyLock<tokio::sync::Mutex<()>> = LazyLock::new(Default::default);
+#[cfg(not(test))]
+fn probing() -> Arc<tokio::sync::Mutex<()>> {
+    static PROBING: LazyLock<Arc<tokio::sync::Mutex<()>>> = LazyLock::new(Arc::default);
+    Arc::clone(&PROBING)
+}
+
+/// Tests: one look at a time on each test's thread (tests running at once
+/// do not wait on each other).
+#[cfg(test)]
+fn probing() -> Arc<tokio::sync::Mutex<()>> {
+    thread_local! {
+        static PROBING: Arc<tokio::sync::Mutex<()>> = Arc::default();
+    }
+    PROBING.with(Arc::clone)
+}
 
 /// Look at the content `sha` (`probe_searchable`) and keep what was found;
-/// `None` when the look failed (it is tried again on the next check).
-async fn probe(env: &Env, user: &str, store: &Store, sha: &str, content_type: &str) -> Option<Look> {
-    let _one = PROBING.lock().await;
+/// `None` when the look failed, or another look (another user's check)
+/// held the worker past `until` (it is tried again on the next check).
+async fn probe(env: &Env, user: &str, store: &Store, sha: &str, content_type: &str, until: std::time::Instant) -> Option<Look> {
+    // Never queued behind looks without end: a check keeps to its budget.
+    let _one = tokio::time::timeout_at(until.into(), probing().lock_owned()).await.ok()?;
     let data = tokio::fs::read(store.blob_path(sha)).await.ok()?;
     let found = match env.ocr.probe_searchable(&data, content_type).await {
         Ok(Ok(())) => Look::Scan,
@@ -514,8 +530,8 @@ pub fn job(c: &Connection, id: &str) -> Result<Option<JobView>, String> {
 }
 
 /// The live files of `scope`, in a stable order (at most [`MAX_FILES`]): a
-/// folder's or all of them only of the types the OCR reads; files picked
-/// whatever they are.
+/// folder's (a folder picked too) or all of them only of the types the OCR
+/// reads; files picked whatever they are.
 pub fn files_of(c: &Connection, scope: &Scope) -> rusqlite::Result<Vec<i64>> {
     let mut out: Vec<i64> = Vec::new();
     let subtree = |root: Option<i64>, deep: bool, out: &mut Vec<i64>| -> rusqlite::Result<()> {
@@ -544,7 +560,12 @@ pub fn files_of(c: &Connection, scope: &Scope) -> rusqlite::Result<Vec<i64>> {
                 let kind: Option<(String, bool)> =
                     c.query_row("SELECT kind, trashed_at IS NOT NULL FROM files WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?))).optional()?;
                 match kind {
-                    Some((k, false)) if k == "folder" => subtree(Some(*id), true, &mut out)?,
+                    // A folder picked: its scans, as *Make searchable* on the folder.
+                    Some((k, false)) if k == "folder" => {
+                        let mut inside = Vec::new();
+                        subtree(Some(*id), true, &mut inside)?;
+                        out.extend(ocr_types(c, inside)?);
+                    }
                     // Files as picked, whatever they are: the job says what became of them.
                     Some((_, false)) => out.push(*id),
                     _ => {}
@@ -554,21 +575,25 @@ pub fn files_of(c: &Connection, scope: &Scope) -> rusqlite::Result<Vec<i64>> {
     }
     let mut seen = std::collections::HashSet::new();
     out.retain(|id| seen.insert(*id));
-    // A folder, or all: only the files of types the OCR reads (a folder of
-    // documents does not end as so many "not readable").
     if !matches!(scope, Scope::Files { .. }) {
-        let mut st = c.prepare("SELECT name, mime FROM files WHERE id = ?1")?;
-        let mut keep = Vec::with_capacity(out.len());
-        for id in out {
-            let (name, mime): (String, String) = st.query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            if crate::ocr::kind_of(&crate::search::mime::effective_type(&mime, Some(&name))).is_some() {
-                keep.push(id);
-            }
-        }
-        out = keep;
+        out = ocr_types(c, out)?;
     }
     out.truncate(MAX_FILES);
     Ok(out)
+}
+
+/// The files of `ids` of types the OCR reads (a folder of documents does
+/// not end as so many "not readable").
+fn ocr_types(c: &Connection, ids: Vec<i64>) -> rusqlite::Result<Vec<i64>> {
+    let mut st = c.prepare("SELECT name, mime FROM files WHERE id = ?1")?;
+    let mut keep = Vec::with_capacity(ids.len());
+    for id in ids {
+        let (name, mime): (String, String) = st.query_row([id], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        if crate::ocr::kind_of(&crate::search::mime::effective_type(&mime, Some(&name))).is_some() {
+            keep.push(id);
+        }
+    }
+    Ok(keep)
 }
 
 /// Start a job on `files` (`title`: what it was started on), or, while one
@@ -587,6 +612,8 @@ pub fn start(c: &Connection, scope: Scope, title: &str, files: Vec<i64>) -> Resu
                 tx.execute("UPDATE tag_jobs SET title = '' WHERE id = ?1", [&id]).map_err(|e| e.to_string())?;
             }
             jobs::save_plan(&tx, &id, &serde_json::to_string(&plan).map_err(|e| e.to_string())?)?;
+            // Asked to stop, and now given more: it goes on.
+            go_on(&tx, &id)?;
             id
         }
         None => {
@@ -601,6 +628,13 @@ pub fn start(c: &Connection, scope: Scope, title: &str, files: Vec<i64>) -> Resu
     };
     tx.commit().map_err(|e| e.to_string())?;
     Ok(id)
+}
+
+/// A running job asked to stop goes on after all (*Resume*, or files
+/// added, before it stopped).
+pub fn go_on(c: &Connection, id: &str) -> Result<(), String> {
+    c.execute("UPDATE tag_jobs SET cancel_requested = 0 WHERE id = ?1 AND state = 'running'", [id]).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// Record a round: files `from..from + n` done, ending as `counts` say.
@@ -684,6 +718,10 @@ pub async fn run(env: &Env, user: &str, job_id: &str) {
             // Files added after the last round was read: not done (it goes on).
             let more = serde_json::from_str::<Plan>(&j.plan).is_ok_and(|p| p.next < p.files.len());
             if new_state == state::DONE && more {
+                return Ok(());
+            }
+            // Stopped, then resumed (or given files) before it ended: it goes on.
+            if new_state == state::CANCELLED && !j.job.cancel_requested {
                 return Ok(());
             }
             jobs::set_state(c, &id, new_state, error.as_deref())
