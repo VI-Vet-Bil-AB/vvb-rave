@@ -483,3 +483,86 @@ fn a_header_rows_values_shifted_by_a_word_before_them() {
     let alone = text::labelled("Förfallodatum\nFaktura 2026-12-31\n", today());
     assert_eq!(alone.due_date, NaiveDate::from_ymd_opt(2026, 12, 31), "within the column reach");
 }
+
+// --- Layouts seen in OCR'd bookkeeping documents ----------------------------
+// Synthetic text in the layouts found; made-up names and numbers.
+
+#[test]
+fn a_reference_is_not_a_date_nor_a_name_after_it() {
+    // A receipt's table: the period's dates under the first header, the
+    // reference under the second, further right.
+    let text = "Gäller perioden Betalningsreferens\n2026-11-01 - 2026-12-01 4f2a9c81d3e5b706\n";
+    assert_eq!(text::labelled(text, today()).reference.map(|r| r.value), Some("4f2a9c81d3e5b706".into()));
+    let letters = "Gäller perioden Betalningsreferens\n2026-11-01 - 2026-12-01 QWERTYUIOPASDFGHJKLZXCVBNM\n";
+    assert_eq!(text::labelled(letters, today()).reference, None, "a date is no reference");
+    // The payer's name after the number on the line under the label.
+    assert_eq!(text::labelled("Referensnummer 1234567890128 EXAMPLE AB", today()).reference.map(|r| r.value), Some("1234567890128".into()));
+    assert_eq!(text::labelled("Betalningsreferens RF18 5390 0754 7034", today()).reference.map(|r| r.value), Some("RF18539007547034".into()));
+    assert_eq!(text::labelled("Viitenumero 12345 67890 Example Oy", today()).reference.map(|r| r.value), Some("1234567890".into()));
+}
+
+#[test]
+fn an_ocr_number_under_its_label_is_not_a_house_number_beside_it() {
+    // The OCR number is printed under its label, right of the address.
+    let text = "Fakturamottagare Fakturanummer\nExample AB INV-1001\nAlex Example OCR-nummer\nExamplevägen 59 D 1234567890128\n";
+    assert_eq!(text::labelled(text, today()).reference, Some(ocr("1234567890128")));
+    assert_eq!(text::labelled("OCR 59", today()).reference, None, "too short");
+}
+
+#[test]
+fn a_payee_ends_at_the_next_label_and_skips_hints() {
+    let p = |t: &str| text::labelled(t, today()).payee;
+    assert_eq!(p("Betalningsmottagare Example Bank AB Bankgiro 5050-5056").as_deref(), Some("Example Bank AB"));
+    // A slip's box: the hint after the label, the name further down.
+    assert_eq!(p("Betalningsmottagare (endast namn)\n\nExample tillhanda senast: 2026-12-30 Example").as_deref(), Some("Example"));
+    // Under its header, after the account: the whole name, not its end
+    // nearer the label's column.
+    assert_eq!(p("Till bankgironr Betalningsmottagare\n5050-5056 Example Finans AB\n").as_deref(), Some("Example Finans AB"));
+}
+
+#[test]
+fn a_total_without_vat_or_the_vat_is_not_the_amount() {
+    let a = |t: &str| text::labelled(t, today()).amount.map(|a| a.value);
+    // OCR'd receipt: the ex-VAT total's line below holds the VAT rate.
+    assert_eq!(a("Total ex. moms 1 000,00\nMoms 25,00 % 1 250,00 250,00\nTotal ink. moms 1 250,00"), Some(1250.0));
+    assert_eq!(a("SUMMA EXKL MOMS 1000.00\nMOMS 25.00% PÅ 1000.00 250.00"), None);
+    assert_eq!(a("Totalt 1 250,00\nTotal (exkl. moms)\n1 000,00"), Some(1250.0));
+    assert_eq!(a("Summa moms\n250,00"), None);
+}
+
+#[test]
+fn a_named_total_wins_over_a_bare_total() {
+    let a = |t: &str| text::labelled(t, today()).amount;
+    assert_eq!(a("Momsgrundande belopp 1 000,00\nMomsbelopp (25%) 250,00\nTotalt belopp (SEK) 1 250,00").map(|a| a.value), Some(1250.0));
+    // A card receipt: the total on its own line, a cost split further down.
+    let receipt = "Totalbelopp\n1 250,00 SEK\n(Moms 250,00 SEK)\nSpecifikation\nTotal 900,00 100,00 1 000,00\n";
+    assert_eq!(a(receipt), Some(sek(1250.0)));
+    // In a currency named before it; a page number is no amount.
+    assert_eq!(a("Totalt i USD 12,50 US$\nSida 2 av 2"), Some(Amount { value: 12.5, currency: "USD".into() }));
+    assert_eq!(a("Totalt i SEK 118,40 kr"), Some(sek(118.4)));
+    assert_eq!(a("Summa\nSida 2 av 2"), None);
+    assert_eq!(a("Summa 3 st"), None);
+    // Under a header in a payment history: a date's day is no amount.
+    assert_eq!(a("Amount paid €12.00\nPayment method Date Amount paid Receipt number\nCard - 1234 May 4, 2026 €12.00 1234-5678"), Some(Amount { value: 12.0, currency: "EUR".into() }));
+}
+
+#[test]
+fn the_amount_after_the_due_date_on_its_line() {
+    let got = text::labelled("OSS TILLHANDA (SEK) 2026-12-30 1250.00", today());
+    assert_eq!((got.due_date, got.amount), (Some(d(2026, 12, 30)), Some(Amount { value: 1250.0, currency: String::new() })));
+    let terms = text::labelled("Förfallodatum 2026-12-30 30 dagar netto", today());
+    assert_eq!((terms.due_date, terms.amount), (Some(d(2026, 12, 30)), None));
+    // A schedule of instalments: the first row.
+    let plan = text::labelled("Förfallodagar Belopp att betala\n17 januari 2027 1 250\n17 februari 2027 1 250\n", today());
+    assert_eq!((plan.due_date, plan.amount.map(|a| a.value)), (Some(d(2027, 1, 17)), Some(1250.0)));
+}
+
+#[test]
+fn label_variants_of_slips_and_footers() {
+    // Under its label, a group nearer the label's column is inside it.
+    let pg = text::giro("Till PlusGirokonto Avgift\n123 45 67-4\n").account.unwrap();
+    assert_eq!((pg.kind, pg.number.as_str()), (AccountKind::Plusgiro, "12345674"));
+    assert_eq!(text::giro("BETALNING TILL BANKGIRONR 5050-5056").account, Some(bg("50505056")));
+    assert_eq!(text::labelled("OCR/Fakturanummer: 1234567890128", today()).reference, Some(ocr("1234567890128")));
+    assert_eq!(text::labelled("OCR Betalningsref. 1234567890128", today()).reference, Some(ocr("1234567890128")));
+}

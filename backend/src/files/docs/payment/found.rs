@@ -72,7 +72,7 @@ pub struct Cached {
 
 /// The readers' version, part of [`text_key`]: raised when they read
 /// differently, so what was kept is read again on the next look.
-const READERS: u32 = 2;
+const READERS: u32 = 3;
 
 /// A short key of a text (64-bit FNV-1a and its length) and the readers'
 /// version: enough to tell that a file's text, or how it is read, changed.

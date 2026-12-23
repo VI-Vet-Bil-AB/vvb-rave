@@ -11,8 +11,8 @@
 /// Labels before the due date.
 pub const DUE: &[&str] = &[
     // Swedish
-    "förfallodatum", "förfallodag", "förfaller", "betala senast", "betalas senast", "sista betalningsdag", "sista betalningsdatum",
-    "oss tillhanda senast", "tillhanda senast", "betalningsvillkor förfallodatum",
+    "förfallodatum", "förfallodag", "förfallodagar", "förfaller", "betala senast", "betalas senast", "sista betalningsdag", "sista betalningsdatum",
+    "oss tillhanda senast", "tillhanda senast", "oss tillhanda", "tillhanda", "betalningsvillkor förfallodatum",
     // English
     "due date", "payment due date", "payment due", "date due", "due by", "pay by", "please pay by", "payable by",
     // German
@@ -66,16 +66,57 @@ pub const AMOUNT: &[&str] = &[
     "итого к оплате", "сумма к оплате", "к оплате", "всего к оплате",
 ];
 
+/// Labels of a total that say what it is (with VAT, the whole, what was
+/// paid): the last one counts, before any of [`AMOUNT_WEAK`].
+pub const AMOUNT_TOTAL: &[&str] = &[
+    // Swedish
+    "totalt belopp", "total belopp", "totalbelopp", "slutsumma", "betalt belopp", "kvittosumma", "totalt inkl. moms", "total inkl. moms",
+    "summa inkl. moms", "totalt inkl moms", "total inkl moms", "summa inkl moms",
+    // English
+    "total amount", "invoice total", "grand total", "amount paid", "total paid", "total incl. vat", "total including vat",
+    // German
+    "gesamtsumme", "endbetrag", "bruttobetrag",
+    // Finnish, Danish, Norwegian, Dutch
+    "loppusumma", "totalbeløb", "totalbeløp", "totaalbedrag",
+    // French, Italian
+    "montant total", "totale fattura",
+];
+
 /// Weaker labels of the amount (a total): the last one in the text counts,
 /// and only with the amount right after it.
 pub const AMOUNT_WEAK: &[&str] = &["totalt", "summa", "total", "gesamt", "summe", "yhteensä", "i alt", "totaal", "totale", "итого", "всего"];
 
+/// Words right after an amount's label that make it some other sum: one
+/// without VAT, or the VAT itself (`Totalt exkl. moms`, `Total ex. moms`,
+/// `Summa moms`, `Total net`, `Gesamt netto`, `Total HT`).
+pub const NOT_TO_PAY: &[&str] = &[
+    // Swedish
+    "ex", "ex.", "exkl", "exkl.", "exklusive", "utan", "före", "moms", "momsen", "momsbelopp", "netto",
+    // English
+    "excl", "excl.", "exc.", "excluding", "exclusive", "net", "vat", "tax", "taxes",
+    // German
+    "ohne", "mwst", "mwst.", "ust", "ust.",
+    // Finnish
+    "alv", "veroton",
+    // Danish, Norwegian
+    "ekskl", "ekskl.", "eks", "eks.", "mva",
+    // Dutch
+    "btw",
+    // French, Italian, Spanish, Portuguese
+    "hors", "ht", "h.t.", "tva", "sans", "senza", "iva", "imponibile", "sin", "sem",
+    // Russian
+    "без", "ндс",
+];
+
 /// Labels of an OCR number (a Swedish payment reference with a check digit).
-pub const OCR: &[&str] = &["ocr-nummer", "ocr-nr", "ocrnummer", "ocr nummer", "ocr-referens", "ocr"];
+pub const OCR: &[&str] = &[
+    "ocr-nummer", "ocr-nr", "ocrnummer", "ocr nummer", "ocr-referens", "ocr", "ocr/fakturanummer", "ocr/fakturanr", "ocr/referensnummer",
+    "ocr/referensnr", "ocr betalningsref",
+];
 
 /// Labels of a payment reference of other kinds.
 pub const REFERENCE: &[&str] = &[
-    "betalningsreferens", "referensnummer", "payment reference", "reference number", "verwendungszweck", "zahlungsreferenz",
+    "betalningsreferens", "betalningsref", "referensnummer", "payment reference", "reference number", "verwendungszweck", "zahlungsreferenz",
     "viitenumero", "viite", "kid-nummer", "kid", "betalingsreference", "betalingsreferanse", "betalingskenmerk", "betaalkenmerk",
     "référence de paiement", "référence du paiement", "riferimento di pagamento", "referencia de pago", "referência de pagamento",
     "платёжная ссылка", "номер для оплаты",
@@ -88,17 +129,23 @@ pub const PAYEE: &[&str] = &[
 ];
 
 /// Labels of a Bankgiro number.
-pub const BANKGIRO: &[&str] = &["bankgironummer", "bankgiro nr", "bankgiro", "bankgirot", "bg-nr", "bg nr", "bg"];
+pub const BANKGIRO: &[&str] = &["bankgironummer", "bankgironr", "bankgiro nr", "bankgirokonto", "bankgiro", "bankgirot", "bg-nr", "bg nr", "bg"];
 
 /// Labels of a PlusGiro number.
-pub const PLUSGIRO: &[&str] = &["plusgironummer", "plusgiro nr", "plusgiro", "postgironummer", "postgiro", "pg-nr", "pg nr", "pg"];
+pub const PLUSGIRO: &[&str] = &[
+    "plusgironummer", "plusgiro nr", "plusgirokonto", "plusgiro", "postgironummer", "postgirokonto", "postgiro", "pg-nr", "pg nr", "pg",
+];
 
 /// Labels of a BIC (SWIFT code).
 pub const BIC: &[&str] = &["bic/swift", "swift/bic", "bic", "swift", "swift-kod", "swift code"];
 
 /// Words between a label and its value that are passed over (`OCR-nummer:`,
 /// `Bankgiro nr`, `Due date (dd.mm.yyyy)` is not, its value is not after it).
-pub const FILLER: &[&str] = &["nr", "nr.", "no", "no.", "number", "nummer", "nro", "n°", "№", "inkl. moms", "incl. vat", "(sek)", "(eur)"];
+pub const FILLER: &[&str] = &[
+    "nr", "nr.", "no", "no.", "number", "nummer", "nro", "n°", "№", "(sek)", "(eur)",
+    // Including VAT, also as OCR reads it (`ink. moms`).
+    "inkl. moms", "inkl moms", "ink. moms", "ink moms", "incl. vat", "incl vat", "including vat", "inkl. mva", "inkl. mwst.", "inkl. mwst",
+];
 
 /// Document type names that make a file an invoice (lower case): its
 /// payment details are read when its text is.
@@ -187,7 +234,7 @@ mod tests {
 
     #[test]
     fn labels_are_lower_case() {
-        for list in [DUE, AMOUNT, AMOUNT_WEAK, OCR, REFERENCE, PAYEE, BANKGIRO, PLUSGIRO, BIC, INVOICE_TYPES] {
+        for list in [DUE, AMOUNT, AMOUNT_TOTAL, AMOUNT_WEAK, NOT_TO_PAY, OCR, REFERENCE, PAYEE, BANKGIRO, PLUSGIRO, BIC, INVOICE_TYPES] {
             for w in list {
                 assert_eq!(*w, w.to_lowercase(), "{w}");
             }
