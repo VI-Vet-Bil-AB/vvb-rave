@@ -820,8 +820,11 @@ did, and while no mail has gone out, your default sender identity is shown inste
     out everywhere else* signs out their other browsers, and turning them off everywhere signs
     them out at the next request. They see and end only their own sessions.
   - **Downloads are noted**: each download and zip is in your activity for them, with the file
-    (or the zip's name and how many files) and when; a file they view is noted too, at most once
-    in 10 minutes.
+    (or the zip's name and how many files) and when. A file their page shows whole (a picture, a
+    PDF or a text file opened in the preview) is a download too, since the whole file went to
+    them. Reading a file's text or a preview Rave made of it (an office file as PDF, a picture as
+    JPEG, a video converted for the browser) is noted as a view, at most once in 10 minutes per
+    file; thumbnails in the grid are not noted.
 - **Only their page on the internet**: to let people outside Rave in without exposing the rest of
   Rave, give them a port of their own: `FILES_EXTERNAL_BIND=0.0.0.0:3012` and
   `FILES_EXTERNAL_URL=https://files.example.com` (the address they reach it at, for the links in

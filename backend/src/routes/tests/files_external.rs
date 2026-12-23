@@ -1073,6 +1073,35 @@ async fn downloads_are_in_the_owners_log() {
     assert_eq!(n, 1 + served.len(), "every way to the first byte is logged ({served:?}): {v}");
 }
 
+/// The file itself is a download whatever the request says (`view=1` is
+/// only the page's); its text and previews are views, noted once a while;
+/// thumbnails are not noted.
+#[tokio::test]
+async fn whole_files_are_downloads_and_text_and_previews_views() {
+    let e = env(|_| {}).await;
+    let folder = e.folder("Shared").await;
+    let file = e.upload(Some(folder), "notes.txt", b"meeting notes").await;
+    let id = e.invite(folder).await;
+    let guest = e.onboard(&id).await;
+    let (_, v) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    let share = v["items"][0]["id"].as_str().unwrap().to_string();
+    let base = format!("/api/files/shared-with-me/{share}");
+    let events = |v: &serde_json::Value, kind: &str| v["people"][0]["activity"].as_array().unwrap().iter().filter(|a| a["event"] == kind).count();
+
+    for _ in 0..2 {
+        let (s, _, body) = e.send(Some(&guest), "GET", &format!("{base}/content?file={file}&view=1"), &[], Body::empty()).await;
+        assert_eq!((s, body.as_slice()), (StatusCode::OK, b"meeting notes".as_slice()));
+    }
+    for _ in 0..2 {
+        let (s, v) = e.json(Some(&guest), "GET", &format!("{base}/text?file={file}"), None).await;
+        assert_eq!(s, StatusCode::OK, "{v}");
+    }
+    e.send(Some(&guest), "GET", &format!("{base}/thumb?file={file}"), &[], Body::empty()).await;
+    let (_, v) = e.json(Some(&e.alice), "GET", "/api/files/external-people", None).await;
+    assert_eq!(events(&v, "external_download"), 2, "each whole file, view=1 or not: {v}");
+    assert_eq!(events(&v, "external_preview"), 1, "the text twice: one view: {v}");
+}
+
 #[test]
 fn only_a_range_from_past_the_first_byte_continues_a_download() {
     use crate::routes::files_share::continues_download;

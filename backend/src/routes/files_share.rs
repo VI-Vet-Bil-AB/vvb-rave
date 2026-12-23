@@ -375,16 +375,39 @@ pub struct SharedListQuery {
     pub folder: Option<i64>,
     #[serde(default)]
     pub file: Option<i64>,
-    /// `1`: shown in the preview (`routes::files_guest`), not saved: noted
-    /// as a view for a person outside Rave, at most once in
-    /// [`VIEW_LOG_SECS`] per file.
-    #[serde(default)]
-    pub view: Option<u8>,
+    /// `1`: asked for by the preview (`routes::files_guest`). Only a hint
+    /// for the page: the whole file went out all the same, so it is noted
+    /// as a download whatever this says. Listed, not read.
+    #[serde(default, rename = "view")]
+    _view: Option<u8>,
 }
 
 /// How long a view of a file by a person outside Rave is not noted again
 /// (the preview loads a file again as they step back and forth).
 pub(crate) const VIEW_LOG_SECS: i64 = 600;
+
+/// The detail of a file's entry in the owner's sharing log: who, which file.
+fn file_detail(session: &SessionState, f: &FileRow) -> String {
+    format!("{} file={} \"{}\"", session.email, f.id, f.name.replace('"', "'"))
+}
+
+/// A person outside Rave saw file `f` of the share without taking it: its
+/// text or a preview made of it (PDF, JPEG, video; not a thumbnail). An
+/// `external_preview` in the owner's log, at most once in
+/// [`VIEW_LOG_SECS`] per file and person. Nothing for anyone else.
+pub(crate) async fn log_view(services: &AppServices, session: &SessionState, share: &Share, f: &FileRow) {
+    if !session.is_external() {
+        return;
+    }
+    let (owner, sid, detail) = (share.owner_hash.clone(), share.id.clone(), file_detail(session, f));
+    let _ = server(services, move |c| {
+        if !sh::logged_since(c, &owner, &sid, "external_preview", &detail, now() - VIEW_LOG_SECS)? {
+            sh::log(c, &owner, None, Some(&sid), "external_preview", Some(&detail), now());
+        }
+        Ok(())
+    })
+    .await;
+}
 
 #[derive(Debug, Serialize)]
 pub struct SharedFolderResponse {
@@ -469,19 +492,14 @@ pub async fn shared_content(
     let sid = share.id.clone();
     // A person outside Rave's downloads are in the owner's sharing log (who
     // took which file when); a ranged request that goes on from the middle
-    // is the same download.
+    // is the same download. The file itself is a download also when their
+    // page shows it (`view=1`): what the request says cannot make it less.
     let first = !continues_download(headers.get(header::RANGE));
-    let viewed = q.view == Some(1);
-    let download = (session.is_external() && first && res.status().is_success())
-        .then(|| (share.owner_hash.clone(), format!("{} file={} \"{}\"", session.email, f.id, f.name.replace('"', "'"))));
+    let download = (session.is_external() && first && res.status().is_success()).then(|| (share.owner_hash.clone(), file_detail(&session, &f)));
     let _ = server(&services, move |c| {
         sh::touch_share(c, &sid, now())?;
         if let Some((owner, detail)) = download {
-            if !viewed {
-                sh::log(c, &owner, None, Some(&sid), "external_download", Some(&detail), now());
-            } else if !sh::logged_since(c, &owner, &sid, "external_preview", &detail, now() - VIEW_LOG_SECS)? {
-                sh::log(c, &owner, None, Some(&sid), "external_preview", Some(&detail), now());
-            }
+            sh::log(c, &owner, None, Some(&sid), "external_download", Some(&detail), now());
         }
         Ok(())
     })

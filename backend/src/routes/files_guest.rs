@@ -334,7 +334,9 @@ pub async fn text(
 ) -> Result<Response, AppError> {
     let (share, root, _) = the_share(&services, &session, id).await?;
     let (f, v) = item_in(&services, &share, &root, q.file).await?;
-    Ok(Json(super::files_text::text_of(&services, &share.owner_hash, &f, &v).await).into_response())
+    let text = super::files_text::text_of(&services, &share.owner_hash, &f, &v).await;
+    super::files_share::log_view(&services, &session, &share, &f).await;
+    Ok(Json(text).into_response())
 }
 
 // ---------------------------------------------------------------------------
@@ -867,7 +869,9 @@ pub async fn preview_pdf(
     let (share, root, _) = the_share(&services, &session, id).await?;
     let (f, v) = item_in(&services, &share, &root, q.file).await?;
     let store = store_of(&services, &share).await?;
-    super::files::preview_pdf_of(&services, &converter, &share.owner_hash, &store, &f, &v).await
+    let res = super::files::preview_pdf_of(&services, &converter, &share.owner_hash, &store, &f, &v).await?;
+    viewed(&services, &session, &share, &f, res.status()).await;
+    Ok(res)
 }
 
 /// `GET /api/files/shared-with-me/{share}/preview.jpg?file=`: a HEIC, PSD
@@ -882,7 +886,9 @@ pub async fn preview_jpg(
     let (share, root, _) = the_share(&services, &session, id).await?;
     let (f, v) = item_in(&services, &share, &root, q.file).await?;
     let store = store_of(&services, &share).await?;
-    super::files::preview_jpg_of(&share.owner_hash, &store, &f, &v, &headers).await
+    let res = super::files::preview_jpg_of(&share.owner_hash, &store, &f, &v, &headers).await?;
+    viewed(&services, &session, &share, &f, res.status()).await;
+    Ok(res)
 }
 
 /// `GET /api/files/shared-with-me/{share}/video.mp4?file=`: a video of the
@@ -897,7 +903,17 @@ pub async fn video(
     let (share, root, _) = the_share(&services, &session, id).await?;
     let (f, v) = item_in(&services, &share, &root, q.file).await?;
     let store = store_of(&services, &share).await?;
-    super::video_preview::file_of(&services.config, &share.owner_hash, &store, &f, &v, &headers).await
+    let res = super::video_preview::file_of(&services.config, &share.owner_hash, &store, &f, &v, &headers).await?;
+    viewed(&services, &session, &share, &f, res.status()).await;
+    Ok(res)
+}
+
+/// A preview that went out (not a "not modified", not still being made) is
+/// a view in the owner's log for a person outside Rave; thumbnails are not.
+async fn viewed(services: &AppServices, session: &SessionState, share: &Share, f: &FileRow, answer: StatusCode) {
+    if answer == StatusCode::OK || answer == StatusCode::PARTIAL_CONTENT {
+        super::files_share::log_view(services, session, share, f).await;
+    }
 }
 
 /// `GET /api/files/shared-with-me/{share}/thumb?file=[&v=etag]`: a file's
