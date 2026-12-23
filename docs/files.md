@@ -49,7 +49,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   above the list to move it there. A right-click on a row (or Shift+F10) opens its ⋯ actions
   at the pointer, or those of the selection when the row is one of several selected. Delete puts things in the trash (Undo in the toast); the trash restores
   them, or deletes some or all forever after asking. *Details* (the ⓘ) shows a file's dates,
-  where it is, its tags, the mail it came from (a link to the message) and its versions.
+  where it is, its tags, the mail it came from (a link to the message), the text read from it
+  (see *The text read from a file* below) and its versions.
 - **List or grid**: the *List* / *Grid* switch in the header shows a place as tiles, folders
   first, pictures with a thumbnail (made by the server on first view) and other files with their
   type's icon. Selecting, the arrow keys, Enter, Delete, the menus and dragging work as in the
@@ -176,13 +177,26 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
     tries just those again; *Resume* on a stopped job tries them too). One job runs
     at a time; starting another adds its files to it. It never takes all of the OCR's workers,
     so new files' text is still read meanwhile.
-  - **Read the text again**: in the ⋯ menu of a scan or picture (and on its details, and on a
-    selection) the search reads the file's text again, the OCR included, whether it had text or
-    not: after a better OCR language was set, or when a photo was read badly. It runs in the
-    background ahead of the files waiting to be read; the old text is found until the new one is
-    in. With *Make scans searchable* on, a scan read again becomes a searchable PDF as a new one
-    would. A file made searchable before is a PDF with a text layer now: reading it again reads
-    that layer, not the original picture (restore the original version to read that again).
+  - **Which entry where**: the ⋯ menu of a scan or picture not made searchable yet (and a
+    selection with one) has only *Make searchable*: it reads the text and makes the PDF in one
+    go. A file made searchable before has neither entry there. Its details keep *Make
+    searchable* (when it applies) and *Read again* in the *Text* section.
+  - **Read the text again** (*Read again* in the *Text* section of a scan's or picture's details):
+    the search reads the file's text again, the OCR included, whether it had text or not, and
+    makes no PDF by itself: after a better OCR language was set, or when a photo was read badly. It runs in
+    the background ahead of the files waiting to be read; the old text is found (and shown) until
+    the new one is in. With *Make scans searchable* on, a scan read again becomes a searchable PDF
+    as a new one would. A file made searchable before is a PDF with a text layer now: reading it
+    again reads that layer, not the original picture (restore the original version to read that
+    again).
+- **The text read from a file**: the *Text* section of a file's details, closed until opened,
+  shows the text the Files search read from it: a document's text, a PDF's text layer, the OCR
+  of a scan or picture. *Copy* copies it; it says which version it was read from (the current
+  one). A file not read yet says so, and the text appears once it is read; one where nothing was
+  found says that. While a file is read again the text read before stays until the new one is in.
+  A long text shows its first 200 kB and says how much there is. Only for your own files: not
+  for [people outside Rave](#people-outside-rave) nor on shared links (`GET
+  /api/files/{id}/text`). AI agents get the same text with `get_file`.
 - **Trash**: deleted files and folders (with what is in them) stay 30 days and can be restored
   where they were, or emptied at once. Deleting a folder for good leaves what was deleted from
   it before: that keeps its own entry in the trash.
