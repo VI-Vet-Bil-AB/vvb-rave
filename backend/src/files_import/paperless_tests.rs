@@ -590,6 +590,21 @@ async fn stop_and_resume_also_between_the_two_downloads() {
 }
 
 #[tokio::test]
+async fn a_document_gone_before_its_archive_copy_came_stays_imported() {
+    let fx = fixture(paperless()).await;
+    fx.mock.lock().unwrap().fail_download.push((1, false));
+    let id = fx.start().await;
+    assert!(matches!(fx.run(id).await, Outcome::Wait { .. }));
+    fx.mock.lock().unwrap().docs.remove(&1);
+    assert_eq!(fx.run(id).await, Outcome::Done);
+    let it = fx.q(move |c| db::get_item(c, id, "doc:1")).await.unwrap();
+    assert_eq!((it.state.as_str(), it.reason.as_deref(), it.imported_modified.as_deref()), (item::DONE, None, None));
+    let tree = fx.tree().await;
+    assert_eq!(it.local_id, Some(tree[&p("Power bill March.pdf")].id));
+    assert_eq!(fx.view(id).await.counts.done, 3);
+}
+
+#[tokio::test]
 async fn a_dry_run_reports_and_writes_nothing() {
     let fx = fixture(paperless()).await;
     let before = fx.q(|c| crate::db::tags::all_tags(c).map(|t| t.len())).await;

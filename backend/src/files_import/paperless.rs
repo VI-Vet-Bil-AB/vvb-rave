@@ -1134,6 +1134,12 @@ async fn one(env: &Env, user: &str, sink: &mut Sink<'_>, ctx: &Ctx<'_>, it: &db:
     let resumed = it.imported_modified.as_deref() == Some(ORIGINAL_ONLY) && it.local_id.is_some();
     let doc = match ctx.pl.document(ctx.conn, doc_id).await {
         Ok(d) => d,
+        // Gone at Paperless: an original brought already stays brought.
+        Err(ApiError::NotFound) if resumed => {
+            let s = Settle { state: item::DONE, reason: None, local_id: None, local_version_id: None, imported: Some((None, None)), bytes: 0 };
+            settle(env, user, job, &it.item_id, s).await?;
+            return Ok(None);
+        }
         Err(ApiError::NotFound) => {
             settle(env, user, job, &it.item_id, skipped("gone")).await?;
             return Ok(None);
