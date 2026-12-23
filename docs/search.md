@@ -17,7 +17,7 @@ the words inside attachments, scans and photos.
   Tasks covers every task list and shared board: card titles, notes and the comments Rave keeps
   itself (a shared board's comments live in its chat room and are not searched), each hit with
   its list or board, done cards after open ones.
-- **Command palette**: Ctrl+P (⌘P) lists commands by name and runs them from any view: *New mail*,
+- **Command palette**: Ctrl+P or Ctrl+Shift+P (⌘P, ⌘⇧P) lists commands by name and runs them from any view: *New mail*,
   *New event*, *New task*, *New contact*, *New chat*, a new document, spreadsheet or presentation
   and *Upload files* in Files, *Search mail*, *Search everything*, *Mark all mail as read*, dark
   mode, the shortcut list, *Go to* each product and mail folder, and each Settings section by
