@@ -217,6 +217,7 @@ function TagRow({
           <span className="truncate" title={t("keyword", { keyword: tag.keyword })}>
             {node.label}
           </span>
+          <UsedElsewhere tag={tag} />
         </span>
         <span role="cell" className="w-16 text-right tabular-nums text-muted-foreground">{formatNumber(tag.message_count)}</span>
         <span role="cell" className="flex w-16 justify-center">
@@ -574,5 +575,20 @@ function ArchiveFolderSection({ demo }: { demo: boolean }) {
         )}
       </div>
     </SettingsSection>
+  );
+}
+
+/** Where else the tag is used: its files and notes (the trash not counted). */
+function UsedElsewhere({ tag }: { tag: Tag }) {
+  const t = useTranslations("settings.tags");
+  const parts = [
+    tag.file_count > 0 ? t("fileCount", { count: tag.file_count }) : null,
+    tag.note_count > 0 ? t("noteCount", { count: tag.note_count }) : null,
+  ].filter((p): p is string => p !== null);
+  if (parts.length === 0) return null;
+  return (
+    <span className="shrink-0 truncate text-xs text-muted-foreground" data-testid="tag-used-elsewhere">
+      {parts.join(" · ")}
+    </span>
   );
 }
