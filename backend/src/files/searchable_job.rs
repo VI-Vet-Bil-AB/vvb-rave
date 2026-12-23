@@ -603,6 +603,8 @@ pub fn start(c: &Connection, scope: Scope, title: &str, files: Vec<i64>) -> Resu
                 tx.execute("UPDATE tag_jobs SET title = '' WHERE id = ?1", [&id]).map_err(|e| e.to_string())?;
             }
             jobs::save_plan(&tx, &id, &serde_json::to_string(&plan).map_err(|e| e.to_string())?)?;
+            // Asked to stop, and now given more: it goes on.
+            go_on(&tx, &id)?;
             id
         }
         None => {
@@ -617,6 +619,13 @@ pub fn start(c: &Connection, scope: Scope, title: &str, files: Vec<i64>) -> Resu
     };
     tx.commit().map_err(|e| e.to_string())?;
     Ok(id)
+}
+
+/// A running job asked to stop goes on after all (*Resume*, or files
+/// added, before it stopped).
+pub fn go_on(c: &Connection, id: &str) -> Result<(), String> {
+    c.execute("UPDATE tag_jobs SET cancel_requested = 0 WHERE id = ?1 AND state = 'running'", [id]).map_err(|e| e.to_string())?;
+    Ok(())
 }
 
 /// Record a round: files `from..from + n` done, ending as `counts` say.
@@ -700,6 +709,10 @@ pub async fn run(env: &Env, user: &str, job_id: &str) {
             // Files added after the last round was read: not done (it goes on).
             let more = serde_json::from_str::<Plan>(&j.plan).is_ok_and(|p| p.next < p.files.len());
             if new_state == state::DONE && more {
+                return Ok(());
+            }
+            // Stopped, then resumed (or given files) before it ended: it goes on.
+            if new_state == state::CANCELLED && !j.job.cancel_requested {
                 return Ok(());
             }
             jobs::set_state(c, &id, new_state, error.as_deref())

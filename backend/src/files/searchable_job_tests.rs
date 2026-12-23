@@ -252,3 +252,20 @@ async fn a_check_does_not_wait_behind_another_look() {
     drop(held);
     assert_eq!(check(&fx.env, USER, vec![scan]).await.unwrap()[&scan], Status::Candidate);
 }
+
+/// Files added to a job asked to stop (it has not yet): it goes on with
+/// them rather than ending cancelled with them left undone.
+#[tokio::test]
+async fn files_added_while_stopping_are_made() {
+    let fx = fixture(0, WORKER);
+    let a = fx.add(None, "a.jpg", b"photo a").await;
+    let b = fx.add(None, "b.jpg", b"photo b").await;
+    let first = fx.q(move |c| start(c, Scope::Files { ids: vec![a] }, "a.jpg", vec![a])).await;
+    let id = first.clone();
+    fx.q(move |c| jobs::request_cancel(c, &id)).await;
+    let second = fx.q(move |c| start(c, Scope::Files { ids: vec![b] }, "b.jpg", vec![b])).await;
+    assert_eq!(first, second);
+    assert!(!fx.job(&first).await.cancel_requested);
+    let v = run_to_end(&fx, &first).await;
+    assert_eq!((v.state.as_str(), v.done, v.counts.made), ("done", 2, 2));
+}

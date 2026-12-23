@@ -279,3 +279,21 @@ async fn read_the_text_again_needs_the_ocr() {
     let (status, v) = e.json("POST", "/api/files/searchable/read-again", Some(json!({ "ids": [photo] }))).await;
     assert_eq!((status, v["error"]["code"].as_str()), (StatusCode::CONFLICT, Some("FILES_NO_OCR")));
 }
+
+/// *Resume* while a job is still stopping (the files under way not done
+/// yet): it goes on to the end rather than stopping anyway.
+#[tokio::test]
+async fn resume_while_stopping_goes_on() {
+    let e = env(true);
+    for i in 0..4 {
+        e.upload(None, &format!("slow {i}.jpg"), format!("slow photo {i}").as_bytes()).await;
+    }
+    let (_, job) = e.json("POST", "/api/files/searchable/jobs", Some(json!({ "kind": "all" }))).await;
+    let id = job["id"].as_str().unwrap().to_string();
+    let (_, v) = e.json("POST", &format!("/api/files/searchable/jobs/{id}/stop"), None).await;
+    assert_eq!(v["cancel_requested"], json!(true));
+    let (status, v) = e.json("POST", &format!("/api/files/searchable/jobs/{id}/resume"), None).await;
+    assert_eq!((status, v["cancel_requested"].clone()), (StatusCode::OK, json!(false)), "{v}");
+    let job = e.ended(&id).await;
+    assert_eq!((job["state"].clone(), job["done"].clone()), (json!("done"), json!(4)), "{job}");
+}
