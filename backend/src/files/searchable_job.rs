@@ -366,9 +366,10 @@ fn probing() -> Arc<tokio::sync::Mutex<()>> {
     PROBING.with(Arc::clone)
 }
 
-/// Look at the content `sha` (`probe_searchable`) and keep what was found;
-/// `None` when the look failed, or another look (another user's check)
-/// held the worker past `until` (it is tried again on the next check).
+/// Look at the content `sha` (`probe_searchable`) and keep what was found
+/// (a look that ran out of time or crashed: not readable); `None` when the
+/// worker could not be started, or another look (another user's check)
+/// held it past `until` (it is tried again on the next check).
 async fn probe(env: &Env, user: &str, store: &Store, sha: &str, content_type: &str, until: std::time::Instant) -> Option<Look> {
     // Never queued behind looks without end: a check keeps to its budget.
     let _one = tokio::time::timeout_at(until.into(), probing().lock_owned()).await.ok()?;
@@ -377,9 +378,17 @@ async fn probe(env: &Env, user: &str, store: &Store, sha: &str, content_type: &s
         Ok(Ok(())) => Look::Scan,
         Ok(Err(why)) => Look::of_skip(&why),
         Err(OcrError::Unreadable(_)) => Look::NotReadable,
-        Err(e) => {
+        // The worker could not be started: nothing known of the file.
+        Err(e) if e.not_started() => {
             tracing::debug!(error = %e, "Files: could not look at a PDF");
             return None;
+        }
+        // Out of time, or it crashed (a quick look reads no page): a PDF
+        // that would take the OCR as long. Kept, so it is not looked at on
+        // every check; *Read the text again* forgets it.
+        Err(e) => {
+            tracing::debug!(error = %e, "Files: the quick look at a PDF failed; not offered");
+            Look::NotReadable
         }
     };
     env.maker.remember(user, sha, found).await;

@@ -74,6 +74,18 @@ pub enum OcrError {
     Busy,
 }
 
+/// How an [`OcrError::Failed`] for a worker that could not be started
+/// begins (not the file's fault: the worker binary, the system).
+pub const START_FAILED: &str = "starting the OCR worker";
+
+impl OcrError {
+    /// The worker never ran (it could not be started): says nothing about
+    /// the file.
+    pub fn not_started(&self) -> bool {
+        matches!(self, OcrError::Failed(why) if why.starts_with(START_FAILED))
+    }
+}
+
 impl std::fmt::Display for OcrError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
@@ -494,7 +506,7 @@ pub(crate) async fn run_limited(program: &Path, args: &[std::ffi::OsString], dat
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut cmd = limited_command(program, args, limits.memory_bytes, limits.timeout.as_secs() + 5);
     cmd.stdin(std::process::Stdio::piped());
-    let mut child = cmd.spawn().map_err(|e| OcrError::Failed(format!("starting the OCR worker: {e}")))?;
+    let mut child = cmd.spawn().map_err(|e| OcrError::Failed(format!("{START_FAILED}: {e}")))?;
     let mut stdin = child.stdin.take().expect("piped");
     let mut stdout = child.stdout.take().expect("piped");
     let mut stderr = child.stderr.take().expect("piped");

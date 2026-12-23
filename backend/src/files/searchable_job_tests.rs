@@ -107,9 +107,33 @@ async fn what_is_offered() {
     broken.ocr = Arc::new(Ocr::new("/bin/sh".into(), vec!["-c".into(), "exit 3".into(), "sh".into()], "/x".into(), "swe".into(), &fx.env.maker.config));
     let again = check(&broken, USER, vec![scan, typed]).await.unwrap();
     assert_eq!((again[&scan], again[&typed]), (Status::Candidate, Status::HasText));
-    // A PDF the look failed on stays unknown (asked again later).
+    // A PDF looked at by a worker that could not start stays unknown (asked again later).
     let other = fx.add(None, "other.pdf", b"%PDF-1.4 other").await;
-    assert_eq!(check(&broken, USER, vec![other]).await.unwrap()[&other], Status::Unknown);
+    let mut missing = fx.env.clone();
+    missing.ocr = Arc::new(Ocr::new("/nonexistent/worker".into(), vec![], "/x".into(), "swe".into(), &fx.env.maker.config));
+    assert_eq!(check(&missing, USER, vec![other]).await.unwrap()[&other], Status::Unknown);
+}
+
+/// A quick look that crashes or runs out of time is kept as not readable:
+/// the PDF is not looked at again on every check (each look holds the
+/// server's one look slot for up to its time limit).
+#[tokio::test]
+async fn a_look_that_crashes_or_times_out_is_kept() {
+    let fx = fixture(0, WORKER);
+    let crash = fx.add(None, "crash.pdf", b"%PDF-1.4 crash").await;
+    let mut broken = fx.env.clone();
+    broken.ocr = Arc::new(Ocr::new("/bin/sh".into(), vec!["-c".into(), "kill -SEGV $$".into(), "sh".into()], "/x".into(), "swe".into(), &fx.env.maker.config));
+    assert_eq!(check(&broken, USER, vec![crash]).await.unwrap()[&crash], Status::NotReadable);
+    // Kept: the worker that works now is not asked.
+    assert_eq!(check(&fx.env, USER, vec![crash]).await.unwrap()[&crash], Status::NotReadable);
+
+    let slow = fx.add(None, "slow.pdf", b"%PDF-1.4 slow").await;
+    let mut config = (*fx.env.maker.config).clone();
+    config.ocr_timeout_secs = 1;
+    let mut hung = fx.env.clone();
+    hung.ocr = Arc::new(Ocr::new("/bin/sh".into(), vec!["-c".into(), "cat >/dev/null; sleep 30".into(), "sh".into()], "/x".into(), "swe".into(), &config));
+    assert_eq!(check(&hung, USER, vec![slow]).await.unwrap()[&slow], Status::NotReadable);
+    assert_eq!(check(&fx.env, USER, vec![slow]).await.unwrap()[&slow], Status::NotReadable);
 }
 
 #[test]
