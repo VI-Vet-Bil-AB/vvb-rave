@@ -468,3 +468,18 @@ fn strong_details_are_written_for_any_file_and_weak_ones_only_kept() {
     let left: i64 = c.query_row("SELECT COUNT(*) FROM user_meta WHERE key LIKE 'files.payment_found.%'", [], |r| r.get(0)).unwrap();
     assert_eq!(left, 0);
 }
+
+#[test]
+fn a_header_rows_values_shifted_by_a_word_before_them() {
+    // OCR'd text (single spaces, as Paperless-ngx keeps it): the value line
+    // starts with a word the header row doesn't have, so every value stands
+    // right of its label. Each label reaches to the next label on its row.
+    let text = "OCR/Fakturanummer Förfallodag Belopp att betala\nFaktura 1234567890128 2026-12-31 136,00 SEK\n";
+    let got = text::labelled(text, today());
+    assert_eq!(got.reference, Some(ocr("1234567890128")));
+    assert_eq!(got.due_date, NaiveDate::from_ymd_opt(2026, 12, 31));
+    assert_eq!(got.amount, Some(sek(136.0)));
+    // A label alone on its row keeps to its own column.
+    let alone = text::labelled("Förfallodatum\nFaktura 2026-12-31\n", today());
+    assert_eq!(alone.due_date, NaiveDate::from_ymd_opt(2026, 12, 31), "within the column reach");
+}
