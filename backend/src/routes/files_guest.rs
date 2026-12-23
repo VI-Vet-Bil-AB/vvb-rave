@@ -242,6 +242,12 @@ pub struct FileQuery {
     /// `thumb`: the etag the list gave (the answer may then be cached for good).
     #[serde(default)]
     pub v: Option<String>,
+    /// The account the web app's links name (`apiLinkUrl`: an `<img>`, the
+    /// viewer and downloads send no headers), read by the session check
+    /// (`auth::middleware`), not here. Listed, as unknown fields are refused:
+    /// without it every preview, thumbnail and zip link was a 400.
+    #[serde(default, rename = "account_id")]
+    _account_id: Option<String>,
 }
 
 /// A custom field's value as the recipient sees it.
@@ -547,6 +553,9 @@ pub struct ZipQuery {
     /// `1`: say what the zip would hold, as JSON, instead.
     #[serde(default)]
     pub check: Option<u8>,
+    /// The account a link names, as in [`FileQuery`].
+    #[serde(default, rename = "account_id")]
+    _account_id: Option<String>,
 }
 
 /// One file of a zip: its place in it, and its blob.
