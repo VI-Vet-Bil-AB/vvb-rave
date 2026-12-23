@@ -725,6 +725,19 @@ fn mapping_helpers() {
     assert_eq!(pa::base_of(" https://p.example.com/api/ "), "https://p.example.com");
 }
 
+#[test]
+fn a_views_free_text_never_reads_as_a_search_operator() {
+    let lists = Lists::default();
+    let view = |text: &str| json!({"name": "v", "filter_rules": [{"rule_type": 20, "value": text}]});
+    assert_eq!(pp::view_query(&view("power bill"), &lists).unwrap(), "power bill");
+    assert_eq!(pp::view_query(&view("-draft"), &lists).unwrap(), "-draft", "a minus is text there");
+    // Quotes do not keep these text in the Files search: left out instead.
+    for text in ["in:trash", "tag:Secret", "amount>100", "power in:trash", "\"quoted\""] {
+        assert_eq!(pp::view_query(&view(text), &lists).unwrap_err(), "rule 20", "{text}");
+    }
+    assert!(pp::view_query(&json!({"name": "v", "filter_rules": [{"rule_type": 19, "value": "sort:name"}]}), &lists).is_err());
+}
+
 /// V159 rebuilds the Files import tables (kind `paperless`) without losing
 /// earlier Drive and Takeout imports or their ledgers.
 #[test]

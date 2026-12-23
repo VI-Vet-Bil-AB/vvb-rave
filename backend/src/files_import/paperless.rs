@@ -470,6 +470,18 @@ fn quoted(v: &str) -> Option<String> {
     (!v.is_empty() && !v.contains('"')).then(|| if v.contains(char::is_whitespace) { format!("\"{v}\"") } else { v.to_string() })
 }
 
+/// Free text of a saved view as Files search words (`None`: a word the
+/// search would read as an operator, `tag:x`, `in:trash`, `amount>5`:
+/// quotes do not keep it text there).
+fn free_text(v: &str) -> Option<String> {
+    let words: Vec<&str> = v.split_whitespace().collect();
+    let plain = |w: &&str| {
+        let q = crate::files::query::parse(w);
+        q.words == [w.to_lowercase()] && q == crate::files::query::FileQuery { words: q.words.clone(), ..Default::default() }
+    };
+    (!words.is_empty() && words.iter().all(plain)).then(|| words.join(" "))
+}
+
 /// A saved view's filters as a Files search, or the filter that cannot be said.
 pub fn view_query(view: &Value, lists: &Lists) -> Result<String, String> {
     let rules = view["filter_rules"].as_array().cloned().unwrap_or_default();
@@ -487,7 +499,7 @@ pub fn view_query(view: &Value, lists: &Lists) -> Result<String, String> {
         let part = match t {
             0 => quoted(&raw).map(|v| format!("name:{v}")),
             1 => quoted(&raw).map(|v| format!("content:{v}")),
-            19 | 20 => quoted(&raw),
+            19 | 20 => free_text(&raw),
             2 => raw.trim().parse::<i64>().ok().map(|n| format!("asn:{n}")),
             3 => name_in(&lists.correspondents).map(|v| format!("correspondent:{v}")),
             26 if count(26) == 1 => name_in(&lists.correspondents).map(|v| format!("correspondent:{v}")),
