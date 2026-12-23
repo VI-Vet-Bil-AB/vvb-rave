@@ -9542,6 +9542,7 @@ mod caldav;
 mod files_import;
 mod files_share;
 mod files_external;
+mod files_external_digest;
 mod notebook;
 mod notebook_capture;
 
