@@ -134,6 +134,13 @@ of your own for `files.example.com` forwarding to `127.0.0.1:3012`. Rave's own p
 the VPN. That port serves only their page, sign-in and the files shared with them; every other
 route of Rave is absent there.
 
+Their sign-in limits and wrong-password lockouts go by the client's address. Behind a proxy that
+is the proxy's own address unless it is in `TRUSTED_PROXIES` (and the proxy sends
+`X-Forwarded-For`, or a header named in `CLIENT_IP_HEADER`): without that, everyone reaching
+the port counts as one address, so a stranger's wrong passwords lock the bookkeeper out too. List
+only the proxy's own address there (with NetBird, the address its proxy connects from), not a
+whole range: every address listed may claim any client address, on Rave's own port as well.
+
 ## WireGuard or the router's VPN
 
 Plain WireGuard, or the VPN server many routers have, gives the phone access to your network. It
