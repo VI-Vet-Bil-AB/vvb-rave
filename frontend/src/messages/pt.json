@@ -7225,6 +7225,7 @@
     "savedTo": "{name} salvo em Arquivos",
     "show": "Mostrar",
     "removeTag": "Remover o marcador {tag}",
+    "filterTag": "Mostrar todos os arquivos com a etiqueta {tag}",
     "inheritedTag": "{tag} (marcador da mensagem)",
     "inheritedTags": "Marcadores da mensagem",
     "actionsFor": "Ações para {name}",
@@ -7808,7 +7809,9 @@
       "bulkDone": "{count, plural, one {# arquivo atualizado} other {# arquivos atualizados}}",
       "keep": "Manter",
       "clear": "Limpar",
-      "apply": "Aplicar"
+      "apply": "Aplicar",
+      "filterCorrespondent": "Mostrar todos os arquivos de {name}",
+      "filterType": "Mostrar todos os arquivos do tipo {name}"
     },
     "external": {
       "title": "Compartilhar com alguém fora do Rave",

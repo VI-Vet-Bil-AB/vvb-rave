@@ -7225,6 +7225,7 @@
     "savedTo": "{name} in Dateien gespeichert",
     "show": "Anzeigen",
     "removeTag": "Tag {tag} entfernen",
+    "filterTag": "Alle Dateien mit dem Tag {tag} zeigen",
     "inheritedTag": "{tag} (Tag der Nachricht)",
     "inheritedTags": "Tags der Nachricht",
     "actionsFor": "Aktionen für {name}",
@@ -7808,7 +7809,9 @@
       "bulkDone": "{count, plural, one {# Datei} other {# Dateien}} aktualisiert",
       "keep": "Beibehalten",
       "clear": "Leeren",
-      "apply": "Anwenden"
+      "apply": "Anwenden",
+      "filterCorrespondent": "Alle Dateien von {name} zeigen",
+      "filterType": "Alle Dateien vom Typ {name} zeigen"
     },
     "external": {
       "title": "Mit jemandem außerhalb von Rave teilen",

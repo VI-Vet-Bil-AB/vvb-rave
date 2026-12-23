@@ -7225,6 +7225,7 @@
     "savedTo": "{name} сохранён в Файлы",
     "show": "Показать",
     "removeTag": "Убрать метку {tag}",
+    "filterTag": "Показать все файлы с тегом {tag}",
     "inheritedTag": "{tag} (метка письма)",
     "inheritedTags": "Метки письма",
     "actionsFor": "Действия для {name}",
@@ -7808,7 +7809,9 @@
       "bulkDone": "Обновлено: {count, plural, one {# файл} few {# файла} many {# файлов} other {# файла}}",
       "keep": "Не менять",
       "clear": "Очистить",
-      "apply": "Применить"
+      "apply": "Применить",
+      "filterCorrespondent": "Показать все файлы от {name}",
+      "filterType": "Показать все файлы типа «{name}»"
     },
     "external": {
       "title": "Поделиться с человеком вне Rave",

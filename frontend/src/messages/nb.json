@@ -7225,6 +7225,7 @@
     "savedTo": "{name} lagret i Filer",
     "show": "Vis",
     "removeTag": "Fjern etiketten {tag}",
+    "filterTag": "Vis alle filer med taggen {tag}",
     "inheritedTag": "{tag} (meldingens etikett)",
     "inheritedTags": "Meldingens etiketter",
     "actionsFor": "Handlinger for {name}",
@@ -7808,7 +7809,9 @@
       "bulkDone": "{count, plural, one {# fil} other {# filer}} oppdatert",
       "keep": "Behold",
       "clear": "Tøm",
-      "apply": "Bruk"
+      "apply": "Bruk",
+      "filterCorrespondent": "Vis alle filer fra {name}",
+      "filterType": "Vis alle filer av typen {name}"
     },
     "external": {
       "title": "Del med noen utenfor Rave",

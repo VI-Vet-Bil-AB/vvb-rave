@@ -24,6 +24,7 @@ import type { FileEntry, FileVersionEntry } from "@/types/files";
 import { RetentionSection } from "./FolderRetention";
 import { DocumentSection } from "./DocumentSection";
 import { DetailsNavBar, type FileNav } from "./DetailsNav";
+import { tagTerm } from "./filterQuery";
 import { FileTags, FileTypeIcon, TagMenu, fileSize, useFileTypeLabel } from "./parts";
 import { useReadAgainAction, useStartSearchableJob } from "./MakeSearchable";
 
@@ -154,9 +155,22 @@ function VersionRow({ file, v }: { file: FileEntry; v: FileVersionEntry }) {
  * dates, where it is, its tags, where it came from (a mail, linked) and its
  * versions, each to download, pin or make current again; a conflict
  * version (saved from an older one) is marked. With `nav`, the previous and
- * next file of the list are a click (or `k`, `j`) away.
+ * next file of the list are a click (or `k`, `j`) away; with `onFilter`, a
+ * click on a tag, the correspondent or the type searches Files for it.
  */
-export function FileDetails({ id, onClose, className, nav = null }: { id: number; onClose?: () => void; className?: string; nav?: FileNav | null }) {
+export function FileDetails({
+  id,
+  onClose,
+  className,
+  nav = null,
+  onFilter,
+}: {
+  id: number;
+  onClose?: () => void;
+  className?: string;
+  nav?: FileNav | null;
+  onFilter?: (query: string) => void;
+}) {
   const t = useTranslations("files.details");
   const tf = useTranslations("files");
   const tc = useTranslations("common");
@@ -229,7 +243,7 @@ export function FileDetails({ id, onClose, className, nav = null }: { id: number
         <section>
           <h3 className="mb-1.5 text-xs font-medium uppercase tracking-wide text-muted-foreground">{t("tags")}</h3>
           <div className="flex flex-wrap items-center gap-1">
-            <FileTags tags={file.tags} onRemove={(x) => tag.mutate({ ids: [file.id], tagId: x.id, on: false })} />
+            <FileTags tags={file.tags} onRemove={(x) => tag.mutate({ ids: [file.id], tagId: x.id, on: false })} onPick={onFilter && ((x) => onFilter(tagTerm(x)))} />
             <TagMenu
               area="files"
               applied={applied}
@@ -243,7 +257,7 @@ export function FileDetails({ id, onClose, className, nav = null }: { id: number
             />
           </div>
         </section>
-        {file.kind === "file" && file.trashed_at === null && <DocumentSection fileId={file.id} />}
+        {file.kind === "file" && file.trashed_at === null && <DocumentSection fileId={file.id} onFilter={onFilter} />}
         {file.kind === "file" && (
           <section>
             <div className="mb-1 flex items-center justify-between gap-2">

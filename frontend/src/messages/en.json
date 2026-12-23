@@ -7225,6 +7225,7 @@
     "savedTo": "{name} saved to Files",
     "show": "Show",
     "removeTag": "Remove the tag {tag}",
+    "filterTag": "Show all files tagged {tag}",
     "inheritedTag": "{tag} (the message's tag)",
     "inheritedTags": "Tags of the message",
     "actionsFor": "Actions for {name}",
@@ -7808,7 +7809,9 @@
       "bulkDone": "{count, plural, one {# file} other {# files}} updated",
       "keep": "Keep as is",
       "clear": "Clear",
-      "apply": "Apply"
+      "apply": "Apply",
+      "filterCorrespondent": "Show all files from {name}",
+      "filterType": "Show all files of the type {name}"
     },
     "external": {
       "title": "Share with someone outside Rave",

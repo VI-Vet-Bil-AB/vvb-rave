@@ -532,6 +532,15 @@ export function FilesPanel() {
     setSelected((s) => (s.size === 1 && s.has(id) ? s : new Set([id])));
     requestAnimationFrame(() => document.querySelector(`[data-file-id="${id}"]`)?.scrollIntoView?.({ block: "nearest" }));
   };
+  /**
+   * A tag, correspondent or document type clicked: the Files search for it,
+   * over all of My files (the folder's `in:` is not kept: "all invoices from
+   * them", wherever they were filed).
+   */
+  const filterBy = (query: string) => {
+    setDetailsId(null);
+    goTo({ kind: "search", query });
+  };
   // Previous and next in the details: the list's files in its order.
   const nav = useFileNav({
     items: virtual ? [] : items,
@@ -667,6 +676,7 @@ export function FilesPanel() {
         dropOnFolders={place.kind === "folder"}
         onMoveInto={inTrash ? undefined : moveInto}
         menuFor={menuFor}
+        onFilter={filterBy}
       />
     );
   };
@@ -913,7 +923,7 @@ export function FilesPanel() {
       {(detailsFor !== null || (showDetails && !isMobile && !virtual)) && <ResizeHandle reverse getSize={getDetailWidth} setSize={resizeDetail} />}
       {detailsFor !== null && (
         <aside className="shrink-0 border-l border-border" style={{ width: detailWidth }} aria-label={t("details.title")}>
-          <FileDetails key={detailsFor} id={detailsFor} onClose={() => setShowDetails(false)} className="h-full" nav={nav} />
+          <FileDetails key={detailsFor} id={detailsFor} onClose={() => setShowDetails(false)} className="h-full" nav={nav} onFilter={filterBy} />
         </aside>
       )}
       {showDetails && !isMobile && detailsFor === null && !virtual && (
@@ -931,7 +941,7 @@ export function FilesPanel() {
       )}
       {isMobile && detailsId !== null && (
         <Sheet open onClose={() => setDetailsId(null)} title={t("details.title")} testId="file-details-sheet" className="max-h-[85dvh]">
-          <FileDetails key={detailsId} id={detailsId} nav={nav} />
+          <FileDetails key={detailsId} id={detailsId} nav={nav} onFilter={filterBy} />
         </Sheet>
       )}
       {preview && (

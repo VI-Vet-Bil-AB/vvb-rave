@@ -409,6 +409,13 @@ their name and text. All of it is per user and optional.
   type, correspondent or date (or clear them) on all of them.
 - **Columns**: when a folder has files with document fields, the list shows *Date*,
   *Correspondent* and *Document type* as far as its width allows (not on phones).
+- **Click to search**: the filter button beside the correspondent and the document type in
+  *Details*, a correspondent or type in the list's columns, and a tag in *Details* or on a row
+  search Files for it (`correspondent:"Example Energy"`, `doctype:Invoice`, `tag:"To review"`,
+  quoted when the value has spaces), as Paperless' filter buttons do. The search covers all of
+  My files, not only the folder you were in: "everything from this sender" is what such a click
+  is for, wherever the files were filed; add `in:` in the search field to narrow it to a folder.
+  A correspondent's search matches a part of the name, so similar names come too.
 - **Search**: `correspondent:Example` (part of the name), `type:invoice` (a document type when
   it is not one of the file kinds; `doctype:` always means the document type), `asn:42`,
   `field:"Invoice number":2026-17`, `field:Paid:yes`, `field:Status` (has the field),

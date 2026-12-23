@@ -7225,6 +7225,7 @@
     "savedTo": "{name} gemt i Filer",
     "show": "Vis",
     "removeTag": "Fjern etiketten {tag}",
+    "filterTag": "Vis alle filer med tagget {tag}",
     "inheritedTag": "{tag} (beskedens etiket)",
     "inheritedTags": "Beskedens etiketter",
     "actionsFor": "Handlinger for {name}",
@@ -7808,7 +7809,9 @@
       "bulkDone": "{count, plural, one {# fil} other {# filer}} opdateret",
       "keep": "Behold",
       "clear": "Ryd",
-      "apply": "Anvend"
+      "apply": "Anvend",
+      "filterCorrespondent": "Vis alle filer fra {name}",
+      "filterType": "Vis alle filer af typen {name}"
     },
     "external": {
       "title": "Del med en person uden for Rave",

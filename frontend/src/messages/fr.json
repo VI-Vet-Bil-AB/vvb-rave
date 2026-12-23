@@ -7225,6 +7225,7 @@
     "savedTo": "{name} enregistré dans Fichiers",
     "show": "Afficher",
     "removeTag": "Retirer l’étiquette {tag}",
+    "filterTag": "Afficher tous les fichiers avec l’étiquette {tag}",
     "inheritedTag": "{tag} (étiquette du message)",
     "inheritedTags": "Étiquettes du message",
     "actionsFor": "Actions pour {name}",
@@ -7808,7 +7809,9 @@
       "bulkDone": "{count, plural, one {# fichier mis à jour} other {# fichiers mis à jour}}",
       "keep": "Ne pas changer",
       "clear": "Effacer",
-      "apply": "Appliquer"
+      "apply": "Appliquer",
+      "filterCorrespondent": "Afficher tous les fichiers de {name}",
+      "filterType": "Afficher tous les fichiers du type {name}"
     },
     "external": {
       "title": "Partager avec une personne hors de Rave",

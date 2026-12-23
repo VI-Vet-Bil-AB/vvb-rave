@@ -7225,6 +7225,7 @@
     "savedTo": "{name} sparad i Filer",
     "show": "Visa",
     "removeTag": "Ta bort taggen {tag}",
+    "filterTag": "Visa alla filer med taggen {tag}",
     "inheritedTag": "{tag} (meddelandets tagg)",
     "inheritedTags": "Meddelandets taggar",
     "actionsFor": "Åtgärder för {name}",
@@ -7808,7 +7809,9 @@
       "bulkDone": "{count, plural, one {# fil} other {# filer}} uppdaterade",
       "keep": "Behåll",
       "clear": "Rensa",
-      "apply": "Verkställ"
+      "apply": "Verkställ",
+      "filterCorrespondent": "Visa alla filer från {name}",
+      "filterType": "Visa alla filer av typen {name}"
     },
     "external": {
       "title": "Dela med någon utanför Rave",

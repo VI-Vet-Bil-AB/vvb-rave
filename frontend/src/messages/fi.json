@@ -7225,6 +7225,7 @@
     "savedTo": "{name} tallennettu Tiedostoihin",
     "show": "Näytä",
     "removeTag": "Poista tunniste {tag}",
+    "filterTag": "Näytä kaikki tiedostot, joilla on tunniste {tag}",
     "inheritedTag": "{tag} (viestin tunniste)",
     "inheritedTags": "Viestin tunnisteet",
     "actionsFor": "Toiminnot: {name}",
@@ -7808,7 +7809,9 @@
       "bulkDone": "{count, plural, one {# tiedosto päivitetty} other {# tiedostoa päivitetty}}",
       "keep": "Pidä ennallaan",
       "clear": "Tyhjennä",
-      "apply": "Käytä"
+      "apply": "Käytä",
+      "filterCorrespondent": "Näytä kaikki tiedostot lähettäjältä {name}",
+      "filterType": "Näytä kaikki tiedostot, joiden tyyppi on {name}"
     },
     "external": {
       "title": "Jaa jollekulle Raven ulkopuolelle",
