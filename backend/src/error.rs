@@ -299,6 +299,9 @@ pub mod codes {
     /// Snooze, mute and follow-up reminders are for the member's own mail,
     /// not a shared mailbox's.
     pub const SHARED_MAILBOX_PERSONAL: &str = "SHARED_MAILBOX_PERSONAL";
+    /// The shared mailbox has no Archive or Trash folder to move its mail
+    /// to (`detail`: `archive` or `trash`); the member's own are not used.
+    pub const SHARED_MAILBOX_NO_FOLDER: &str = "SHARED_MAILBOX_NO_FOLDER";
 
     // Connecting to the mail server (see `ConnectError::code`)
     pub const SERVER_UNREACHABLE: &str = "SERVER_UNREACHABLE";

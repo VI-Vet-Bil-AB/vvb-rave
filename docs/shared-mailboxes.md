@@ -51,7 +51,10 @@ get no menus or drag and drop there.
   whose access changes to *Can view* while mail waits in the outbox cannot send it any more.
 - **Search** finds messages in the shared mailbox too. Every member has their own index.
 - **Notifications** for new mail in the shared Inbox come as push notifications (like your own
-  Inbox, within about 30 s); the unread badge counts only your own mail.
+  Inbox, within about 30 s); the unread badge counts only your own mail. Their *Archive* and
+  *Delete* buttons move the mail to the shared mailbox's own Archive or Trash (never yours), and
+  say they could not when it has none; *Reply* in the Android app's notification is refused
+  for it (the app says it could not; answer in Rave, from the mailbox's address).
 - Snooze, mute, follow-up reminders, filters, filter suggestions and *Empty trash
   automatically* apply only to your own mailbox. AI agents (MCP) and webhooks do not see shared
   mailboxes, and addresses in them are not suggested as your own contacts.

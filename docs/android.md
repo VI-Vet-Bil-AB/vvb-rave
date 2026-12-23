@@ -89,6 +89,8 @@ The app's notifications have buttons that act without opening Rave (#170):
   zone), from the identity the web would pick, through the Outbox after the undo-send delay; it
   also marks the mail read. Mail in a shared mailbox's folder cannot be answered this way (the
   server refuses it and the app says it could not; answer it in Rave).
+  *Archive* and *Delete* on mail in a shared mailbox use that mailbox's own Archive and Trash,
+  never the member's; when the mailbox has none the server refuses (`SHARED_MAILBOX_NO_FOLDER`).
 - **Chat**: *Reply* (shown in the conversation as yours once sent) and *Mark as read* (up to that
   message).
 - **Calendar**: *Snooze 10 min* hides the reminder and shows it again on the phone ten minutes

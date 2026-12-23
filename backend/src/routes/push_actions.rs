@@ -17,6 +17,7 @@ use crate::error::AppError;
 use crate::mcp::reply_identity::{ReplyAccount, extract_header, reply_identity_id};
 use crate::routes::AppServices;
 use crate::send::SendRequest;
+use crate::shared_mailbox::Kind;
 
 /// Most mails one action takes: a push stands for at most 20 new ones, the
 /// app's notification lists a few pushes.
@@ -49,7 +50,9 @@ pub struct MailActionBody {
 
 /// `POST /api/push/actions/mail {action, folder, uids}` → `{status, done,
 /// failed_uids}`: a mail notification's Mark as read, Archive or Delete.
-/// Mail already in the archive (Archive) is left where it is.
+/// Mail already in the archive (Archive) is left where it is. Mail in a
+/// shared mailbox goes to that mailbox's Archive or Trash
+/// ([`special_folder`]).
 pub async fn mail(
     Extension(session): Extension<SessionState>,
     services: AppServices,
@@ -66,19 +69,27 @@ pub async fn mail(
     let answer = match b.action {
         MailAction::Read => crate::messages::set_flags(&session, &services, &folder, uids, vec!["\\Seen".to_string()], true).await?,
         MailAction::Archive => {
-            let folders = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, db::folders::get_all_folders)
-                .await
-                .map_err(AppError::InternalError)?;
-            let archive = crate::tag_jobs::find_archive(&folders).ok_or_else(|| AppError::NotFound("There is no archive folder".to_string()))?;
+            let archive = match special_folder(&session, &services, &folder, Kind::Archive).await? {
+                Some(f) => f,
+                None => {
+                    let folders = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, db::folders::get_all_folders)
+                        .await
+                        .map_err(AppError::InternalError)?;
+                    crate::tag_jobs::find_archive(&folders).ok_or_else(|| AppError::NotFound("There is no archive folder".to_string()))?
+                }
+            };
             if archive == folder {
                 return Ok(Json(serde_json::json!({ "status": "ok", "done": 0, "failed_uids": [] })).into_response());
             }
             crate::messages::move_messages(&session, &services, &folder, &archive, uids).await?
         }
         MailAction::Trash => {
-            let trash = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, |c| Ok(crate::filters::trash_folder(c)))
-                .await
-                .map_err(AppError::InternalError)?;
+            let trash = match special_folder(&session, &services, &folder, Kind::Trash).await? {
+                Some(f) => f,
+                None => db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, |c| Ok(crate::filters::trash_folder(c)))
+                    .await
+                    .map_err(AppError::InternalError)?,
+            };
             if trash == folder {
                 return Err(AppError::BadRequest("The mail is in the trash already".to_string()));
             }
@@ -87,6 +98,24 @@ pub async fn mail(
     };
     let done = asked.saturating_sub(answer.failed_uids.len());
     Ok(Json(serde_json::json!({ "status": "ok", "done": done, "failed_uids": answer.failed_uids })).into_response())
+}
+
+/// For mail in a shared mailbox, that mailbox's own Archive or Trash (as
+/// the member names it), never the member's own: its mail stays in it.
+/// None for a personal folder. A shared mailbox without the folder is
+/// refused (404 `SHARED_MAILBOX_NO_FOLDER`).
+async fn special_folder(session: &SessionState, services: &AppServices, folder: &str, kind: Kind) -> Result<Option<String>, AppError> {
+    let Some(root) = crate::shared_mailbox::names::root_of(folder) else { return Ok(None) };
+    let wanted = root.special(kind);
+    let folders = db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, db::folders::get_all_folders)
+        .await
+        .map_err(AppError::InternalError)?;
+    if !folders.iter().any(|f| f.name == wanted) {
+        return Err(AppError::NotFound(format!("The shared mailbox has no {} folder", kind.folder()))
+            .with_code(crate::error::codes::SHARED_MAILBOX_NO_FOLDER)
+            .with_detail(kind.as_str()));
+    }
+    Ok(Some(wanted))
 }
 
 #[derive(Debug, Deserialize)]
