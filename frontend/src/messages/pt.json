@@ -818,7 +818,33 @@
       "signInNotHttps": "{name} não é https (http só para localhost)",
       "signInNoHost": "{name} não tem host (RAVE_DOMAIN está vazio?)",
       "files": "Arquivos",
-      "filesDescription": "{files} arquivos com {versions} versões; {trash} na lixeira. As versões e a lixeira contam para a cota."
+      "filesDescription": "{files} arquivos com {versions} versões; {trash} na lixeira. As versões e a lixeira contam para a cota.",
+      "editors": "Editores de documentos",
+      "editorsSetup": "Editar em Arquivos",
+      "editorsBadgeOn": "Funcionando",
+      "editorsBadgeOff": "Desativados",
+      "editorsBadgeProblem": "Verifique a configuração",
+      "editorsBadgeRefused": "Recusado",
+      "editorsOffDetail": "Arquivos não oferece Editar. Para ativar os editores, dê a eles um endereço próprio (OFFICE_EDITOR_URL): RAVE_EDITORS=on na imagem tudo em um, rave-admin editors enable na instalação LXC ou a imagem rave-office ao lado do Rave.",
+      "editorsNoFilesDetail": "OFFICE_EDITOR_URL está definido ({url}), mas Arquivos está desativado (FILES_ENABLED), então não há nada para editar.",
+      "editorsRefusedDetail": "OFFICE_EDITOR_URL não é usado: {reason}.",
+      "editorsOnDetail": "Arquivos oferece Editar e abre os editores em {url}, um endereço próprio.",
+      "editorsServer": "Do servidor do Rave",
+      "editorsServerOk": "Os editores respondem lá. Só estas páginas podem exibi-los: {origins}.",
+      "editorsServerOkNoFrame": "Os editores respondem lá.",
+      "editorsServerStatus": "O endereço responde HTTP {status}, não os editores: ele leva à porta dos editores?",
+      "editorsServerFailed": "Sem resposta ({error}). Pode estar tudo bem se só os seus navegadores alcançam o endereço (um proxy ou DNS que o servidor do Rave não usa): o que vale é a verificação a partir deste navegador.",
+      "editorsBrowser": "Deste navegador",
+      "editorsBrowserChecking": "Verificando…",
+      "editorsBrowserOk": "Este navegador alcança os editores, e eles permitem que esta página os exiba.",
+      "editorsBrowserFailed": "Sem resposta em 10 segundos. Ou este navegador não alcança {url} (DNS, o proxy, uma porta não publicada ou bloqueada), ou os editores não permitem que esta página ({origin}) os exiba (RAVE_ORIGIN onde os editores rodam).",
+      "editorsBrowserMixed": "O Rave usa https e os editores http simples: os navegadores bloqueiam uma página http dentro de uma https. Dê também um endereço https aos editores.",
+      "editorsBrowserNotAllowed": "Sem resposta: os editores só permitem que {origins} os exiba, não esta página ({origin}). Adicione este endereço a RAVE_ORIGIN onde os editores rodam.",
+      "editorsBrowserNoProbe": "A imagem dos editores é mais antiga e não tem página de verificação: abra um documento em Arquivos para testá-los.",
+      "editorsCheckAgain": "Verificar de novo",
+      "editorsAnswers": "Responde",
+      "editorsNoAnswer": "Sem resposta",
+      "editorsNotChecked": "Não verificado"
     },
     "sessions": {
       "title": "Sessões",
@@ -3650,6 +3676,8 @@
         "yes": "Sim",
         "no": "Não",
         "stop": "Parar aqui: as regras seguintes não se aplicam a um arquivo que atendeu a esta",
+        "ruleMissing": "Aponta para algo que já não existe",
+        "ruleMissingHint": "Esta regra indica uma pasta, tipo de documento, correspondente, etiqueta ou campo (ou uma opção de um campo) que já não existe. Essa parte é ignorada quando a regra é executada; edite a regra para escolher outra coisa, ou desative-a.",
         "kinds": {
           "string": "Texto",
           "number": "Número",
@@ -3717,7 +3745,8 @@
         "invitations": "Convites",
         "calendarMail": "Respostas do calendário",
         "newAccess": "Novo acesso",
-        "fileRetention": "Bloqueio de retenção"
+        "fileRetention": "Bloqueio de retenção",
+        "docRules": "Regras de documentos"
       },
       "triggers": {
         "auto": "automático",
@@ -3783,7 +3812,8 @@
         "retentionSet": "Manter arquivos por {years, plural, one {# ano} other {# anos}}",
         "retentionChanged": "De {from} para {to} anos",
         "retentionOff": "Desativado (eram {from} anos)",
-        "retentionLifted": "Removido por um administrador (eram {from} anos)"
+        "retentionLifted": "Removido por um administrador (eram {from} anos)",
+        "docRulesSkipped": "{count, plural, one {# ação ignorada} other {# ações ignoradas}}: {rules}"
       },
       "retention": {
         "title": "Histórico",
@@ -3929,7 +3959,10 @@
     "noReplyIn": "Sem resposta em {days, plural, one {# dia} other {# dias}}",
     "muted": "Silenciada",
     "mutedHint": "Silenciada: as novas respostas saltam a caixa de entrada",
-    "followUpWaiting": "Lembrete {time} se não houver resposta"
+    "followUpWaiting": "Lembrete {time} se não houver resposta",
+    "circleHint": "Toque no círculo para selecionar",
+    "circleHintHold": "Toque no círculo ou mantenha premido para selecionar",
+    "circleHintHide": "Ocultar a dica"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Excluir esta mensagem permanentemente? Não é possível desfazer.} other {Excluir estas # mensagens permanentemente? Não é possível desfazer.}}",
@@ -7664,6 +7697,7 @@
       "none": "Nenhum",
       "asn": "ASN",
       "asnHint": "Número de arquivo: o número na cópia em papel",
+      "asnInvalid": "O ASN é um número inteiro a partir de 1.",
       "nextAsn": "Próximo número livre",
       "addField": "Adicionar campo",
       "removeField": "Remover {name}",

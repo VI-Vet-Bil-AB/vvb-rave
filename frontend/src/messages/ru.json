@@ -818,7 +818,33 @@
       "signInNotHttps": "{name} не https (http только для localhost)",
       "signInNoHost": "в {name} нет хоста (RAVE_DOMAIN пуст?)",
       "files": "Файлы",
-      "filesDescription": "Файлов: {files}, версий: {versions}; в корзине: {trash}. Версии и корзина учитываются в квоте."
+      "filesDescription": "Файлов: {files}, версий: {versions}; в корзине: {trash}. Версии и корзина учитываются в квоте.",
+      "editors": "Редакторы документов",
+      "editorsSetup": "Правка в Файлах",
+      "editorsBadgeOn": "Работает",
+      "editorsBadgeOff": "Выключены",
+      "editorsBadgeProblem": "Проверьте настройку",
+      "editorsBadgeRefused": "Отклонено",
+      "editorsOffDetail": "В Файлах нет кнопки «Изменить». Чтобы включить редакторы, дайте им собственный адрес (OFFICE_EDITOR_URL): RAVE_EDITORS=on в образе «всё в одном», rave-admin editors enable в установке LXC или образ rave-office рядом с Rave.",
+      "editorsNoFilesDetail": "OFFICE_EDITOR_URL задан ({url}), но Файлы выключены (FILES_ENABLED), так что редактировать нечего.",
+      "editorsRefusedDetail": "OFFICE_EDITOR_URL не используется: {reason}.",
+      "editorsOnDetail": "Файлы предлагают «Изменить» и открывают редакторы с адреса {url}, у которого собственный origin.",
+      "editorsServer": "С сервера Rave",
+      "editorsServerOk": "Редакторы там отвечают. Показывать их могут только эти страницы: {origins}.",
+      "editorsServerOkNoFrame": "Редакторы там отвечают.",
+      "editorsServerStatus": "Адрес отвечает HTTP {status}, а не редакторы: ведёт ли он на порт редакторов?",
+      "editorsServerFailed": "Нет ответа ({error}). Это может быть нормально, если адрес доступен только вашим браузерам (прокси или DNS, которые сервер Rave не использует): важна проверка из этого браузера.",
+      "editorsBrowser": "Из этого браузера",
+      "editorsBrowserChecking": "Проверка…",
+      "editorsBrowserOk": "Этот браузер достигает редакторов, и они разрешают этой странице показывать их.",
+      "editorsBrowserFailed": "Нет ответа за 10 секунд. Либо этот браузер не достигает {url} (DNS, прокси, неопубликованный или заблокированный порт), либо редакторы не разрешают этой странице ({origin}) показывать их (RAVE_ORIGIN там, где работают редакторы).",
+      "editorsBrowserMixed": "Rave работает по https, а редакторы — по обычному http: браузеры блокируют http-страницу внутри https. Дайте редакторам тоже адрес https.",
+      "editorsBrowserNotAllowed": "Нет ответа: редакторы разрешают показывать их только {origins}, а не этой странице ({origin}). Добавьте этот адрес в RAVE_ORIGIN там, где работают редакторы.",
+      "editorsBrowserNoProbe": "Образ редакторов старее и не содержит страницы проверки: откройте документ в Файлах, чтобы попробовать их.",
+      "editorsCheckAgain": "Проверить снова",
+      "editorsAnswers": "Отвечает",
+      "editorsNoAnswer": "Нет ответа",
+      "editorsNotChecked": "Не проверено"
     },
     "sessions": {
       "title": "Сеансы",
@@ -3650,6 +3676,8 @@
         "yes": "Да",
         "no": "Нет",
         "stop": "Остановиться: следующие правила не применяются к файлу, подошедшему под это",
+        "ruleMissing": "Ссылается на то, чего больше нет",
+        "ruleMissingHint": "Это правило указывает на папку, тип документа, корреспондента, метку или поле (или вариант поля), которых больше нет. Эта часть пропускается при выполнении правила; измените правило и выберите другое или отключите его.",
         "kinds": {
           "string": "Текст",
           "number": "Число",
@@ -3717,7 +3745,8 @@
         "invitations": "Приглашения",
         "calendarMail": "Ответы календаря",
         "newAccess": "Новый доступ",
-        "fileRetention": "Блокировка хранения"
+        "fileRetention": "Блокировка хранения",
+        "docRules": "Правила документов"
       },
       "triggers": {
         "auto": "автоматически",
@@ -3783,7 +3812,8 @@
         "retentionSet": "Хранить файлы {years, plural, one {# год} few {# года} many {# лет} other {# года}}",
         "retentionChanged": "С {from} до {to} лет",
         "retentionOff": "Отключена (было {from} лет)",
-        "retentionLifted": "Снята администратором (было {from} лет)"
+        "retentionLifted": "Снята администратором (было {from} лет)",
+        "docRulesSkipped": "{count, plural, one {Пропущено # действие} few {Пропущено # действия} many {Пропущено # действий} other {Пропущено # действия}}: {rules}"
       },
       "retention": {
         "title": "История",
@@ -3929,7 +3959,10 @@
     "noReplyIn": "Нет ответа {days, plural, one {# день} few {# дня} many {# дней} other {# дня}}",
     "muted": "Без уведомлений",
     "mutedHint": "Без уведомлений: новые ответы минуют входящие",
-    "followUpWaiting": "Напоминание {time}, если не будет ответа"
+    "followUpWaiting": "Напоминание {time}, если не будет ответа",
+    "circleHint": "Нажмите на кружок, чтобы выбрать",
+    "circleHintHold": "Нажмите на кружок или удерживайте, чтобы выбрать",
+    "circleHintHide": "Скрыть подсказку"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Удалить это письмо навсегда? Действие необратимо.} few {Удалить # письма навсегда? Действие необратимо.} many {Удалить # писем навсегда? Действие необратимо.} other {Удалить письма (#) навсегда? Действие необратимо.}}",
@@ -7664,6 +7697,7 @@
       "none": "Нет",
       "asn": "ASN",
       "asnHint": "Архивный номер: номер на бумажной копии",
+      "asnInvalid": "ASN — целое число от 1.",
       "nextAsn": "Следующий свободный номер",
       "addField": "Добавить поле",
       "removeField": "Убрать {name}",

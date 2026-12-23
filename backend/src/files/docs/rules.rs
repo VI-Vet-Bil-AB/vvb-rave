@@ -69,6 +69,9 @@ pub struct DocRule {
     pub stop: bool,
     pub conditions: Vec<DocRuleCondition>,
     pub actions: Vec<DocRuleAction>,
+    /// It names something that no longer exists (`dangles`): that part is
+    /// skipped when it runs. Only in what the routes answer.
+    pub missing: bool,
 }
 
 /// A rule as sent to create or replace one.
@@ -103,6 +106,67 @@ fn regex(value: &str) -> R<regex::Regex> {
         .map_err(|_| invalid("The regular expression cannot be used"))
 }
 
+/// A condition as kept, or why it cannot be used (a folder that is gone).
+fn check_condition(conn: &Connection, c: &DocRuleCondition) -> R<DocRuleCondition> {
+    let value = c.value.trim().to_string();
+    match c.kind.as_str() {
+        "folder" => {
+            let id = c.folder_id.ok_or_else(|| invalid("Choose a folder"))?;
+            let f = fdb::get_live(conn, id).map_err(|_| invalid("No such folder"))?;
+            if !f.is_folder() {
+                return Err(invalid("No such folder"));
+            }
+            return Ok(DocRuleCondition { kind: c.kind.clone(), value: String::new(), folder_id: Some(id) });
+        }
+        "name" | "text" | "sender" | "regex" => {
+            if value.is_empty() || value.chars().count() > MAX_VALUE {
+                return Err(invalid(format!("A condition's value is 1 to {MAX_VALUE} characters")));
+            }
+            if c.kind == "regex" {
+                regex(&value)?;
+            }
+        }
+        _ => return Err(invalid("A condition is folder, name, text, regex or sender")),
+    }
+    Ok(DocRuleCondition { kind: c.kind.clone(), value, folder_id: None })
+}
+
+/// Whether an action can be done: what it names exists.
+fn check_action(conn: &Connection, a: &DocRuleAction) -> R<()> {
+    let need_id = || a.id.ok_or_else(|| invalid("Choose what the action sets"));
+    match a.kind.as_str() {
+        "type" => {
+            if !store::exists(conn, List::Types, need_id()?)? {
+                return Err(invalid("No such document type"));
+            }
+        }
+        "correspondent" => {
+            if !store::exists(conn, List::Correspondents, need_id()?)? {
+                return Err(invalid("No such correspondent"));
+            }
+        }
+        "tag" => {
+            let tag = a.tag_id.as_deref().ok_or_else(|| invalid("Choose a tag"))?;
+            let exists: bool = conn.query_row("SELECT EXISTS (SELECT 1 FROM tags WHERE id = ?1)", [tag], |r| r.get(0))?;
+            if !exists {
+                return Err(invalid("No such tag"));
+            }
+        }
+        "move" => {
+            let id = need_id()?;
+            if id != 0 && !fdb::get_live(conn, id).is_ok_and(|f| f.is_folder()) {
+                return Err(invalid("No such folder"));
+            }
+        }
+        "field" => {
+            let def = store::field_def(conn, need_id()?).map_err(|_| invalid("No such field"))?;
+            store::clean_value(&def, a.value.as_deref().unwrap_or_default(), None)?;
+        }
+        _ => return Err(invalid("An action is type, correspondent, tag, move or field")),
+    }
+    Ok(())
+}
+
 /// Check a rule against the user's lists (what it names must exist).
 pub fn check(conn: &Connection, body: &DocRuleBody) -> R<DocRuleBody> {
     let name = store::clean_name(&body.name)?;
@@ -112,67 +176,18 @@ pub fn check(conn: &Connection, body: &DocRuleBody) -> R<DocRuleBody> {
     if body.conditions.len() > MAX_PARTS || body.actions.len() > MAX_PARTS {
         return Err(invalid(format!("At most {MAX_PARTS} conditions and {MAX_PARTS} actions")));
     }
-    let mut conditions = Vec::new();
-    for c in &body.conditions {
-        let value = c.value.trim().to_string();
-        match c.kind.as_str() {
-            "folder" => {
-                let id = c.folder_id.ok_or_else(|| invalid("Choose a folder"))?;
-                let f = fdb::get_live(conn, id).map_err(|_| invalid("No such folder"))?;
-                if !f.is_folder() {
-                    return Err(invalid("No such folder"));
-                }
-                conditions.push(DocRuleCondition { kind: c.kind.clone(), value: String::new(), folder_id: Some(id) });
-                continue;
-            }
-            "name" | "text" | "sender" | "regex" => {
-                if value.is_empty() || value.chars().count() > MAX_VALUE {
-                    return Err(invalid(format!("A condition's value is 1 to {MAX_VALUE} characters")));
-                }
-                if c.kind == "regex" {
-                    regex(&value)?;
-                }
-            }
-            _ => return Err(invalid("A condition is folder, name, text, regex or sender")),
-        }
-        conditions.push(DocRuleCondition { kind: c.kind.clone(), value, folder_id: None });
-    }
-    let mut actions = Vec::new();
+    let conditions = body.conditions.iter().map(|c| check_condition(conn, c)).collect::<R<Vec<_>>>()?;
     for a in &body.actions {
-        let need_id = || a.id.ok_or_else(|| invalid("Choose what the action sets"));
-        match a.kind.as_str() {
-            "type" => {
-                if !store::exists(conn, List::Types, need_id()?)? {
-                    return Err(invalid("No such document type"));
-                }
-            }
-            "correspondent" => {
-                if !store::exists(conn, List::Correspondents, need_id()?)? {
-                    return Err(invalid("No such correspondent"));
-                }
-            }
-            "tag" => {
-                let tag = a.tag_id.as_deref().ok_or_else(|| invalid("Choose a tag"))?;
-                let exists: bool = conn.query_row("SELECT EXISTS (SELECT 1 FROM tags WHERE id = ?1)", [tag], |r| r.get(0))?;
-                if !exists {
-                    return Err(invalid("No such tag"));
-                }
-            }
-            "move" => {
-                let id = need_id()?;
-                if id != 0 && !fdb::get_live(conn, id).is_ok_and(|f| f.is_folder()) {
-                    return Err(invalid("No such folder"));
-                }
-            }
-            "field" => {
-                let def = store::field_def(conn, need_id()?).map_err(|_| invalid("No such field"))?;
-                store::clean_value(&def, a.value.as_deref().unwrap_or_default(), None)?;
-            }
-            _ => return Err(invalid("An action is type, correspondent, tag, move or field")),
-        }
-        actions.push(a.clone());
+        check_action(conn, a)?;
     }
-    Ok(DocRuleBody { name, enabled: body.enabled, match_all: body.match_all, stop: body.stop, conditions, actions })
+    Ok(DocRuleBody { name, enabled: body.enabled, match_all: body.match_all, stop: body.stop, conditions, actions: body.actions.clone() })
+}
+
+/// Whether the rule names something that is gone (a deleted folder, type,
+/// correspondent, tag or field, or a field's option taken away): that
+/// part is skipped when it runs.
+pub fn dangles(conn: &Connection, rule: &DocRule) -> bool {
+    rule.conditions.iter().any(|c| c.kind == "folder" && check_condition(conn, c).is_err()) || rule.actions.iter().any(|a| check_action(conn, a).is_err())
 }
 
 fn rule_row(r: &rusqlite::Row) -> rusqlite::Result<DocRule> {
@@ -185,19 +200,33 @@ fn rule_row(r: &rusqlite::Row) -> rusqlite::Result<DocRule> {
         stop: r.get(4)?,
         conditions: serde_json::from_str(&c).unwrap_or_default(),
         actions: serde_json::from_str(&a).unwrap_or_default(),
+        missing: false,
     })
 }
 
-pub fn list(conn: &Connection) -> R<Vec<DocRule>> {
+/// The rules in their order, as they run (`missing` not looked at).
+fn rows(conn: &Connection) -> R<Vec<DocRule>> {
     let mut st = conn.prepare("SELECT id, name, enabled, match_all, stop, conditions, actions FROM doc_rules ORDER BY position, id")?;
     let rows = st.query_map([], rule_row)?.collect::<rusqlite::Result<Vec<_>>>()?;
     Ok(rows)
 }
 
+fn marked(conn: &Connection, mut rule: DocRule) -> DocRule {
+    rule.missing = dangles(conn, &rule);
+    rule
+}
+
+/// The rules in their order, each marked when it names something gone.
+pub fn list(conn: &Connection) -> R<Vec<DocRule>> {
+    Ok(rows(conn)?.into_iter().map(|r| marked(conn, r)).collect())
+}
+
 pub fn get(conn: &Connection, id: i64) -> R<DocRule> {
-    conn.query_row("SELECT id, name, enabled, match_all, stop, conditions, actions FROM doc_rules WHERE id = ?1", [id], rule_row)
+    let rule = conn
+        .query_row("SELECT id, name, enabled, match_all, stop, conditions, actions FROM doc_rules WHERE id = ?1", [id], rule_row)
         .optional()?
-        .ok_or(DocError::NotFound)
+        .ok_or(DocError::NotFound)?;
+    Ok(marked(conn, rule))
 }
 
 pub fn create(conn: &Connection, body: &DocRuleBody, now: i64) -> R<DocRule> {
@@ -224,9 +253,16 @@ pub fn create(conn: &Connection, body: &DocRuleBody, now: i64) -> R<DocRule> {
     get(conn, conn.last_insert_rowid())
 }
 
+/// Replace a rule. Its conditions and actions are checked only when they
+/// change: a rule naming something deleted since can still be renamed,
+/// switched off or on (what is gone is skipped when it runs).
 pub fn update(conn: &Connection, id: i64, body: &DocRuleBody, now: i64) -> R<DocRule> {
-    get(conn, id)?;
-    let b = check(conn, body)?;
+    let old = get(conn, id)?;
+    let b = if body.conditions == old.conditions && body.actions == old.actions {
+        DocRuleBody { name: store::clean_name(&body.name)?, ..body.clone() }
+    } else {
+        check(conn, body)?
+    };
     conn.execute(
         "UPDATE doc_rules SET name = ?2, enabled = ?3, match_all = ?4, conditions = ?5, actions = ?6, stop = ?7, updated_at = ?8 WHERE id = ?1",
         params![
@@ -259,6 +295,7 @@ pub fn reorder(conn: &Connection, ids: &[i64]) -> R<()> {
 }
 
 /// What a rule looks at in a file.
+#[derive(Clone, Copy)]
 pub struct Facts<'a> {
     pub name: &'a str,
     /// The folders it is in, from the top.
@@ -268,19 +305,49 @@ pub struct Facts<'a> {
     pub sender: Option<&'a str>,
 }
 
-fn holds(c: &DocRuleCondition, f: &Facts) -> bool {
-    let has = |hay: &str, needle: &str| hay.to_lowercase().contains(&needle.to_lowercase());
+/// The facts in lower case, once per run: the text is up to 1 MB, and
+/// every `text` condition of every rule looks at it (lowered when the
+/// first one does).
+struct Lowered<'a> {
+    name: String,
+    folders: &'a [i64],
+    /// As it is, for regular expressions (case-insensitive themselves).
+    raw: &'a str,
+    text: std::cell::OnceCell<String>,
+    sender: Option<String>,
+}
+
+impl Lowered<'_> {
+    fn text(&self) -> &str {
+        self.text.get_or_init(|| self.raw.to_lowercase())
+    }
+}
+
+impl<'a> Facts<'a> {
+    fn lowered(&self) -> Lowered<'a> {
+        Lowered {
+            name: self.name.to_lowercase(),
+            folders: self.folders,
+            raw: self.text,
+            text: std::cell::OnceCell::new(),
+            sender: self.sender.map(str::to_lowercase),
+        }
+    }
+}
+
+fn holds(c: &DocRuleCondition, f: &Lowered) -> bool {
+    let has = |hay: &str| hay.contains(&c.value.to_lowercase());
     match c.kind.as_str() {
         "folder" => c.folder_id.is_some_and(|id| f.folders.contains(&id)),
-        "name" => has(f.name, &c.value),
-        "text" => has(f.text, &c.value),
-        "sender" => f.sender.is_some_and(|s| has(s, &c.value)),
-        "regex" => regex(&c.value).is_ok_and(|r| r.is_match(f.text)),
+        "name" => has(&f.name),
+        "text" => has(f.text()),
+        "sender" => f.sender.as_deref().is_some_and(has),
+        "regex" => regex(&c.value).is_ok_and(|r| r.is_match(f.raw)),
         _ => false,
     }
 }
 
-pub fn matches(rule: &DocRule, f: &Facts) -> bool {
+fn matches(rule: &DocRule, f: &Lowered) -> bool {
     if !rule.enabled || rule.conditions.is_empty() {
         return false;
     }
@@ -294,15 +361,60 @@ pub struct Applied {
     pub rules: Vec<i64>,
     /// The folder it was moved from (to publish both).
     pub moved_from: Option<i64>,
+    /// Actions that could not be done.
+    pub skipped: Vec<Skipped>,
+}
+
+/// An action of a matching rule that could not be done (what it names was
+/// deleted, a value no longer fits its field): shown in the Activity log.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Skipped {
+    pub rule_id: i64,
+    pub rule: String,
+    /// The action's kind (`type`, `correspondent`, `tag`, `move`, `field`).
+    pub action: String,
+    /// Why, in Rave's words.
+    pub why: String,
+}
+
+fn why(e: &DocError) -> String {
+    match e {
+        DocError::Invalid(why) => why.clone(),
+        DocError::NotFound => "It no longer exists".into(),
+        DocError::Taken(_) | DocError::AsnTaken(_) => "Already taken".into(),
+        DocError::Db(_) => "It could not be saved".into(),
+    }
 }
 
 /// Run the enabled rules on file `id` (in a transaction with the caller's).
 /// An action that no longer fits (a deleted folder, tag or field) is
-/// skipped; the others still run.
+/// skipped (listed in `Applied::skipped`); the others still run.
 pub fn run(conn: &Connection, id: i64, facts: &Facts, now: i64) -> R<Applied> {
+    run_rules(conn, id, facts, None, now)
+}
+
+/// Run the rules on a file that was processed without text, now that its
+/// text is read: only the rules the text makes match. Those that held
+/// without it ran then (and the user may have changed what they set
+/// since): they are not run again, but a *Stop here* among them still
+/// keeps the later rules off the file.
+pub fn run_after_text(conn: &Connection, id: i64, facts: &Facts, now: i64) -> R<Applied> {
+    let without = Facts { text: "", ..*facts };
+    run_rules(conn, id, facts, Some(&without), now)
+}
+
+fn run_rules(conn: &Connection, id: i64, facts: &Facts, before: Option<&Facts>, now: i64) -> R<Applied> {
     let mut out = Applied::default();
-    for rule in list(conn)? {
-        if !matches(&rule, facts) {
+    let facts = facts.lowered();
+    let before = before.map(Facts::lowered);
+    for rule in rows(conn)? {
+        if !matches(&rule, &facts) {
+            continue;
+        }
+        if before.as_ref().is_some_and(|b| matches(&rule, b)) {
+            if rule.stop {
+                break;
+            }
             continue;
         }
         out.rules.push(rule.id);
@@ -329,6 +441,7 @@ pub fn run(conn: &Connection, id: i64, facts: &Facts, now: i64) -> R<Applied> {
             };
             if let Err(e) = done {
                 tracing::debug!(rule = rule.id, action = %a.kind, error = ?e, "Files: a document rule's action was skipped");
+                out.skipped.push(Skipped { rule_id: rule.id, rule: rule.name.clone(), action: a.kind.clone(), why: why(&e) });
             }
         }
         if rule.stop {
@@ -345,9 +458,12 @@ fn move_to(conn: &Connection, id: i64, folder: Option<i64>, now: i64) -> R<Optio
     if f.parent_id == folder {
         return Ok(None);
     }
-    fdb::live_folder(conn, folder)?;
+    fdb::live_folder(conn, folder).map_err(|_| invalid("No such folder"))?;
     let name = fdb::free_name(conn, folder, &f.name)?;
     let rename = (name != f.name).then_some(name.as_str());
-    fdb::rename_move(conn, id, rename, Some(folder), now)?;
+    fdb::rename_move(conn, id, rename, Some(folder), now).map_err(|e| match e {
+        fdb::FilesError::Retained(_) => invalid("A folder's retention lock keeps it where it is"),
+        other => DocError::from(other),
+    })?;
     Ok(Some(f.parent_id.unwrap_or(0)))
 }

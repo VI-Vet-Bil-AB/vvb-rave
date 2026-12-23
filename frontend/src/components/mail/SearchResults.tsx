@@ -31,6 +31,7 @@ import { useTranslations } from "@/lib/i18n";
 import { formatFolderName } from "./FolderTree";
 import { SearchQuickFilterChips } from "./QuickFilterChips";
 import { AvatarSelectToggle } from "./SenderAvatar";
+import { useSelectHintDue } from "./SelectHint";
 import { MessageListItem, RowCheckbox } from "./MessageListItem";
 import { useFirstRowCursor } from "@/hooks/useFirstRowCursor";
 import { BulkActionBar } from "./BulkActionBar";
@@ -317,6 +318,8 @@ export function SearchResults() {
   const listAvatarsPhone = useUiStore((s) => s.listAvatarsPhone);
   const listAvatarsWide = useUiStore((s) => s.listAvatarsWide);
   const showAvatars = showListAvatars({ list_avatars_phone: listAvatarsPhone, list_avatars_wide: listAvatarsWide }, isMobile);
+  // A first selection here also retires the list's "Tap the circle" hint (issue #166).
+  useSelectHintDue();
   const listTransition = {
     initial: { opacity: 0, y: 6 },
     animate: {

@@ -48,6 +48,8 @@ export interface ActivityEntry {
     access?: { kind?: string; token_id?: string; scopes?: string[] };
     /** Files (`file_retention`): a folder's retention lock, in years before and after (null: none). */
     retention?: { folder_id?: number; from?: number | null; to?: number | null; by?: "owner" | "admin" };
+    /** Files (`doc_rules`): document rule actions that could not be done on a new file (what they name was deleted). */
+    doc_rules?: { file_id?: number; skipped?: { rule_id: number; rule: string; action: string; why: string }[] };
   } | null;
   /** Messages listed under it. */
   messages: number;

@@ -9,7 +9,10 @@
 #
 #   default   Rave, Dovecot, the Office converter, the homeserver and the
 #             bridges in AIO_BRIDGES
-#   full      the same with every bridge the stack knows
+#   full      the same with every bridge the stack knows, and the document
+#             editors (ArtCraft's web apps and nginx, off until
+#             RAVE_EDITORS=on; about 160 MB more to download, which is why
+#             the default image leaves them out)
 #
 # Build from the repository root (this Dockerfile copies the stack's Dovecot
 # config, its chat scripts and the LXC install's chat pins, so the installs
@@ -25,7 +28,8 @@
 # RAVE_IMAGE and OFFICE_IMAGE (required, no defaults: never whatever latest
 # is) are the published (or locally built) Rave and rave-office images of
 # one release: only Rave's binary, web app and OCR language data, and
-# rave-office's converter and ArtCraft command-line tools, are taken, so
+# rave-office's converter, ArtCraft command-line tools and the editors' web
+# apps with their nginx configuration, are taken, so
 # nothing of either is compiled or downloaded here (deploy/office/Dockerfile
 # pins and verifies the tools). The release workflow (aio.yml) passes the
 # release's own tags. DOVECOT_IMAGE is the stack's pin
@@ -84,7 +88,7 @@ RUN sh /tmp/build-ffmpeg.sh /opt/ffmpeg
 # Arial, Times New Roman and Courier New; the tools bring their own Noto
 # for other scripts, CJK included). Both variants.
 # ---------------------------------------------------------------------------
-FROM base AS base-default
+FROM base AS converter
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -103,8 +107,41 @@ RUN mkdir -p /usr/local/lib/rave-aio \
     && test -x /opt/artcraft/bin/wordcraft-cli && test -x /opt/artcraft/bin/deckcraft-cli \
     && test -x /opt/artcraft/bin/gridcraft-cli
 
-# The full variant differs only in its bridges (below).
-FROM base-default AS base-full
+# ---------------------------------------------------------------------------
+# The document editors (RAVE_EDITORS=on), as the rave-office image serves
+# them: its web apps, bridge page and bundled fonts (/usr/share/nginx/html
+# there; the fonts are links to Debian's font packages, installed above, and
+# to its Noto copies) and its nginx configuration, run by Debian's nginx on
+# a port of its own (rave-aio). In the full variant only.
+# ---------------------------------------------------------------------------
+FROM converter AS editors
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends nginx \
+    && apt-get clean \
+    && rm -rf /var/lib/apt/lists/* /etc/nginx/sites-enabled /etc/nginx/conf.d /var/www/html
+
+COPY --from=office /usr/share/nginx/html /usr/share/rave-editors/html
+COPY --from=office /usr/share/rave-office /usr/share/rave-office
+COPY --from=office /etc/nginx/rave-office /etc/rave-editors
+
+# Every font link resolves here, the bridge page has its versions and fonts,
+# and nginx has what the configuration uses (gzip_static, gunzip).
+RUN test -z "$(find /usr/share/rave-editors/html -xtype l)" \
+    && grep -q '"wordcraft": "' /usr/share/rave-editors/html/bridge.html \
+    && ! grep -q '@FONTS_DIR@' /usr/share/rave-editors/html/bridge.html \
+    && test -f /usr/share/rave-editors/html/probe.html \
+    && nginx -V 2>&1 | grep -q -- --with-http_gzip_static_module \
+    && nginx -V 2>&1 | grep -q -- --with-http_gunzip_module \
+    && for a in /usr/share/rave-editors/html/*craft; do \
+         echo "${a##*/} $(ls "$a" | head -n 1)"; \
+       done >>/usr/local/lib/rave-aio/versions \
+    && echo "nginx $(nginx -v 2>&1 | sed 's|.*nginx/||')" >>/usr/local/lib/rave-aio/versions
+
+FROM converter AS base-default
+
+# The full variant: the editors, and every bridge (below).
+FROM editors AS base-full
 
 # ---------------------------------------------------------------------------
 # The file system: the variant's base plus the chat binaries, ffmpeg, Rave
@@ -165,6 +202,7 @@ RUN chmod 0755 /usr/local/bin/rave-aio \
          && useradd --system --uid "$2" --gid "$2" --home-dir /nonexistent --no-create-home --shell /usr/sbin/nologin "$1"; } \
     && add_user rave 61000 \
     && add_user rave-office 61012 \
+    && add_user rave-editors 61013 \
     && add_user continuwuity 61100 \
     && i=61101 \
     && for b in whatsapp signal telegram gmessages facebook instagram slack linkedin bluesky twitter; do \
@@ -191,7 +229,7 @@ ARG AIO_VARIANT
 ARG RAVE_VERSION=unknown
 ARG DOVECOT_VERSION=2.4.5
 LABEL org.opencontainers.image.title="rave-aio" \
-      org.opencontainers.image.description="Rave webmail with its Dovecot mail store and its chat (a Matrix homeserver and bridges) in one container: one data folder, settings as environment variables. Office previews of Word, PowerPoint, OpenDocument text and RTF files built in. The full variant has every chat bridge." \
+      org.opencontainers.image.description="Rave webmail with its Dovecot mail store and its chat (a Matrix homeserver and bridges) in one container: one data folder, settings as environment variables. Office previews of Word, PowerPoint, OpenDocument text and RTF files built in. The full variant has every chat bridge and the document editors for Files (off until RAVE_EDITORS=on)." \
       org.opencontainers.image.source="https://github.com/henrikekblad/rave" \
       org.opencontainers.image.url="https://rave.sensnology.se" \
       org.opencontainers.image.documentation="https://github.com/henrikekblad/rave/blob/main/deploy/aio/README.md" \
@@ -208,10 +246,12 @@ ENV PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/dovecot/b
     RAVE_AIO_VARIANT=${AIO_VARIANT}
 
 # 3001: the web app (plain http; HTTPS from a reverse proxy).
-# 993: IMAPS for other mail apps, only when published. Plain IMAP (143),
+# 993: IMAPS for other mail apps, only when published.
+# 3104: the document editors (RAVE_EDITORS=on), on an address of their own
+# (OFFICE_EDITOR_URL): a second host name of the reverse proxy, or this port. Plain IMAP (143),
 # LMTP, ManageSieve, the doveadm API, the Office converter, the homeserver and
 # the bridges listen on 127.0.0.1 only.
-EXPOSE 3001 993
+EXPOSE 3001 993 3104
 
 # Rave's /api/health, and Dovecot's IMAP port when it is built in.
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \

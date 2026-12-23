@@ -65,7 +65,8 @@ pub fn all_docs(conn: &Connection) -> store::R<HashMap<i64, Doc>> {
 }
 
 /// The document fields part of a user export (`crate::files::export_manifest`):
-/// the lists, and each file's fields and notes by file id. `None` without
+/// the lists (with the ids the rules use), the rules, and each file's
+/// fields and notes by file id. `None` without
 /// the tables (an older database) or without anything set.
 pub fn export(conn: &Connection) -> Option<serde_json::Value> {
     let lists = store::lists(conn).ok()?;
@@ -94,9 +95,10 @@ pub fn export(conn: &Connection) -> Option<serde_json::Value> {
         })
         .collect();
     Some(serde_json::json!({
-        "types": lists.types.iter().map(|t| &t.name).collect::<Vec<_>>(),
-        "correspondents": lists.correspondents.iter().map(|c| &c.name).collect::<Vec<_>>(),
-        "fields": lists.fields.iter().map(|f| serde_json::json!({ "name": f.name, "kind": f.kind, "options": f.options, "currency": f.currency })).collect::<Vec<_>>(),
+        // With their ids: the rules name types, correspondents and fields by id.
+        "types": lists.types.iter().map(|t| serde_json::json!({ "id": t.id, "name": t.name })).collect::<Vec<_>>(),
+        "correspondents": lists.correspondents.iter().map(|c| serde_json::json!({ "id": c.id, "name": c.name })).collect::<Vec<_>>(),
+        "fields": lists.fields.iter().map(|f| serde_json::json!({ "id": f.id, "name": f.name, "kind": f.kind, "options": f.options, "currency": f.currency })).collect::<Vec<_>>(),
         "rules": rules,
         "files": files,
     }))

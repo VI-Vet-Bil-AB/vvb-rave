@@ -210,6 +210,12 @@ export interface UiState {
   afterDelete: AfterDelete;
   /** Press and hold on a message row (account setting, issue #166): its menu or select it. */
   longPress: LongPressAction;
+  /**
+   * The one-time phone hint "Tap the circle to select" was dismissed (account
+   * setting, issue #166); null until the settings are loaded. PreferencesLoader
+   * fills it in and saves it when it turns true.
+   */
+  selectHintSeen: boolean | null;
   /** Sender circles in the message list (account setting): phones, wider layouts. */
   listAvatarsPhone: boolean;
   listAvatarsWide: boolean;
@@ -344,6 +350,7 @@ export interface UiState {
   setMarkReadDelay: (seconds: number) => void;
   setAfterDelete: (choice: AfterDelete) => void;
   setLongPress: (action: LongPressAction) => void;
+  setSelectHintSeen: (seen: boolean) => void;
   setListAvatars: (phone: boolean, wide: boolean) => void;
   setDensity: (density: "compact" | "comfortable") => void;
   setTheme: (theme: ThemeMode) => void;
@@ -457,6 +464,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   markReadDelay: 0,
   afterDelete: "next",
   longPress: DEFAULT_LONG_PRESS,
+  selectHintSeen: null,
   listAvatarsPhone: true,
   listAvatarsWide: false,
   density: "comfortable",
@@ -598,6 +606,7 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   setMarkReadDelay: (seconds) => set({ markReadDelay: seconds }),
   setAfterDelete: (choice) => set({ afterDelete: choice }),
   setLongPress: (action) => set({ longPress: action }),
+  setSelectHintSeen: (seen) => set({ selectHintSeen: seen }),
   setListAvatars: (phone, wide) => set({ listAvatarsPhone: phone, listAvatarsWide: wide }),
   setDensity: (density) => set({ density }),
   setTheme: (theme) => set({ theme }),

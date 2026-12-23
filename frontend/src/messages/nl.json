@@ -818,7 +818,33 @@
       "signInNotHttps": "{name} is geen https (http alleen naar localhost)",
       "signInNoHost": "{name} heeft geen host (is RAVE_DOMAIN leeg?)",
       "files": "Bestanden",
-      "filesDescription": "{files} bestanden met {versions} versies; {trash} in de prullenbak. Versies en de prullenbak tellen mee voor het quotum."
+      "filesDescription": "{files} bestanden met {versions} versies; {trash} in de prullenbak. Versies en de prullenbak tellen mee voor het quotum.",
+      "editors": "Documenteditors",
+      "editorsSetup": "Bewerken in Bestanden",
+      "editorsBadgeOn": "Werkt",
+      "editorsBadgeOff": "Uit",
+      "editorsBadgeProblem": "Controleer de instellingen",
+      "editorsBadgeRefused": "Geweigerd",
+      "editorsOffDetail": "Bestanden biedt geen Bewerken. Geef de editors een eigen adres (OFFICE_EDITOR_URL) om ze aan te zetten: RAVE_EDITORS=on in de alles-in-één-image, rave-admin editors enable op de LXC-installatie, of de rave-office-image naast Rave.",
+      "editorsNoFilesDetail": "OFFICE_EDITOR_URL is ingesteld ({url}), maar Bestanden staat uit (FILES_ENABLED), dus er valt niets te bewerken.",
+      "editorsRefusedDetail": "OFFICE_EDITOR_URL wordt niet gebruikt: {reason}.",
+      "editorsOnDetail": "Bestanden biedt Bewerken en opent de editors vanaf {url}, een eigen adres.",
+      "editorsServer": "Vanaf de server van Rave",
+      "editorsServerOk": "De editors antwoorden daar. Alleen deze pagina's mogen ze tonen: {origins}.",
+      "editorsServerOkNoFrame": "De editors antwoorden daar.",
+      "editorsServerStatus": "Het adres antwoordt met HTTP {status}, niet de editors: leidt het naar de poort van de editors?",
+      "editorsServerFailed": "Geen antwoord ({error}). Dat kan in orde zijn als alleen je browsers het adres bereiken (een proxy of DNS die de server van Rave niet gebruikt): de controle vanuit deze browser telt.",
+      "editorsBrowser": "Vanuit deze browser",
+      "editorsBrowserChecking": "Controleren…",
+      "editorsBrowserOk": "Deze browser bereikt de editors, en ze laten deze pagina ze tonen.",
+      "editorsBrowserFailed": "Geen antwoord binnen 10 seconden. Deze browser bereikt {url} niet (DNS, de proxy, een niet-gepubliceerde of geblokkeerde poort), of de editors laten deze pagina ({origin}) ze niet tonen (RAVE_ORIGIN waar de editors draaien).",
+      "editorsBrowserMixed": "Rave gebruikt https en de editors gewoon http: browsers blokkeren een http-pagina binnen een https-pagina. Geef de editors ook een https-adres.",
+      "editorsBrowserNotAllowed": "Geen antwoord: de editors laten alleen {origins} ze tonen, niet deze pagina ({origin}). Voeg dit adres toe aan RAVE_ORIGIN waar de editors draaien.",
+      "editorsBrowserNoProbe": "De image van de editors is ouder en heeft geen controlepagina: open een document in Bestanden om ze te proberen.",
+      "editorsCheckAgain": "Opnieuw controleren",
+      "editorsAnswers": "Antwoordt",
+      "editorsNoAnswer": "Geen antwoord",
+      "editorsNotChecked": "Niet gecontroleerd"
     },
     "sessions": {
       "title": "Sessies",
@@ -3650,6 +3676,8 @@
         "yes": "Ja",
         "no": "Nee",
         "stop": "Hier stoppen: latere regels gelden niet voor een bestand waarop deze regel van toepassing was",
+        "ruleMissing": "Verwijst naar iets dat niet meer bestaat",
+        "ruleMissingHint": "Deze regel noemt een map, documenttype, correspondent, label of veld (of een optie van een veld) dat niet meer bestaat. Dat deel wordt overgeslagen als de regel wordt uitgevoerd; bewerk de regel om iets anders te kiezen, of zet hem uit.",
         "kinds": {
           "string": "Tekst",
           "number": "Getal",
@@ -3717,7 +3745,8 @@
         "invitations": "Uitnodigingen",
         "calendarMail": "Agenda-antwoorden",
         "newAccess": "Nieuwe toegang",
-        "fileRetention": "Bewaarslot"
+        "fileRetention": "Bewaarslot",
+        "docRules": "Documentregels"
       },
       "triggers": {
         "auto": "automatisch",
@@ -3783,7 +3812,8 @@
         "retentionSet": "Bestanden {years, plural, one {# jaar} other {# jaar}} bewaren",
         "retentionChanged": "Van {from} naar {to} jaar",
         "retentionOff": "Uitgezet (was {from} jaar)",
-        "retentionLifted": "Opgeheven door een beheerder (was {from} jaar)"
+        "retentionLifted": "Opgeheven door een beheerder (was {from} jaar)",
+        "docRulesSkipped": "{count, plural, one {# actie overgeslagen} other {# acties overgeslagen}}: {rules}"
       },
       "retention": {
         "title": "Geschiedenis",
@@ -3929,7 +3959,10 @@
     "noReplyIn": "Geen antwoord in {days, plural, one {# dag} other {# dagen}}",
     "muted": "Gedempt",
     "mutedHint": "Gedempt: nieuwe antwoorden slaan het Postvak IN over",
-    "followUpWaiting": "Herinnering {time} als er geen antwoord is"
+    "followUpWaiting": "Herinnering {time} als er geen antwoord is",
+    "circleHint": "Tik op de cirkel om te selecteren",
+    "circleHintHold": "Tik op de cirkel of houd ingedrukt om te selecteren",
+    "circleHintHide": "Tip verbergen"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Dit bericht definitief verwijderen? Dit kan niet ongedaan worden gemaakt.} other {Deze # berichten definitief verwijderen? Dit kan niet ongedaan worden gemaakt.}}",
@@ -7664,6 +7697,7 @@
       "none": "Geen",
       "asn": "ASN",
       "asnHint": "Archiefnummer: het nummer op de papieren kopie",
+      "asnInvalid": "Het ASN is een geheel getal vanaf 1.",
       "nextAsn": "Volgende vrije nummer",
       "addField": "Veld toevoegen",
       "removeField": "{name} verwijderen",

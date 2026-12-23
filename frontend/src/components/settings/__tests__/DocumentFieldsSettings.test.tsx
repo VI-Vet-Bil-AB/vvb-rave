@@ -14,6 +14,8 @@ const m = vi.hoisted(() => ({
   saveRule: vi.fn(),
   deleteRule: vi.fn(),
   reorder: vi.fn(),
+  fileDetail: vi.fn<(id: number | null) => { data: undefined }>(() => ({ data: undefined })),
+  rules: null as unknown[] | null,
 }));
 
 const LISTS = {
@@ -32,7 +34,7 @@ const RULES = [
 
 vi.mock("@/hooks/useDocFields", () => ({
   useDocLists: () => ({ data: LISTS }),
-  useDocRules: () => ({ data: { rules: RULES } }),
+  useDocRules: () => ({ data: { rules: m.rules ?? RULES } }),
   useAddNamed: () => ({ mutate: m.addNamed, isPending: false }),
   useRenameNamed: () => ({ mutate: m.renameNamed, isPending: false }),
   useDeleteNamed: () => ({ mutate: m.deleteNamed, isPending: false }),
@@ -50,11 +52,23 @@ vi.mock("@/hooks/useTags", () => ({
 
 vi.mock("@/hooks/useFiles", async (orig) => ({
   ...(await orig<typeof import("@/hooks/useFiles")>()),
-  useFileDetail: () => ({ data: undefined }),
+  useFileDetail: (id: number | null) => m.fileDetail(id),
 }));
 
 describe("Settings → Files → Document fields", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    m.rules = null;
+  });
+
+  it("shows a rule that moves to the top of My files without asking for a file 0", () => {
+    m.rules = [{ id: 3, name: "To the top", enabled: true, match_all: true, stop: false, conditions: [{ kind: "name", value: "scan" }], actions: [{ kind: "move", id: 0 }] }];
+    render(<DocumentFieldsSettings />);
+    fireEvent.click(screen.getByRole("button", { name: "To the top" }));
+    expect(within(screen.getByTestId("doc-rule-dialog")).getByTestId("doc-rule-folder").textContent).toBe("My files");
+    expect(m.fileDetail).toHaveBeenCalled();
+    expect(m.fileDetail).not.toHaveBeenCalledWith(0);
+  });
 
   it("adds, renames and deletes document types", async () => {
     render(<DocumentFieldsSettings />);
@@ -115,6 +129,22 @@ describe("Settings → Files → Document fields", () => {
     fireEvent.click(within(fields).getByRole("button", { name: "Delete Status" }));
     expect(await answerConfirm("Delete")).toContain("on 4 files");
     expect(m.deleteField).toHaveBeenCalledWith(12);
+  });
+
+  it("marks a rule that names something deleted, and switches it off with its parts as they are", () => {
+    const gone = { id: 4, name: "Old bills", enabled: true, match_all: true, stop: false, missing: true, conditions: [{ kind: "text", value: "bill" }], actions: [{ kind: "type", id: 99 }] };
+    m.rules = [gone, { ...RULES[0], missing: false }];
+    render(<DocumentFieldsSettings />);
+    const rows = within(screen.getByTestId("doc-rules")).getAllByTestId("doc-rule");
+    expect(within(rows[0]).getByTestId("doc-rule-missing").textContent).toBe("Points to something that no longer exists");
+    expect(within(rows[1]).queryByTestId("doc-rule-missing")).toBeNull();
+    fireEvent.click(within(rows[0]).getByRole("checkbox", { name: "Old bills on" }));
+    expect(m.saveRule).toHaveBeenCalledWith({
+      id: 4,
+      body: { name: "Old bills", enabled: false, match_all: true, stop: false, conditions: gone.conditions, actions: gone.actions },
+    });
+    fireEvent.click(within(rows[0]).getByRole("button", { name: "Old bills" }));
+    expect(within(screen.getByTestId("doc-rule-dialog")).getByTestId("doc-rule-missing-note").textContent).toContain("no longer exists");
   });
 
   it("lists rules, turns one on, orders them and makes a new one", () => {

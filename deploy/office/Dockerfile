@@ -61,7 +61,7 @@ ARG GRIDCRAFT_CLI=henrikekblad/gridcraft:rave-0.20.0-printrange1:0.20.0-main.0a7
 ARG GRIDCRAFT_CLI_AMD64=c15604f91663d5922f8b77a7d6c9c0e945887eccab562cbfbf8fd8b35dd53e0b
 ARG GRIDCRAFT_CLI_ARM64=73f7bedd11b888b38894d0d4cc83c378c5e186d519c2f764bdcde4499ddae6fa
 WORKDIR /w
-COPY bridge.html link-guard.mjs save-plan.mjs font-feed.mjs formats.json /w/
+COPY bridge.html probe.html link-guard.mjs save-plan.mjs font-feed.mjs formats.json /w/
 # fetch <app> <tag> <file> <sha256>: download into dl/<app>/ and verify.
 RUN cat > /usr/local/bin/fetch <<'EOF' && chmod +x /usr/local/bin/fetch
 #!/bin/sh
@@ -100,7 +100,7 @@ RUN set -e; versions=""; \
     # Stored gzipped only; nginx serves them with gzip_static (and gunzip).
     find out/html -name '*.wasm' -o -name '*.js' -o -name '*.mjs' | xargs gzip -9; \
     sed "s#/\* @VERSIONS@ \*/#$versions#" bridge.html > out/html/bridge.html; \
-    cp link-guard.mjs save-plan.mjs font-feed.mjs formats.json out/html/; \
+    cp probe.html link-guard.mjs save-plan.mjs font-feed.mjs formats.json out/html/; \
     grep -q '"wordcraft": "' out/html/bridge.html
 RUN set -e; case "$TARGETARCH" in \
       amd64|"") arch=x86_64; w=$WORDCRAFT_CLI_AMD64; d=$DECKCRAFT_CLI_AMD64; g=$GRIDCRAFT_CLI_AMD64 ;; \

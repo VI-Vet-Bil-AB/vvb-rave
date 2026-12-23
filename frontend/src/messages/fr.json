@@ -818,7 +818,33 @@
       "signInNotHttps": "{name} n'est pas en https (http seulement vers localhost)",
       "signInNoHost": "{name} n'a pas d'hôte (RAVE_DOMAIN est-il vide ?)",
       "files": "Fichiers",
-      "filesDescription": "{files} fichiers avec {versions} versions ; {trash} dans la corbeille. Les versions et la corbeille comptent dans le quota."
+      "filesDescription": "{files} fichiers avec {versions} versions ; {trash} dans la corbeille. Les versions et la corbeille comptent dans le quota.",
+      "editors": "Éditeurs de documents",
+      "editorsSetup": "Modifier dans Fichiers",
+      "editorsBadgeOn": "Fonctionne",
+      "editorsBadgeOff": "Désactivés",
+      "editorsBadgeProblem": "Vérifiez la configuration",
+      "editorsBadgeRefused": "Refusé",
+      "editorsOffDetail": "Fichiers ne propose pas Modifier. Pour activer les éditeurs, donnez-leur une adresse à eux (OFFICE_EDITOR_URL) : RAVE_EDITORS=on dans l’image tout-en-un, rave-admin editors enable sur l’installation LXC, ou l’image rave-office à côté de Rave.",
+      "editorsNoFilesDetail": "OFFICE_EDITOR_URL est défini ({url}), mais Fichiers est désactivé (FILES_ENABLED) : il n’y a rien à modifier.",
+      "editorsRefusedDetail": "OFFICE_EDITOR_URL n’est pas utilisé : {reason}.",
+      "editorsOnDetail": "Fichiers propose Modifier et ouvre les éditeurs depuis {url}, une adresse à eux.",
+      "editorsServer": "Depuis le serveur de Rave",
+      "editorsServerOk": "Les éditeurs y répondent. Seules ces pages peuvent les afficher : {origins}.",
+      "editorsServerOkNoFrame": "Les éditeurs y répondent.",
+      "editorsServerStatus": "L’adresse répond HTTP {status}, pas les éditeurs : mène-t-elle au port des éditeurs ?",
+      "editorsServerFailed": "Pas de réponse ({error}). Cela peut être normal si seuls vos navigateurs atteignent l’adresse (un proxy ou un DNS que le serveur de Rave n’utilise pas) : c’est la vérification depuis ce navigateur qui compte.",
+      "editorsBrowser": "Depuis ce navigateur",
+      "editorsBrowserChecking": "Vérification…",
+      "editorsBrowserOk": "Ce navigateur atteint les éditeurs, et ils autorisent cette page à les afficher.",
+      "editorsBrowserFailed": "Pas de réponse en 10 secondes. Soit ce navigateur n’atteint pas {url} (DNS, le proxy, un port non publié ou bloqué), soit les éditeurs n’autorisent pas cette page ({origin}) à les afficher (RAVE_ORIGIN là où tournent les éditeurs).",
+      "editorsBrowserMixed": "Rave est en https et les éditeurs en http simple : les navigateurs bloquent une page http dans une page https. Donnez aussi une adresse https aux éditeurs.",
+      "editorsBrowserNotAllowed": "Pas de réponse : les éditeurs n’autorisent que {origins} à les afficher, pas cette page ({origin}). Ajoutez cette adresse à RAVE_ORIGIN là où tournent les éditeurs.",
+      "editorsBrowserNoProbe": "L’image des éditeurs est plus ancienne et n’a pas de page de vérification : ouvrez un document dans Fichiers pour les essayer.",
+      "editorsCheckAgain": "Vérifier à nouveau",
+      "editorsAnswers": "Répond",
+      "editorsNoAnswer": "Pas de réponse",
+      "editorsNotChecked": "Non vérifié"
     },
     "sessions": {
       "title": "Sessions",
@@ -3650,6 +3676,8 @@
         "yes": "Oui",
         "no": "Non",
         "stop": "S’arrêter ici : les règles suivantes ne s’appliquent pas à un fichier qui a rempli celle-ci",
+        "ruleMissing": "Désigne quelque chose qui n'existe plus",
+        "ruleMissingHint": "Cette règle désigne un dossier, un type de document, un correspondant, une étiquette ou un champ (ou une option de champ) qui n'existe plus. Cette partie est ignorée quand la règle s'applique ; modifiez la règle pour choisir autre chose, ou désactivez-la.",
         "kinds": {
           "string": "Texte",
           "number": "Nombre",
@@ -3717,7 +3745,8 @@
         "invitations": "Invitations",
         "calendarMail": "Réponses d'agenda",
         "newAccess": "Nouvel accès",
-        "fileRetention": "Verrou de conservation"
+        "fileRetention": "Verrou de conservation",
+        "docRules": "Règles de documents"
       },
       "triggers": {
         "auto": "automatique",
@@ -3783,7 +3812,8 @@
         "retentionSet": "Conserver les fichiers {years, plural, one {# an} other {# ans}}",
         "retentionChanged": "De {from} à {to} ans",
         "retentionOff": "Désactivé (était de {from} ans)",
-        "retentionLifted": "Levé par un administrateur (était de {from} ans)"
+        "retentionLifted": "Levé par un administrateur (était de {from} ans)",
+        "docRulesSkipped": "{count, plural, one {# action ignorée} other {# actions ignorées}}: {rules}"
       },
       "retention": {
         "title": "Historique",
@@ -3929,7 +3959,10 @@
     "noReplyIn": "Pas de réponse depuis {days, plural, one {# jour} other {# jours}}",
     "muted": "Ignorée",
     "mutedHint": "Ignorée : les nouvelles réponses évitent la boîte de réception",
-    "followUpWaiting": "Rappel {time} sans réponse"
+    "followUpWaiting": "Rappel {time} sans réponse",
+    "circleHint": "Touchez la pastille pour sélectionner",
+    "circleHintHold": "Touchez la pastille ou appuyez longuement pour sélectionner",
+    "circleHintHide": "Masquer l’astuce"
   },
   "bulk": {
     "confirmDeleteForever": "{count, plural, one {Supprimer définitivement ce message ? Cette action est irréversible.} other {Supprimer définitivement ces # messages ? Cette action est irréversible.}}",
@@ -7664,6 +7697,7 @@
       "none": "Aucun",
       "asn": "ASN",
       "asnHint": "Numéro d’archive : le numéro sur la copie papier",
+      "asnInvalid": "L’ASN est un nombre entier à partir de 1.",
       "nextAsn": "Prochain numéro libre",
       "addField": "Ajouter un champ",
       "removeField": "Retirer {name}",

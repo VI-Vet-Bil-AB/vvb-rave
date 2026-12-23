@@ -7,6 +7,7 @@ map $uri $rave_office_cache {
     ~^/link-guard\.mjs$    "no-cache";
     ~^/save-plan\.mjs$     "no-cache";
     ~^/formats\.json$      "no-cache";
+    ~^/probe\.html$        "no-cache";
     ~^/health$             "no-store";
     # Entry pages: revalidated.
     ~/(index\.html)?$      "no-cache";

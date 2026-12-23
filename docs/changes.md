@@ -377,6 +377,12 @@ branch (search index, sync, sessions, UI and ports of oxi fixes), and two securi
   click that switches into the view never opens one (the `useOpen…` hooks check the view), and a
   click on the same icon within 400 ms of the one before is ignored whole
   (`hooks/useNavDoubleClick.ts`), so a double-click is one click in both modes.
+- **Hint to tap the circle** ([mail.md](mail.md#reading-and-writing), issue #166):
+  `components/mail/SelectHint.tsx`, a line above the rows of the phone list (sender circles on,
+  rows loaded, nothing selected). Seen is `display.hint_select_seen` in `user_meta` (no
+  migration), `hint_select_seen` in `GET`/`PUT /api/settings/display`; `useUiStore.selectHintSeen`
+  mirrors it (null until loaded, so nothing flashes) and `useSelectHintSync` in PreferencesLoader
+  saves it when × or the first phone selection (list or search results) sets it.
 - **Your own keys** ([keyboard-shortcuts.md](keyboard-shortcuts.md#your-own-keys), issue #39):
   single keys changed on top of a set, per set, in `user_meta` (`display.shortcuts.<set>`, JSON
   action → keys; no migration). `PUT /api/settings/display` takes `shortcut_overrides`
