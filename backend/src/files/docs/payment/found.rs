@@ -1,0 +1,180 @@
+//! What was found per file, for the *Payment* section of its details
+//! (`GET /api/files/{id}/document/payment`): kept in `user_meta`
+//! ([`FOUND_PREFIX`]`<file id>`) with the content (sha-256) and the text it
+//! was read from, and the payment QR codes the file has once they are read
+//! (`None` until then), so opening the details reads nothing again until
+//! the content or its text changes. Nothing is written to the fields here.
+
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::{Deserialize, Serialize};
+
+use super::{Found, Source, apply, qr};
+use crate::files::docs::store::R;
+
+/// `user_meta` key prefix of what was found in a file (JSON [`Cached`]).
+pub const FOUND_PREFIX: &str = "files.payment_found.";
+
+/// One value found.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct PaymentItem {
+    /// `due`, `amount`, `account`, `reference` or `payee`.
+    pub role: String,
+    /// As its field gets it: `2026-12-28`, `1250.00`, `Bankgiro 5050-5056`,
+    /// `IBAN SE45 5000 … (BIC ESSESESS)`, `1234567890128`, a name.
+    pub value: String,
+    /// What to paste in a bank's app: the account's number alone (an IBAN
+    /// without spaces), the reference, the date, the amount, the name.
+    pub copy: String,
+    /// The account's kind (`bankgiro`, `plusgiro`, `iban`) or the
+    /// reference's (`ocr`, `rf`, `other`).
+    pub kind: Option<String>,
+    /// The amount's currency (ISO 4217), when given.
+    pub currency: Option<String>,
+    /// An IBAN's BIC, when given.
+    pub bic: Option<String>,
+    /// Where it was found: `qr`, `slip` (the payment slip's line) or `text`.
+    pub source: String,
+    /// The file's payment field holds this value.
+    #[serde(default)]
+    pub saved: bool,
+    /// The file's payment field holds another value, set by hand (or by a
+    /// rule): saving leaves it.
+    #[serde(default)]
+    pub other: Option<String>,
+}
+
+/// What was found in a file (`GET /api/files/{id}/document/payment`).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[cfg_attr(feature = "ts-export", derive(ts_rs::TS))]
+#[cfg_attr(feature = "ts-export", ts(export))]
+pub struct PaymentDetails {
+    pub file_id: i64,
+    /// Due date, amount, account, reference, payee: those found, in that order.
+    pub items: Vec<PaymentItem>,
+    /// Strong enough to be written to the fields by itself (`Found::strong`).
+    pub strong: bool,
+}
+
+/// What is kept per file.
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Cached {
+    /// The content it was read from.
+    pub sha: String,
+    /// The text it was read from ([`text_key`]).
+    pub text: String,
+    /// The file's payment QR codes; `None`: not read yet.
+    pub qr: Option<Vec<String>>,
+    pub items: Vec<PaymentItem>,
+    pub strong: bool,
+}
+
+/// A short key of a text (64-bit FNV-1a and its length): enough to tell
+/// that a file's text changed.
+pub fn text_key(text: &str) -> String {
+    let mut h: u64 = 0xcbf2_9ce4_8422_2325;
+    for b in text.bytes() {
+        h ^= u64::from(b);
+        h = h.wrapping_mul(0x0100_0000_01b3);
+    }
+    format!("{:x}-{h:016x}", text.len())
+}
+
+/// Of the QR codes read, the payment ones (what is kept).
+pub fn payment_codes(codes: Vec<String>, today: chrono::NaiveDate) -> Vec<String> {
+    codes.into_iter().filter(|c| qr::read(c, today).is_some()).collect()
+}
+
+/// The values of `f`, in the order shown.
+pub fn items_of(f: &Found) -> Vec<PaymentItem> {
+    let d = &f.details;
+    let s = &f.sources;
+    let src = |x: Option<Source>| x.unwrap_or(Source::Text).key().to_string();
+    let item = |role: &str, value: String, copy: String, source: Option<Source>| PaymentItem {
+        role: role.into(),
+        value,
+        copy,
+        kind: None,
+        currency: None,
+        bic: None,
+        source: src(source),
+        saved: false,
+        other: None,
+    };
+    let mut out = Vec::new();
+    if let Some(date) = d.due_date {
+        let v = date.format("%Y-%m-%d").to_string();
+        out.push(item("due", v.clone(), v, s.due_date));
+    }
+    if let Some(a) = &d.amount {
+        let v = format!("{:.2}", a.value);
+        out.push(PaymentItem { currency: Some(a.currency.clone()).filter(|c| !c.is_empty()), ..item("amount", v.clone(), v, s.amount) });
+    }
+    if let Some(a) = &d.account {
+        let (kind, copy) = match a.kind {
+            super::AccountKind::Bankgiro => ("bankgiro", super::checks::format_bankgiro(&a.number)),
+            super::AccountKind::Plusgiro => ("plusgiro", super::checks::format_plusgiro(&a.number)),
+            super::AccountKind::Iban => ("iban", a.number.clone()),
+        };
+        out.push(PaymentItem { kind: Some(kind.into()), bic: a.bic.clone(), ..item("account", a.display(), copy, s.account) });
+    }
+    if let Some(r) = &d.reference {
+        let kind = match r.kind {
+            super::ReferenceKind::Ocr => "ocr",
+            super::ReferenceKind::Rf => "rf",
+            super::ReferenceKind::Other => "other",
+        };
+        out.push(PaymentItem { kind: Some(kind.into()), ..item("reference", r.display(), r.value.clone(), s.reference) });
+    }
+    if let Some(p) = &d.payee {
+        out.push(item("payee", p.clone(), p.clone(), s.payee));
+    }
+    out
+}
+
+fn key(file_id: i64) -> String {
+    format!("{FOUND_PREFIX}{file_id}")
+}
+
+/// The content (sha-256) of file `file_id` now; `None` for a folder or an
+/// empty file.
+pub fn current_sha(conn: &Connection, file_id: i64) -> R<Option<String>> {
+    let f = crate::files::db::get_live(conn, file_id)?;
+    let Some(vid) = f.current_version_id.filter(|_| !f.is_folder()) else { return Ok(None) };
+    Ok(Some(crate::files::db::version(conn, file_id, vid)?.sha256))
+}
+
+/// What is kept for file `file_id`, if anything.
+pub fn cached(conn: &Connection, file_id: i64) -> R<Option<Cached>> {
+    let v: Option<String> = conn.query_row("SELECT value FROM user_meta WHERE key = ?1", [key(file_id)], |r| r.get(0)).optional()?;
+    Ok(v.and_then(|v| serde_json::from_str(&v).ok()))
+}
+
+/// The payment QR codes kept for file `file_id` when they were read from
+/// content `sha`.
+pub fn known_codes(conn: &Connection, file_id: i64, sha: &str) -> R<Option<Vec<String>>> {
+    Ok(cached(conn, file_id)?.filter(|c| c.sha == sha).and_then(|c| c.qr))
+}
+
+/// Keep what was found in file `file_id` (content `sha`, text `text`, its
+/// payment QR codes `qr` when read).
+pub fn store(conn: &Connection, file_id: i64, sha: &str, text: &str, qr: Option<Vec<String>>, found: &Found) -> R<Cached> {
+    let c = Cached { sha: sha.to_string(), text: text_key(text), qr, items: items_of(found), strong: found.strong() };
+    conn.execute(
+        "INSERT OR REPLACE INTO user_meta (key, value) VALUES (?1, ?2)",
+        params![key(file_id), serde_json::to_string(&c).unwrap_or_default()],
+    )?;
+    Ok(c)
+}
+
+/// `items` of file `file_id` as shown: each marked when the file's payment
+/// field holds it, or another value set by hand.
+pub fn view(conn: &Connection, file_id: i64, mut items: Vec<PaymentItem>, strong: bool) -> R<PaymentDetails> {
+    let held = apply::held(conn, file_id, &items)?;
+    for it in &mut items {
+        let h = held.get(&it.role).cloned().unwrap_or_default();
+        (it.saved, it.other) = (h.saved, h.other);
+    }
+    Ok(PaymentDetails { file_id, items, strong })
+}

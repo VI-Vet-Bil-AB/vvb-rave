@@ -28,6 +28,7 @@ import { tagTerm } from "./filterQuery";
 import { FileTags, FileTypeIcon, TagMenu, fileSize, useFileTypeLabel } from "./parts";
 import { useStartSearchableJob } from "./MakeSearchable";
 import { FileTextSection } from "./FileTextSection";
+import { PaymentSection } from "./PaymentSection";
 import { NameField } from "./NameField";
 
 function when(seconds: number): string {
@@ -260,6 +261,7 @@ export function FileDetails({
           </div>
         </section>
         {file.kind === "file" && file.trashed_at === null && <DocumentSection fileId={file.id} onFilter={onFilter} />}
+        {file.kind === "file" && file.trashed_at === null && <PaymentSection fileId={file.id} />}
         {file.kind === "file" && <FileTextSection fileId={file.id} rereadable={check.rereadable.has(id)} />}
         {file.kind === "file" && (
           <section>
