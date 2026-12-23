@@ -4173,7 +4173,9 @@
       "textCut": "Näytetään ensimmäiset {size}. Lataa koko tiedosto.",
       "tooLargeToPreview": "Tiedosto on liian suuri esikatseltavaksi tässä. Lataa se avataksesi sen.",
       "videoUnplayable": "Videon muotoa ei voi toistaa tässä selaimessa (puhelimet tallentavat usein HEVC-muodossa). Lataa se katsoaksesi.",
-      "videoConverting": "Muunnetaan videota tälle selaimelle…"
+      "videoConverting": "Muunnetaan videota tälle selaimelle…",
+      "openFull": "Avaa koko esikatselu",
+      "previewOf": "Esikatselu: {name}"
     },
     "remote": {
       "blocked": "Yksityisyytesi suojaamiseksi etäsisältö on estetty.",
@@ -4667,6 +4669,7 @@
       "title": "Tiedostot",
       "next": "Tiedot: seuraava tiedosto",
       "prev": "Tiedot: edellinen tiedosto",
+      "select": "Valitse edellinen tai seuraava kohde",
       "trash": "Siirrä roskakoriin",
       "rename": "Nimeä uudelleen",
       "up": "Yksi kansio ylöspäin"
@@ -7406,7 +7409,9 @@
       "position": "Tiedosto {index}/{total} luettelossa",
       "done": "Valmis",
       "doneHint": "Poista tunniste {tag} ja siirry seuraavaan tiedostoon",
-      "doneToast": "{name} on valmis"
+      "doneToast": "{name} on valmis",
+      "name": "Nimi",
+      "extensionKept": "Tiedostopääte {ext} säilyy"
     },
     "upload": {
       "progress": "{percent} % / {size}",
@@ -7931,7 +7936,21 @@
           "delete": "Poistettu"
         }
       }
-    }
+    },
+    "previewPane": {
+      "toggle": "Esikatseluruutu",
+      "label": "Esikatselu",
+      "none": "Valitse tiedosto nähdäksesi sen tässä.",
+      "folder": "Kansioilla ei ole esikatselua. Avaa kansio nähdäksesi sen tiedostot.",
+      "many": "{count} valittu. Valitse yksi tiedosto nähdäksesi sen tässä."
+    },
+    "sort": {
+      "button": "Lajittele: {by}",
+      "date": "Asiakirjan päivämäärä",
+      "asc": "Nouseva",
+      "desc": "Laskeva"
+    },
+    "moreTags": "{count} tunnistetta lisää: {tags}"
   },
   "imageMenu": {
     "label": "Kuva",

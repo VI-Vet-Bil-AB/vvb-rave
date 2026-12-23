@@ -4173,7 +4173,9 @@
       "textCut": "Viser de første {size}. Last ned for hele filen.",
       "tooLargeToPreview": "Filen er for stor til å forhåndsvises her. Last den ned for å åpne den.",
       "videoUnplayable": "Videoens format kan ikke spilles av i denne nettleseren (telefoner tar ofte opp i HEVC). Last den ned for å se den.",
-      "videoConverting": "Konverterer videoen for denne nettleseren…"
+      "videoConverting": "Konverterer videoen for denne nettleseren…",
+      "openFull": "Åpne stor forhåndsvisning",
+      "previewOf": "Forhåndsvisning av {name}"
     },
     "remote": {
       "blocked": "For å beskytte personvernet ditt er eksterne ressurser blokkert.",
@@ -4667,6 +4669,7 @@
       "title": "Filer",
       "next": "Detaljer: neste fil",
       "prev": "Detaljer: forrige fil",
+      "select": "Velg forrige eller neste element",
       "trash": "Flytt til papirkurven",
       "rename": "Gi nytt navn",
       "up": "Én mappe opp"
@@ -7406,7 +7409,9 @@
       "position": "Fil {index} av {total} i listen",
       "done": "Ferdig",
       "doneHint": "Fjern taggen {tag} og gå til neste fil",
-      "doneToast": "{name} er ferdig"
+      "doneToast": "{name} er ferdig",
+      "name": "Navn",
+      "extensionKept": "Filtypen {ext} beholdes"
     },
     "upload": {
       "progress": "{percent} % av {size}",
@@ -7931,7 +7936,21 @@
           "delete": "Slettet"
         }
       }
-    }
+    },
+    "previewPane": {
+      "toggle": "Forhåndsvisningsrute",
+      "label": "Forhåndsvisning",
+      "none": "Velg en fil for å se den her.",
+      "folder": "Mapper har ingen forhåndsvisning. Åpne mappen for å se filene i den.",
+      "many": "{count} valgt. Velg én fil for å se den her."
+    },
+    "sort": {
+      "button": "Sorter: {by}",
+      "date": "Dokumentdato",
+      "asc": "Stigende",
+      "desc": "Synkende"
+    },
+    "moreTags": "{count} etiketter til: {tags}"
   },
   "imageMenu": {
     "label": "Bilde",

@@ -4173,7 +4173,9 @@
       "textCut": "Die ersten {size} werden angezeigt. Lade die Datei herunter, um sie ganz zu sehen.",
       "tooLargeToPreview": "Die Datei ist zu groß für eine Vorschau. Lade sie herunter, um sie zu öffnen.",
       "videoUnplayable": "Das Format dieses Videos kann in diesem Browser nicht abgespielt werden (Handys nehmen oft in HEVC auf). Lade es herunter, um es anzusehen.",
-      "videoConverting": "Das Video wird für diesen Browser umgewandelt…"
+      "videoConverting": "Das Video wird für diesen Browser umgewandelt…",
+      "openFull": "Große Vorschau öffnen",
+      "previewOf": "Vorschau von {name}"
     },
     "remote": {
       "blocked": "Zum Schutz deiner Privatsphäre wurden externe Inhalte blockiert.",
@@ -4667,6 +4669,7 @@
       "title": "Dateien",
       "next": "Details: nächste Datei",
       "prev": "Details: vorherige Datei",
+      "select": "Vorheriges oder nächstes Element auswählen",
       "trash": "In den Papierkorb",
       "rename": "Umbenennen",
       "up": "Einen Ordner nach oben"
@@ -7406,7 +7409,9 @@
       "position": "Datei {index} von {total} in der Liste",
       "done": "Erledigt",
       "doneHint": "Tag {tag} entfernen und zur nächsten Datei gehen",
-      "doneToast": "{name} ist erledigt"
+      "doneToast": "{name} ist erledigt",
+      "name": "Name",
+      "extensionKept": "Die Endung {ext} bleibt erhalten"
     },
     "upload": {
       "progress": "{percent} % von {size}",
@@ -7931,7 +7936,21 @@
           "delete": "Gelöscht"
         }
       }
-    }
+    },
+    "previewPane": {
+      "toggle": "Vorschaubereich",
+      "label": "Vorschau",
+      "none": "Wählen Sie eine Datei aus, um sie hier zu sehen.",
+      "folder": "Ordner haben keine Vorschau. Öffnen Sie den Ordner, um seine Dateien zu sehen.",
+      "many": "{count} ausgewählt. Wählen Sie eine einzelne Datei aus, um sie hier zu sehen."
+    },
+    "sort": {
+      "button": "Sortieren: {by}",
+      "date": "Dokumentdatum",
+      "asc": "Aufsteigend",
+      "desc": "Absteigend"
+    },
+    "moreTags": "{count} weitere Tags: {tags}"
   },
   "imageMenu": {
     "label": "Bild",

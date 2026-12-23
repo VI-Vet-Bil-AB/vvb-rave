@@ -4173,7 +4173,9 @@
       "textCut": "Se muestran los primeros {size}. Descarga el archivo completo.",
       "tooLargeToPreview": "El archivo es demasiado grande para previsualizarlo aquí. Descárgalo para abrirlo.",
       "videoUnplayable": "El formato de este vídeo no se puede reproducir en este navegador (los móviles suelen grabar en HEVC). Descárgalo para verlo.",
-      "videoConverting": "Convirtiendo el vídeo para este navegador…"
+      "videoConverting": "Convirtiendo el vídeo para este navegador…",
+      "openFull": "Abrir vista previa completa",
+      "previewOf": "Vista previa de {name}"
     },
     "remote": {
       "blocked": "Para proteger tu privacidad, se han bloqueado los recursos remotos.",
@@ -4667,6 +4669,7 @@
       "title": "Archivos",
       "next": "Detalles: archivo siguiente",
       "prev": "Detalles: archivo anterior",
+      "select": "Seleccionar el elemento anterior o siguiente",
       "trash": "Mover a la papelera",
       "rename": "Cambiar nombre",
       "up": "Subir una carpeta"
@@ -7406,7 +7409,9 @@
       "position": "Archivo {index} de {total} de la lista",
       "done": "Hecho",
       "doneHint": "Quitar la etiqueta {tag} e ir al archivo siguiente",
-      "doneToast": "{name} está hecho"
+      "doneToast": "{name} está hecho",
+      "name": "Nombre",
+      "extensionKept": "La extensión {ext} se mantiene"
     },
     "upload": {
       "progress": "{percent} % de {size}",
@@ -7931,7 +7936,21 @@
           "delete": "Eliminada"
         }
       }
-    }
+    },
+    "previewPane": {
+      "toggle": "Panel de vista previa",
+      "label": "Vista previa",
+      "none": "Selecciona un archivo para verlo aquí.",
+      "folder": "Las carpetas no tienen vista previa. Abre la carpeta para ver sus archivos.",
+      "many": "{count} seleccionados. Selecciona un solo archivo para verlo aquí."
+    },
+    "sort": {
+      "button": "Ordenar: {by}",
+      "date": "Fecha del documento",
+      "asc": "Ascendente",
+      "desc": "Descendente"
+    },
+    "moreTags": "{count} etiquetas más: {tags}"
   },
   "imageMenu": {
     "label": "Imagen",

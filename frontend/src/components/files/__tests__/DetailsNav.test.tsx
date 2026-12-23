@@ -40,7 +40,7 @@ describe("previous and next in a file's details", () => {
   beforeEach(() => {
     fakeViewport(1280, 800);
     useAuthStore.setState({ accounts: [{ id: "a1", email: "alex@example.com", imapHost: "imap", smtpHost: "smtp" }], activeAccountId: "a1" });
-    act(() => useUiStore.setState({ viewMode: "files", filesPlace: null, filesShowDetails: false, shortcutPreset: "gmail" }));
+    act(() => useUiStore.setState({ viewMode: "files", filesPlace: null, filesShowDetails: false, shortcutPreset: "gmail", filesSort: "name", filesOrder: "asc" }));
     Object.values(toasts).forEach((f) => f.mockClear());
   });
   afterEach(() => {
@@ -97,6 +97,24 @@ describe("previous and next in a file's details", () => {
     fireEvent.keyDown(document.body, { key: "j" });
     await act(() => new Promise((r) => setTimeout(r, 20)));
     expect(heading()).toBe("a-invoice.pdf");
+  });
+
+  it("↑ and ↓ in the list move the selection and the details follow; Ctrl moves only the focus, Shift extends", async () => {
+    stubFilesServer({ items: ITEMS });
+    renderPanel();
+    await waitFor(() => expect(names()).toHaveLength(4));
+    await openDetails("a-invoice.pdf");
+    const row = (name: string) => screen.getAllByTestId("file-row").find((r) => r.textContent?.includes(name))!;
+    const checked = () => screen.getAllByRole("checkbox", { name: /^Select / }).filter((c) => (c as HTMLInputElement).checked).map((c) => c.getAttribute("aria-label"));
+    fireEvent.keyDown(row("a-invoice.pdf"), { key: "ArrowDown" });
+    await waitFor(() => expect(heading()).toBe("b-receipt.pdf"));
+    expect(checked()).toEqual(["Select b-receipt.pdf"]);
+    fireEvent.keyDown(row("b-receipt.pdf"), { key: "ArrowDown", ctrlKey: true });
+    expect(document.activeElement).toBe(row("c-letter.pdf"));
+    expect(checked()).toEqual(["Select b-receipt.pdf"]);
+    fireEvent.keyDown(row("c-letter.pdf"), { key: "ArrowUp", shiftKey: true });
+    fireEvent.keyDown(row("b-receipt.pdf"), { key: "ArrowDown", shiftKey: true });
+    expect(checked()).toEqual(["Select b-receipt.pdf", "Select c-letter.pdf"]);
   });
 
   it("steps through search results in their order", async () => {

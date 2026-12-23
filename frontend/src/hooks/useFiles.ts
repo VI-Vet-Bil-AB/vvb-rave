@@ -318,8 +318,9 @@ export const useCreateNewFile = () =>
     apiPost<FileEntry>("/files/new", parent === null ? { type, name } : { type, parent_id: parent, name }),
   );
 
-export const useRenameFile = () =>
-  useFilesMutation(({ id, name }: { id: number; name: string }) => apiPatch<FileEntry>(`/files/${id}`, { name }));
+/** `quiet`: the caller says a refusal itself (the details' name field, inline). */
+export const useRenameFile = (options: { quiet?: boolean } = {}) =>
+  useFilesMutation(({ id, name }: { id: number; name: string }) => apiPatch<FileEntry>(`/files/${id}`, { name }), options);
 
 /** What a change of several items did: those it changed, and those refused (with why). */
 export type EachResult = { done: number[]; failed: { id: number; error: unknown }[] };

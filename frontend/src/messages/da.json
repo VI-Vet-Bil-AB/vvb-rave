@@ -4173,7 +4173,9 @@
       "textCut": "Viser de første {size}. Download for hele filen.",
       "tooLargeToPreview": "Filen er for stor til at blive vist her. Download den for at åbne den.",
       "videoUnplayable": "Videoens format kan ikke afspilles i denne browser (telefoner optager ofte i HEVC). Download den for at se den.",
-      "videoConverting": "Konverterer videoen til denne browser…"
+      "videoConverting": "Konverterer videoen til denne browser…",
+      "openFull": "Åbn stort eksempel",
+      "previewOf": "Eksempel på {name}"
     },
     "remote": {
       "blocked": "Eksterne ressourcer er blokeret for at beskytte dit privatliv.",
@@ -4667,6 +4669,7 @@
       "title": "Filer",
       "next": "Detaljer: næste fil",
       "prev": "Detaljer: forrige fil",
+      "select": "Vælg forrige eller næste element",
       "trash": "Flyt til papirkurven",
       "rename": "Omdøb",
       "up": "Én mappe op"
@@ -7406,7 +7409,9 @@
       "position": "Fil {index} af {total} på listen",
       "done": "Færdig",
       "doneHint": "Fjern tagget {tag} og gå til næste fil",
-      "doneToast": "{name} er færdig"
+      "doneToast": "{name} er færdig",
+      "name": "Navn",
+      "extensionKept": "Filtypenavnet {ext} beholdes"
     },
     "upload": {
       "progress": "{percent} % af {size}",
@@ -7931,7 +7936,21 @@
           "delete": "Slettet"
         }
       }
-    }
+    },
+    "previewPane": {
+      "toggle": "Eksempelrude",
+      "label": "Eksempel",
+      "none": "Vælg en fil for at se den her.",
+      "folder": "Mapper har intet eksempel. Åbn mappen for at se dens filer.",
+      "many": "{count} valgt. Vælg én fil for at se den her."
+    },
+    "sort": {
+      "button": "Sortér: {by}",
+      "date": "Dokumentdato",
+      "asc": "Stigende",
+      "desc": "Faldende"
+    },
+    "moreTags": "{count} mærker mere: {tags}"
   },
   "imageMenu": {
     "label": "Billede",

@@ -17,11 +17,24 @@ import type { MessageTag } from "@/types/generated/MessageTag";
 import { RetentionMark } from "./FolderRetention";
 import { FileTags, FileTypeIcon, TagChecklist, fileDate, fileSize, useFileTypeLabel } from "./parts";
 import { searchTerm, tagTerm } from "./filterQuery";
+import { RowTags } from "./RowTags";
+import { appLocale } from "@/lib/dateLocale";
 
 /** A document date (`YYYY-MM-DD`) as seconds at local midnight, for `fileDate`. */
 export function docDateSeconds(date: string): number {
   const [y, m, d] = date.split("-").map(Number);
   return new Date(y, m - 1, d).getTime() / 1000;
+}
+
+/**
+ * A document date as the list shows it: a day, without a time (it has none;
+ * through `fileDate` it read "1 Dec 00:00"), the year when not this one.
+ */
+export function docDateText(date: string, now: Date = new Date()): string {
+  const [y, m, d] = date.split("-").map(Number);
+  const day = new Date(y, m - 1, d);
+  if (isNaN(day.getTime())) return date;
+  return day.toLocaleDateString(appLocale(), y === now.getFullYear() ? { month: "short", day: "numeric" } : { year: "numeric", month: "short", day: "numeric" });
 }
 
 /** An action on an item: in its ⋯ menu (a sheet on phones). */
@@ -372,7 +385,7 @@ export function FileTable({
 }) {
   const t = useTranslations("files");
   const typeLabel = useFileTypeLabel();
-  const { toggle, selectOne, click } = useClickSelect(items, selected, onSelect);
+  const { toggle, selectOne, selectRange, click } = useClickSelect(items, selected, onSelect);
   const [menuItem, setMenuItem] = useState<FileEntry | null>(null);
   const menuRow = useRef<HTMLElement | null>(null);
   const allSelected = items.length > 0 && items.every((i) => selected.has(i.id));
@@ -416,16 +429,28 @@ export function FileTable({
     } else if (e.key === " ") {
       e.preventDefault();
       toggle(item.id);
-    } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    } else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.altKey) {
+      // (Alt+↑ is the panel's: up a folder.) The selection goes along, as in
+      // the grid (Shift: the range, Ctrl/⌘: only the focus), so the details
+      // and the preview pane follow.
       e.preventDefault();
+      const to = index + (e.key === "ArrowDown" ? 1 : -1);
       const rows = (e.currentTarget.parentElement?.children ?? []) as HTMLCollectionOf<HTMLElement>;
-      rows[index + (e.key === "ArrowDown" ? 1 : -1)]?.focus();
+      rows[to]?.focus();
+      const target = items[to];
+      if (!target || isMobile || e.ctrlKey || e.metaKey) return;
+      if (e.shiftKey) selectRange(target.id);
+      else selectOne(target.id);
     }
   };
 
   const canDrag = !!onMoveInto && !isMobile;
   // Document columns (date, correspondent, type) when any item here has document fields.
   const docCols = !isMobile && items.some((i) => i.document);
+  // Sorted by the document date: the date column shows it (the sort's key: the
+  // document date, else when the file last changed) under "Date", so the order
+  // and the dates shown agree, and the separate Date column goes.
+  const byDocDate = sort === "date";
 
   const dragStart = useDragItems(items, selected);
   const { dropOn, dropProps } = useFolderDrop(dropOnFolders, onMoveInto);
@@ -436,7 +461,7 @@ export function FileTable({
 
   return (
     <ContextMenu.Root>
-      {/* The columns the list's width has room for: the name first (Type, then Size, give way). */}
+      {/* The columns the list's width has room for: the name first (Type, then Size, then the date give way; a narrow list beside the preview pane is names only). */}
       <div className="@container/files">
       <table className="w-full table-fixed border-collapse text-sm" aria-label={label} data-testid="file-table">
         {/* Phones: no header row (the second line of each row says what it holds; a hidden thead still took its height). */}
@@ -455,10 +480,19 @@ export function FileTable({
               </th>
             )}
             <SortHeader column="name" label={t("columns.name")} sort={sort} order={order} onSort={onSort} />
-            {!isMobile && <SortHeader column="modified" label={t("columns.modified")} sort={sort} order={order} onSort={onSort} className="w-28 @2xl/files:w-36" />}
+            {!isMobile && (
+              <SortHeader
+                column={byDocDate ? "date" : "modified"}
+                label={byDocDate ? t("columns.docDate") : t("columns.modified")}
+                sort={sort}
+                order={order}
+                onSort={onSort}
+                className="hidden w-28 @sm/files:table-cell @2xl/files:w-36"
+              />
+            )}
             {!isMobile && <SortHeader column="size" label={t("columns.size")} sort={sort} order={order} onSort={onSort} className="hidden w-20 text-right @xl/files:table-cell" />}
             {!isMobile && <SortHeader column="type" label={t("columns.type")} sort={sort} order={order} onSort={onSort} className="hidden w-28 @3xl/files:table-cell" />}
-            {docCols && <SortHeader column="date" label={t("columns.docDate")} sort={sort} order={order} onSort={onSort} className="hidden w-28 @2xl/files:table-cell" />}
+            {docCols && !byDocDate && <SortHeader column="date" label={t("columns.docDate")} sort={sort} order={order} onSort={onSort} className="hidden w-28 @2xl/files:table-cell" />}
             {docCols && <th className="hidden w-36 px-2 py-2 font-medium @4xl/files:table-cell">{t("columns.correspondent")}</th>}
             {docCols && <th className="hidden w-28 px-2 py-2 font-medium @5xl/files:table-cell">{t("columns.docType")}</th>}
             <th className="w-10 px-2 py-2">
@@ -516,14 +550,15 @@ export function FileTable({
                           <button
                             type="button"
                             onClick={() => onOpen(item)}
-                            className="min-w-0 truncate text-left hover:underline"
+                            // The name first: it keeps at least 10rem (or all of a shorter one) beside the tags.
+                            className="min-w-[min(10rem,100%)] shrink truncate text-left hover:underline"
                             title={item.name}
                             data-testid="file-name"
                           >
                             {item.name}
                           </button>
                           <RetentionMark item={item} />
-                          {!isMobile && <FileTags tags={item.tags} onPick={onFilter && ((x) => onFilter(tagTerm(x)))} className="hidden shrink flex-nowrap overflow-hidden xl:flex" />}
+                          {!isMobile && <RowTags tags={item.tags} onPick={onFilter && ((x) => onFilter(tagTerm(x)))} />}
                         </div>
                         {(isMobile || (showPath && item.path)) && (
                           <div className="truncate text-xs text-muted-foreground">
@@ -561,12 +596,25 @@ export function FileTable({
                       </div>
                     </div>
                   </td>
-                  {!isMobile && <td className="truncate px-2 py-1.5 text-xs text-muted-foreground">{fileDate(item.modified_at)}</td>}
+                  {!isMobile && (
+                    <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @sm/files:table-cell" data-testid="file-date">
+                      {byDocDate && item.document?.date ? (
+                        docDateText(item.document.date)
+                      ) : byDocDate ? (
+                        // No document date: sorted by when it last changed, said so.
+                        <span className="italic" title={t("columns.modified")}>
+                          {fileDate(item.modified_at)}
+                        </span>
+                      ) : (
+                        fileDate(item.modified_at)
+                      )}
+                    </td>
+                  )}
                   {!isMobile && <td className="hidden px-2 py-1.5 text-right text-xs text-muted-foreground @xl/files:table-cell">{item.kind === "folder" ? "—" : fileSize(item.size)}</td>}
                   {!isMobile && <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @3xl/files:table-cell">{typeLabel(item.file_type)}</td>}
-                  {docCols && (
+                  {docCols && !byDocDate && (
                     <td className="hidden truncate px-2 py-1.5 text-xs text-muted-foreground @2xl/files:table-cell" data-testid="file-doc-date">
-                      {item.document?.date ? fileDate(docDateSeconds(item.document.date)) : ""}
+                      {item.document?.date ? docDateText(item.document.date) : ""}
                     </td>
                   )}
                   {docCols && (

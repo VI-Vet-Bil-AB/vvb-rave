@@ -15,6 +15,7 @@ import { useUpdateDisplayPreferences } from "@/hooks/useDisplayPreferences";
 const FILES_KEYS = [
   ["j", "next"],
   ["k", "prev"],
+  ["↑ ↓", "select"],
   ["Delete", "trash"],
   ["F2", "rename"],
   ["Backspace", "up"],

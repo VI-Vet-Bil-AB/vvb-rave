@@ -40,7 +40,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   folder was deleted shows as broken in Settings and is left out of the dialog and the app until
   you give it another folder. Signing out of the app or *Change server* removes its shortcuts.
 - **The list**: folders first, sorted by name, change date, size, type or [document
-  date](#document-fields); a click on a name
+  date](#document-fields), set with *Sort* (⇅) in the header or by clicking a column's heading
+  (the grid follows the same order; the browser remembers it on this device); a click on a name
   opens a folder or previews a file (images, PDFs with text you can select and copy, text; office
   files when the server converts
   them, `OFFICE_CONVERTER_URL` or `OFFICE_CLI_URL`); other files download. Select rows with their box, Ctrl/⌘ or
@@ -51,13 +52,40 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   at the pointer, or those of the selection when the row is one of several selected. Delete puts things in the trash (Undo in the toast); the trash restores
   them, or deletes some or all forever after asking. *Details* (the ⓘ) shows a file's dates,
   where it is, its tags, the mail it came from (a link to the message), the text read from it
-  (see *The text read from a file* below) and its versions.
+  (see *The text read from a file* below) and its versions. Its first row, *Name*, is a field
+  like the document fields: type a new name and press Enter or leave the field to rename it
+  (Escape puts it back; a name already taken is said under the field). A file's extension is
+  shown after the field and kept (typing it as well does not add it twice); to change the
+  extension use *Rename* in the ⋯ menu. F2 with the details shown puts the cursor there with the
+  name selected.
   Under its name, ‹ and › (or `k` and `j`) go to the previous and next file of the list as it
   is shown: the folder in its order, the search results or a saved view, folders passed over,
   with where the file is (*3 / 41*); at the end of what is loaded the next page is loaded. The
   row of the file shown is selected, and on a phone the details sheet steps the same way. Stepping
   through the preview with ← and → takes the details along, so they show the last file previewed
   when it closes.
+- **Preview pane**: on a wide window (at least 1200 px), the *Preview pane* button in the header
+  (beside the ⓘ) shows the selected file beside the list, between it and its details, as
+  Paperless-ngx shows a document beside its fields: fill in a scan's date, correspondent and
+  type while you read it. Turning it on opens *Details* too (the ⓘ still hides them). The pane
+  shows what the preview shows (PDFs with their text, pictures, video and audio, text, office
+  files converted to PDF) without the overlay, with *Download* and *Open full preview* (⤢) in its
+  header; a folder, several items or nothing selected leave a line saying so. A file is loaded
+  only once it has been selected a moment, so holding ↓ does not fetch each file passed, and a
+  long PDF draws only the pages in view. The arrow keys in the list (and `j` and `k`) move the
+  selection, and the preview and the details follow it; so does *Done*. A click on a file's name
+  selects it, a second click (or Enter, or a double-click) opens the full preview. Drag the
+  dividers to make the list or the details wider or narrower; a narrow list shows only the names,
+  and the selection's actions become icons. The browser remembers the pane and the widths on
+  this device; it is off by default, and not offered on phones, in narrower windows, or in *Mail
+  attachments*, *Chat files* and Immich.
+- **The preview's strip**: the row of files above the full preview shows the same thumbnails
+  as the grid (a picture, a PDF's or office document's first page), loaded as the tiles come
+  into view, and the type's icon where there is none; *Mail attachments* too.
+- **Tags and dates in the list**: a row's tags sit beside its name, cut with … (the whole name
+  on hover) and *+N* for those that do not fit; a narrow list shows them as coloured dots. The
+  date column is *Modified*, or, sorted by the document date, *Date*: each file's document date
+  (when the file last changed for one without, in italics), so the order and the dates agree.
 - **List or grid**: the *List* / *Grid* switch in the header shows a place as tiles, folders
   first, pictures with a thumbnail (made by the server on first view) and other files with their
   type's icon. Selecting, the arrow keys, Enter, Delete, the menus and dragging work as in the
@@ -486,7 +514,8 @@ their name and text. All of it is per user and optional.
      `sort:oldest` to go through them in the order they came).
 
   Open the view, select the first file and open *Details* (the ⓘ): set its date,
-  correspondent, type and fields, press *Done*, and the next one is there. Done files leave the
+  correspondent, type and fields, press *Done*, and the next one is there. With the [preview
+  pane](#working-with-files) on, the document is beside its fields and follows them. Done files leave the
   view; `j` and `k` step without marking anything done. A tag deleted later leaves no review tag
   set.
 - **AI agents**: `get_document_fields` (with `files.read`) and `set_document_fields` (with
