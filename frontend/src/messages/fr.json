@@ -8731,8 +8731,6 @@
       "any": "Tous",
       "tag": "Étiquette",
       "clearFilters": "Effacer les filtres",
-      "yes": "Oui",
-      "no": "Non",
       "versionCount": "{count, plural, one {# version} other {# versions}}",
       "currentVersion": "Version actuelle du {date}",
       "bestMatch": "Meilleure correspondance"

@@ -8731,8 +8731,6 @@
       "any": "Alle",
       "tag": "Label",
       "clearFilters": "Filters wissen",
-      "yes": "Ja",
-      "no": "Nee",
       "versionCount": "{count, plural, one {# versie} other {# versies}}",
       "currentVersion": "Huidige versie van {date}",
       "bestMatch": "Beste overeenkomst"

@@ -8731,8 +8731,6 @@
       "any": "Alle",
       "tag": "Mærke",
       "clearFilters": "Ryd filtre",
-      "yes": "Ja",
-      "no": "Nej",
       "versionCount": "{count, plural, one {# version} other {# versioner}}",
       "currentVersion": "Nuværende version fra {date}",
       "bestMatch": "Bedste match"

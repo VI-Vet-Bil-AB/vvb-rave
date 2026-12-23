@@ -8731,8 +8731,6 @@
       "any": "Mikä tahansa",
       "tag": "Tunniste",
       "clearFilters": "Tyhjennä suodattimet",
-      "yes": "Kyllä",
-      "no": "Ei",
       "versionCount": "{count, plural, one {# versio} other {# versiota}}",
       "currentVersion": "Nykyinen versio {date}",
       "bestMatch": "Paras osuma"

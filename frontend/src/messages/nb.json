@@ -8731,8 +8731,6 @@
       "any": "Alle",
       "tag": "Etikett",
       "clearFilters": "Fjern filtre",
-      "yes": "Ja",
-      "no": "Nei",
       "versionCount": "{count, plural, one {# versjon} other {# versjoner}}",
       "currentVersion": "Gjeldende versjon fra {date}",
       "bestMatch": "Beste treff"

@@ -68,7 +68,8 @@ export function GuestFiles({ onSignedOut, onRenewed }: { onSignedOut: () => void
   }, [shares.data, landed, arrivedBare, newShare, go]);
 
   return (
-    <div className="flex min-h-screen flex-col bg-background">
+    // The whole window, as Files: the list, the preview pane and the details scroll on their own.
+    <div className="flex h-dvh flex-col bg-background">
       <header className="flex items-center gap-3 border-b px-4 py-3">
         <h1 className="text-lg font-semibold">{t("filesTitle")}</h1>
         <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">{me.data ? `${me.data.name} · ${me.data.email}` : ""}</span>
@@ -81,7 +82,7 @@ export function GuestFiles({ onSignedOut, onRenewed }: { onSignedOut: () => void
           <span className="hidden sm:inline">{t("signOut")}</span>
         </Button>
       </header>
-      <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col p-4">
+      <main className={cn("flex min-h-0 w-full flex-1 flex-col", !(current && open && me.data && !settings) && "overflow-y-auto p-4")}>
         {settings ? (
           <GuestSettings onClose={() => setSettings(false)} onRenewed={onRenewed} />
         ) : current && open && me.data ? (

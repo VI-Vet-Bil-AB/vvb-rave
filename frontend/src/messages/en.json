@@ -8731,8 +8731,6 @@
       "any": "Any",
       "tag": "Tag",
       "clearFilters": "Clear filters",
-      "yes": "Yes",
-      "no": "No",
       "versionCount": "{count, plural, one {# version} other {# versions}}",
       "currentVersion": "Current version from {date}",
       "bestMatch": "Best match"

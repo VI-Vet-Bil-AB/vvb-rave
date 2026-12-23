@@ -8731,8 +8731,6 @@
       "any": "Beliebig",
       "tag": "Tag",
       "clearFilters": "Filter zurücksetzen",
-      "yes": "Ja",
-      "no": "Nein",
       "versionCount": "{count, plural, one {# Version} other {# Versionen}}",
       "currentVersion": "Aktuelle Version vom {date}",
       "bestMatch": "Beste Treffer"

@@ -8731,8 +8731,6 @@
       "any": "Любой",
       "tag": "Метка",
       "clearFilters": "Сбросить фильтры",
-      "yes": "Да",
-      "no": "Нет",
       "versionCount": "{count, plural, one {# версия} few {# версии} many {# версий} other {# версии}}",
       "currentVersion": "Текущая версия от {date}",
       "bestMatch": "Лучшее совпадение"
