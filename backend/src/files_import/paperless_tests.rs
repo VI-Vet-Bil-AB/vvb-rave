@@ -91,7 +91,17 @@ async fn list(State(st): State<Shared>, h: HeaderMap, AxPath(what): AxPath<Strin
         return StatusCode::FORBIDDEN.into_response();
     }
     if what == "documents" {
-        let all: Vec<Value> = st.docs.values().map(|d| d.meta.clone()).collect();
+        let mut all: Vec<Value> = st.docs.values().map(|d| d.meta.clone()).collect();
+        // As Paperless: `fields=` keeps only those (a field the import
+        // forgets to ask for is missing, as it is from a real server).
+        if let Some(keep) = q.get("fields") {
+            let keep: Vec<&str> = keep.split(',').collect();
+            for d in &mut all {
+                if let Some(o) = d.as_object_mut() {
+                    o.retain(|k, _| keep.contains(&k.as_str()));
+                }
+            }
+        }
         if q.get("page_size").map(String::as_str) == Some("1") {
             return versioned(page_of(all, &q, 1));
         }

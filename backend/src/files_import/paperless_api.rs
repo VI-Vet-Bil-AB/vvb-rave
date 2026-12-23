@@ -293,7 +293,7 @@ impl Paperless {
     /// oldest first: the documents and whether there is another page.
     pub async fn documents_page(&self, conn: &Conn, page: u32) -> Result<(Vec<Value>, bool, u64), ApiError> {
         let path = format!(
-            "/documents/?page={page}&page_size={PAGE_SIZE}&ordering=id&truncate_content=true&fields=id,title,original_file_name,archived_file_name,archive_serial_number,document_type,notes"
+            "/documents/?page={page}&page_size={PAGE_SIZE}&ordering=id&truncate_content=true&fields=id,title,original_file_name,archived_file_name,archive_serial_number,document_type,correspondent,created,notes"
         );
         let v = self.get_json(conn, &path).await?;
         let results = v["results"].as_array().ok_or(ApiError::NotPaperless)?.clone();
