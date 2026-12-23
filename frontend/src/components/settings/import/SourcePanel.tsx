@@ -82,11 +82,13 @@ function FilesPaperless() {
   const t = useTranslations("files.import.paperless");
   const imports = useFilesImports(!demo);
   if (demo) return <DemoNote text={translate("demo")("lockedServers")} />;
-  if (imports.data && !imports.data.paperless) return <p className="text-xs text-muted-foreground">{t("notOffered")}</p>;
-  const jobs = (imports.data?.jobs ?? []).filter((j) => j.kind === "paperless");
+  // Mounted once the imports are known, so the last address fills it.
+  if (!imports.data) return null;
+  if (!imports.data.paperless) return <p className="text-xs text-muted-foreground">{t("notOffered")}</p>;
+  const jobs = imports.data.jobs.filter((j) => j.kind === "paperless");
   return (
     <div className="space-y-2">
-      <PaperlessImportForm privateHosts={imports.data?.paperless_private_hosts ?? false} last={jobs.find((j) => !j.dry_run)} />
+      <PaperlessImportForm privateHosts={imports.data.paperless_private_hosts} last={jobs.find((j) => !j.dry_run)} />
       {jobs.map((j) => (
         <ImportJobCard key={j.id} job={j} />
       ))}

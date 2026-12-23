@@ -136,6 +136,27 @@ describe("Settings → Import & export", () => {
     expect(screen.getAllByTestId("running-import").length).toBeGreaterThan(0);
   });
 
+  it("Paperless-ngx: the form waits for the imports, so it has the last server's address", async () => {
+    api.get.mockImplementation(async (path: string) => {
+      if (path === "/health") return { status: "ok", capabilities: caps };
+      if (path === "/files/import")
+        return {
+          jobs: [{ id: 5, kind: "paperless", state: "done", dry_run: false, source_url: "https://paperless.example.com", needs_token: true, options: { archive_current: false, per_type: true }, report: null, counts: { files: 0, done: 0, skipped: 0, failed: 0, bytes: 0 }, reasons: {}, not_imported: [] }],
+          max_archive_bytes: 1 << 30,
+          google_configured: false,
+          paperless: true,
+          paperless_private_hosts: true,
+        };
+      return { jobs: [], accounts: [], folders: [], keys: [] };
+    });
+    act(() => useUiStore.getState().setSettingsTabQuery("import", "source=paperless"));
+    renderPage();
+    const form = await screen.findByTestId("paperless-form");
+    expect((within(form).getByLabelText("Server address") as HTMLInputElement).value).toBe("https://paperless.example.com");
+    expect((within(form).getByLabelText("A folder per document type") as HTMLInputElement).checked).toBe(true);
+    expect(within(form).queryByText(/FILES_IMPORT_ALLOWED_PRIVATE_HOSTS/)).toBeNull();
+  });
+
   it("leaves out what the server does not offer (the demo: no mail from files, no other accounts)", async () => {
     caps = ["demo"];
     renderPage();
