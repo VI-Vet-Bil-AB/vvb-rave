@@ -106,6 +106,18 @@ describe("FileGrid", () => {
     expect(thumbs[0].className).toContain("object-contain");
   });
 
+  it("shows a document's pages instead of its size, the size on hover", () => {
+    stubFilesServer();
+    renderGrid([entry({ id: 8, name: "report.pdf", file_type: "pdf", mime: "application/pdf", size: 2048, pages: 12 }), entry({ id: 9, name: "one.pdf", file_type: "pdf", mime: "application/pdf", pages: 1 }), ITEMS.find((i) => i.name === "budget.xlsx")!]);
+    const pages = within(tile("report.pdf")).getByTestId("file-tile-pages");
+    expect(pages.textContent).toBe("12 pages");
+    expect(pages.getAttribute("title")).toBe("2 kB");
+    expect(within(tile("one.pdf")).getByTestId("file-tile-pages").textContent).toBe("1 page");
+    // Not counted: the size, as before.
+    expect(within(tile("budget.xlsx")).queryByTestId("file-tile-pages")).toBeNull();
+    expect(tile("budget.xlsx").textContent).toContain("4 kB");
+  });
+
   it("keeps the icon when the server has no thumbnail (415)", async () => {
     const { fetchMock } = stubFilesServer({ noThumbs: ["/files/8/thumb"] });
     renderGrid([entry({ id: 8, name: "report.pdf", file_type: "pdf", mime: "application/pdf" })]);

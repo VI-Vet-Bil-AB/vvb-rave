@@ -7287,6 +7287,7 @@
       "other": "Andet"
     },
     "preview": "Forhåndsvisning",
+    "pageCount": "{count, plural, one {# side} other {# sider}}",
     "saveToFiles": "Gem i Filer",
     "saveToFilesName": "Gem {name} i Filer",
     "showMessage": "Vis beskeden",

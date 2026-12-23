@@ -382,7 +382,20 @@ export function FileGrid({
           <div role="row" className={GRID_TILES}>
             {items.map((item, index) => {
               const isSel = selected.has(item.id);
-              const meta = item.kind === "folder" ? fileDate(item.modified_at) : `${fileSize(item.size)} · ${fileDate(item.modified_at)}`;
+              // A document's pages rather than its size (as Paperless-ngx's cards); the size on hover.
+              const meta =
+                item.kind === "folder" ? (
+                  fileDate(item.modified_at)
+                ) : item.pages ? (
+                  <>
+                    <span title={fileSize(item.size)} data-testid="file-tile-pages">
+                      {t("pageCount", { count: item.pages })}
+                    </span>
+                    {` · ${fileDate(item.modified_at)}`}
+                  </>
+                ) : (
+                  `${fileSize(item.size)} · ${fileDate(item.modified_at)}`
+                );
               return (
                 <div
                   key={item.id}

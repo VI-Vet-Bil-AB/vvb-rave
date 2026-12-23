@@ -21,6 +21,8 @@ export interface GuestItem extends SharedEntry {
   path?: string;
   snippet?: string;
   snippet_highlights?: Array<[number, number]>;
+  /** A document's pages, when counted. */
+  pages?: number;
 }
 
 export interface GuestItemsResponse {

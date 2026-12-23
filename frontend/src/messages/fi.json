@@ -7287,6 +7287,7 @@
       "other": "Muu"
     },
     "preview": "Esikatselu",
+    "pageCount": "{count, plural, one {# sivu} other {# sivua}}",
     "saveToFiles": "Tallenna Tiedostoihin",
     "saveToFilesName": "Tallenna {name} Tiedostoihin",
     "showMessage": "Näytä viesti",

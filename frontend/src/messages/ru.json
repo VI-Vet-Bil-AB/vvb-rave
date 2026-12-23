@@ -7287,6 +7287,7 @@
       "other": "Другое"
     },
     "preview": "Предпросмотр",
+    "pageCount": "{count, plural, one {# страница} few {# страницы} many {# страниц} other {# страницы}}",
     "saveToFiles": "Сохранить в Файлы",
     "saveToFilesName": "Сохранить {name} в Файлы",
     "showMessage": "Показать письмо",

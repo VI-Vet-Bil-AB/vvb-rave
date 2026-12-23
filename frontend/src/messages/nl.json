@@ -7287,6 +7287,7 @@
       "other": "Overig"
     },
     "preview": "Voorbeeld",
+    "pageCount": "{count, plural, one {# pagina} other {# pagina's}}",
     "saveToFiles": "Opslaan in Bestanden",
     "saveToFilesName": "{name} opslaan in Bestanden",
     "showMessage": "Bericht tonen",

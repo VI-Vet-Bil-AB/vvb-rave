@@ -7287,6 +7287,7 @@
       "other": "Annat"
     },
     "preview": "Förhandsgranskning",
+    "pageCount": "{count, plural, one {# sida} other {# sidor}}",
     "saveToFiles": "Spara i Filer",
     "saveToFilesName": "Spara {name} i Filer",
     "showMessage": "Visa meddelandet",

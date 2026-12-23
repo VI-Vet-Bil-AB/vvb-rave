@@ -25,6 +25,7 @@ export function toFileEntry(r: SharedEntry & Partial<GuestItem>, tags: MessageTa
     path: r.path || undefined,
     snippet: r.snippet,
     snippet_highlights: r.snippet_highlights,
+    pages: r.pages,
     document: d
       ? { date: d.date ?? null, date_auto: false, correspondent_id: null, correspondent: d.correspondent ?? null, type_id: null, doc_type: d.doc_type ?? null, asn: d.asn ?? null }
       : undefined,

@@ -7287,6 +7287,7 @@
       "other": "Otro"
     },
     "preview": "Vista previa",
+    "pageCount": "{count, plural, one {# página} other {# páginas}}",
     "saveToFiles": "Guardar en Archivos",
     "saveToFilesName": "Guardar {name} en Archivos",
     "showMessage": "Mostrar mensaje",
