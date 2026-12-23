@@ -150,7 +150,7 @@ pub(crate) use callback::{
 pub(crate) use introspect::{InternalSso, internal_router};
 pub(crate) use invitations::{
     admin_create_invitation, admin_list_invitations, admin_resend_invitation, admin_revoke_invitation,
-    invitation_start, invite_providers, public_invitation, session_sender, SenderError,
+    invitation_start, invite_providers, public_invitation, session_sender, SenderError, SessionSender,
 };
 pub(crate) use policy::{get_policy, put_policy};
 

@@ -591,6 +591,11 @@ its *Send through* server, with its name and Reply-To. When it cannot be sent th
 anyway, and the Share dialog says why (no server to send through, or the mail server's reply);
 use *Send link again* in Settings → Sharing once mail works.
 
+They know you by the name and address that mail came from, and that is what their pages show
+("Alice Example (alice@example.com) shared files with you", *from …* on each share), never your
+Rave login. Rave keeps the name and address of your latest such mail; for shares made before it
+did, and while no mail has gone out, your default sender identity is shown instead.
+
 - **What they see**: on `https://<your Rave>/guest` they sign in with their email address and
   password and see only *Shared with you*: the items shared with them, the folders inside, a
   download of each file, and their settings (language, theme, password, sign out). No mail,
