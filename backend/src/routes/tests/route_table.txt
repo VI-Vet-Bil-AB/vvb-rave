@@ -368,6 +368,7 @@ GET /api/files/shared-with-me/{share}/search | restore_sessions csrf auth files 
 POST /api/files/shared-with-me/{share}/seen | restore_sessions csrf auth files | rate - | demo refused
 DELETE /api/files/shared-with-me/{share}/tags/{tag} | restore_sessions csrf auth files | rate - | demo refused
 PUT /api/files/shared-with-me/{share}/tags/{tag} | restore_sessions csrf auth files | rate - | demo refused
+GET /api/files/shared-with-me/{share}/text | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/thumb | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/video.mp4 | restore_sessions csrf auth files | rate - | demo read
 GET /api/files/shared-with-me/{share}/zip | restore_sessions csrf auth files | rate - | demo read

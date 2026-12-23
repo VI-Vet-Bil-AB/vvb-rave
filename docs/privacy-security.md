@@ -98,7 +98,7 @@ they are kept away from everything but the files shared with them:
 
 - **Default deny**: their sessions are marked as such, and the session check lets them reach
   only a short list of routes: their session, sign-out, *Shared with you* (list, folders,
-  downloads, marks, new files, seen, the allowed tags, details, search, previews, thumbnails and
+  downloads, marks, new files, seen, the allowed tags, details, a file's text, search, previews, thumbnails and
   zips), their own name and password, their own sessions and their daily mail's switch. Every
   other API route answers 403 before it runs; a test walks the whole route table to keep it so.
   They have no user database, no IMAP or SMTP connection and no live updates, and Files only

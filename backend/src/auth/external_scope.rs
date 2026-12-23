@@ -30,10 +30,11 @@ pub const ALLOWED: &[(&str, &str)] = &[
     ("PUT", "/files/shared-with-me/{share}/tags/{tag}"),
     ("DELETE", "/files/shared-with-me/{share}/tags/{tag}"),
     // Inside a share, read-only (`routes::files_guest`): the list with its
-    // sorting and document fields, one item's details, search, the
+    // sorting and document fields, one item's details and text, search, the
     // search's filter choices, a zip of what they pick, and the previews.
     ("GET", "/files/shared-with-me/{share}/items"),
     ("GET", "/files/shared-with-me/{share}/details"),
+    ("GET", "/files/shared-with-me/{share}/text"),
     ("GET", "/files/shared-with-me/{share}/search"),
     ("GET", "/files/shared-with-me/{share}/filters"),
     ("GET", "/files/shared-with-me/{share}/zip"),

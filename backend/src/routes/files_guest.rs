@@ -6,6 +6,7 @@
 //!   with each file's document fields (when the share shows them).
 //! - `GET .../details?file=`: one item's details: document fields with the
 //!   custom fields (never notes), versions and when the current one was made.
+//! - `GET .../text?file=`: the text the owner's Files search read from a file.
 //! - `GET .../search?q=&from=&to=&correspondent=&type=&tag=&sort=&desc=`:
 //!   names and the Files index text (OCR included), with snippets; `filters`
 //!   lists the correspondents and document types to filter on.
@@ -275,6 +276,21 @@ pub async fn details(
     .await
     .map_err(|_| share_not_found())?;
     Ok(Json(resp).into_response())
+}
+
+/// `GET /api/files/shared-with-me/{share}/text?file=`: the text the owner's
+/// Files search read from a file of the share (what their search already
+/// looks in), for the *Text* section of its details: the owner's
+/// `GET /api/files/{id}/text`, through the share.
+pub async fn text(
+    Extension(session): Extension<SessionState>,
+    services: AppServices,
+    Path(id): Path<String>,
+    Query(q): Query<FileQuery>,
+) -> Result<Response, AppError> {
+    let (share, root, _) = the_share(&services, &session, id).await?;
+    let (f, v) = item_in(&services, &share, &root, q.file).await?;
+    Ok(Json(super::files_text::text_of(&services, &share.owner_hash, &f, &v).await).into_response())
 }
 
 // ---------------------------------------------------------------------------
@@ -838,6 +854,7 @@ pub(crate) fn routes() -> crate::routes::Routes {
     let files = crate::routes::Routes::new()
         .route("/files/shared-with-me/{share}/items", get(items))
         .route("/files/shared-with-me/{share}/details", get(details))
+        .route("/files/shared-with-me/{share}/text", get(text))
         .route("/files/shared-with-me/{share}/search", get(search))
         .route("/files/shared-with-me/{share}/filters", get(filters))
         .route("/files/shared-with-me/{share}/zip", get(zip))
