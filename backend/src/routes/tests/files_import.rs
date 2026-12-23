@@ -7,8 +7,6 @@ use super::*;
 use serde_json::json;
 use std::io::Write;
 
-const USER: &str = "alice@example.com";
-
 struct Env {
     _data: TempDir,
     _static: TempDir,
@@ -18,8 +16,14 @@ struct Env {
     data: String,
 }
 
+/// Each test signs in as its own user: running imports are kept per (user
+/// hash, job id) for the whole process (`files_import::ensure`), and job ids
+/// start at 1 in every test's database, so tests sharing one user would
+/// find, stop or replace each other's tasks.
 fn env(change: impl FnOnce(&mut AppConfig)) -> Env {
-    let t = TestEnv::builder(USER).config(|c| c.files_enabled = true).config(change).build();
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let user = format!("import{}@example.com", NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    let t = TestEnv::builder(&user).config(|c| c.files_enabled = true).config(change).build();
     let app = create_router(t.services);
     Env { _data: t.data_dir, _static: t.static_dir, app, auth: t.auth, hash: t.hash, data: t.data }
 }
