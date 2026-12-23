@@ -29,6 +29,9 @@ const EVENTS = {
   external_password_changed: "passwordChanged",
   external_admin_disabled: "adminDisabled",
   external_admin_enabled: "adminEnabled",
+  external_digest: "digest",
+  external_digest_off: "digestOff",
+  external_digest_on: "digestOn",
 } as const;
 
 /** Events whose detail names the file (after the address and the id). */
@@ -95,7 +98,7 @@ function PersonRow({ person: p }: { person: Person }) {
               <ul className="mt-1 space-y-0.5">
                 {p.activity.slice(0, 10).map((a, i) => (
                   <li key={i}>
-                    {formatDateTime(a.at * 1000)} · {known(a.event) ? t(`events.${EVENTS[a.event]}`) : a.event}
+                    {formatDateTime(a.at * 1000)} · {known(a.event) ? t(`events.${EVENTS[a.event]}`, { count: Number(a.detail?.split(" ")[1]) || 0 }) : a.event}
                     {(a.event.startsWith("external_tag") || DETAILED.has(a.event)) && a.detail ? ` · ${a.detail.split(" ").slice(2).join(" ")}` : ""}
                   </li>
                 ))}

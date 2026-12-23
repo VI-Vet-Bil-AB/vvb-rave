@@ -7887,6 +7887,9 @@
         "passwordChanged": "Skiftede adgangskode",
         "adminDisabled": "Spærret af en administrator",
         "adminEnabled": "Spærring ophævet af en administrator",
+        "digest": "Daglig mail: {count, plural, one {# ny fil} other {# nye filer}}",
+        "digestOff": "Slog den daglige mail fra",
+        "digestOn": "Slog den daglige mail til",
         "preview": "Så",
         "zip": "Downloadede en zip"
       },
@@ -8661,6 +8664,9 @@
     "mailboxTitle": "Du er logget ind i mail",
     "mailboxHint": "Denne browser er logget ind i en postkasse. Log ud af den først, eller brug en anden browser, for at se filer, der er delt med dig.",
     "openMail": "Åbn mail",
+    "digestTitle": "Daglig mail om nye filer",
+    "digestHint": "Højst én mail pr. nat, når der er delt noget nyt med dig, fra hver person, der deler med dig.",
+    "digestFailed": "Indstillingen kunne ikke ændres. Prøv igen.",
     "view": {
       "open": "Åbn",
       "downloadZip": "Download som zip",

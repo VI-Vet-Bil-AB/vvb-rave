@@ -7887,6 +7887,9 @@
         "passwordChanged": "Trocou a senha",
         "adminDisabled": "Bloqueada por um administrador",
         "adminEnabled": "Desbloqueada por um administrador",
+        "digest": "E-mail diário: {count, plural, one {# ficheiro novo} other {# ficheiros novos}}",
+        "digestOff": "Desativou o e-mail diário",
+        "digestOn": "Ativou o e-mail diário",
         "preview": "Visualizou",
         "zip": "Transferiu um zip"
       },
@@ -8661,6 +8664,9 @@
     "mailboxTitle": "Você está conectado ao e-mail",
     "mailboxHint": "Este navegador está conectado a uma caixa de correio. Saia dela primeiro, ou use outro navegador, para ver os arquivos compartilhados com você.",
     "openMail": "Abrir o e-mail",
+    "digestTitle": "E-mail diário sobre novos ficheiros",
+    "digestHint": "No máximo um e-mail por noite quando algo novo foi partilhado consigo, de cada pessoa que partilha consigo.",
+    "digestFailed": "Não foi possível alterar a definição. Tente novamente.",
     "view": {
       "open": "Abrir",
       "downloadZip": "Transferir como zip",

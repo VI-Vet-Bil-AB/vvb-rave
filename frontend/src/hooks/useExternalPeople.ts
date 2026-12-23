@@ -138,6 +138,24 @@ export function useGuestMe(enabled = true) {
   });
 }
 
+/** Whether the person outside Rave gets the daily mail about new files. */
+export function useGuestDigest(enabled = true) {
+  return useQuery({
+    queryKey: ["external", "digest"],
+    queryFn: ({ signal }) => apiGet<{ on: boolean }>("/external/digest", signal),
+    enabled,
+  });
+}
+
+/** Turn their daily mail about new files on or off. */
+export function useSetGuestDigest() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (on: boolean) => apiPut<{ on: boolean }>("/external/digest", { on }),
+    onSuccess: (data) => qc.setQueryData(["external", "digest"], data),
+  });
+}
+
 // Administrators.
 
 export function useAdminExternalUsers(enabled = true) {

@@ -18,8 +18,18 @@ import { GuestShareView } from "./GuestShareView";
 import { GuestDevices, GuestDateFormat } from "./GuestDevices";
 import { landingShare, useGuestPlace } from "./guestPlace";
 import { NewPasswordFields, newPasswordProblems } from "./NewPassword";
+import { GuestDigestSetting } from "./GuestDigestSetting";
 
 const THEME_STORAGE_KEY = "rav-theme";
+
+/** A share in the address (`#new=…`, the daily mail's link), taken out of it: opened on what is new. */
+function takeNewShare(): string | null {
+  if (typeof window === "undefined") return null;
+  const m = /(?:^#|&)new=([A-Za-z0-9_-]{1,64})(?:&|$)/.exec(window.location.hash);
+  if (!m) return null;
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}`);
+  return m[1];
+}
 
 /**
  * What a person outside Rave sees once signed in: the files shared with
@@ -32,6 +42,8 @@ export function GuestFiles({ onSignedOut, onRenewed }: { onSignedOut: () => void
   const me = useGuestMe();
   const shares = useSharedWithMe();
   const [open, go, arrivedBare] = useGuestPlace();
+  // The daily mail's link (`#new=<share>`): that share, on what is new.
+  const [newShare, setNewShare] = useState(takeNewShare);
   const [settings, setSettings] = useState(false);
   const [landed, setLanded] = useState(false);
 
@@ -51,9 +63,9 @@ export function GuestFiles({ onSignedOut, onRenewed }: { onSignedOut: () => void
   useEffect(() => {
     if (landed || !shares.data) return;
     setLanded(true); // eslint-disable-line react-hooks/set-state-in-effect -- once, when the shares are known
-    const only = landingShare(shares.data.items);
-    if (arrivedBare && only) go({ share: only, folder: null }, true);
-  }, [shares.data, landed, arrivedBare, go]);
+    const target = newShare && shares.data.items.some((s) => s.id === newShare) ? newShare : arrivedBare ? landingShare(shares.data.items) : null;
+    if (target) go({ share: target, folder: null }, true);
+  }, [shares.data, landed, arrivedBare, newShare, go]);
 
   return (
     <div className="flex min-h-screen flex-col bg-background">
@@ -78,9 +90,13 @@ export function GuestFiles({ onSignedOut, onRenewed }: { onSignedOut: () => void
             entry={current}
             folder={open.folder}
             onFolder={(folder) => go({ share: current.id, folder })}
-            onBack={() => go(null)}
+            onBack={() => {
+              setNewShare(null);
+              go(null);
+            }}
             backLabel={t("sharedWithYou")}
             prefsKey={me.data.email}
+            startNew={newShare === current.id && open.folder === null}
           />
         ) : open && (shares.isLoading || me.isLoading) ? (
           <Loader2 className="mx-auto mt-8 size-6 animate-spin text-muted-foreground" />
@@ -181,6 +197,7 @@ export function GuestSettings({ onClose, onRenewed }: { onClose: () => void; onR
         </select>
       </div>
       <GuestDateFormat />
+      <GuestDigestSetting />
       <PasswordChange onRenewed={onRenewed} />
       <GuestDevices onRenewed={onRenewed} />
     </section>

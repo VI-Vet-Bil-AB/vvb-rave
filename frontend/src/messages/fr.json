@@ -7887,6 +7887,9 @@
         "passwordChanged": "A changé son mot de passe",
         "adminDisabled": "Bloquée par un administrateur",
         "adminEnabled": "Débloquée par un administrateur",
+        "digest": "E-mail quotidien : {count, plural, one {# nouveau fichier} other {# nouveaux fichiers}}",
+        "digestOff": "A désactivé l'e-mail quotidien",
+        "digestOn": "A activé l'e-mail quotidien",
         "preview": "A consulté",
         "zip": "A téléchargé un zip"
       },
@@ -8661,6 +8664,9 @@
     "mailboxTitle": "Vous êtes connecté à la messagerie",
     "mailboxHint": "Ce navigateur est connecté à une boîte mail. Déconnectez-vous d'abord, ou utilisez un autre navigateur, pour voir les fichiers partagés avec vous.",
     "openMail": "Ouvrir la messagerie",
+    "digestTitle": "E-mail quotidien sur les nouveaux fichiers",
+    "digestHint": "Au plus un e-mail par nuit lorsque quelque chose de nouveau a été partagé avec vous, de la part de chaque personne qui partage avec vous.",
+    "digestFailed": "Impossible de modifier le réglage. Réessayez.",
     "view": {
       "open": "Ouvrir",
       "downloadZip": "Télécharger en zip",

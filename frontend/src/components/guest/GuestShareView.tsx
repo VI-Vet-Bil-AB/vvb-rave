@@ -92,6 +92,7 @@ export function GuestShareView({
   onBack,
   backLabel,
   prefsKey,
+  startNew,
 }: {
   entry: SharedWithMeEntry;
   folder: number | null;
@@ -100,6 +101,8 @@ export function GuestShareView({
   backLabel: ReactNode;
   /** Whose list and sort choices these are (their address). */
   prefsKey: string;
+  /** Open on *New since last visit* (the daily mail's link). */
+  startNew?: boolean;
 }) {
   const t = useTranslations("guest");
   const tv = useTranslations("guest.view");
@@ -108,7 +111,7 @@ export function GuestShareView({
   const share = entry.id;
   const isFolder = entry.item.kind === "folder";
   const [prefs, setPrefs] = useGuestViewPrefs(prefsKey);
-  const [onlyNew, setOnlyNew] = useState(false);
+  const [onlyNew, setOnlyNew] = useState(!!startNew && entry.item.kind === "folder");
   const [search, setSearch] = useState<GuestSearch>(EMPTY_SEARCH);
   const [typed, setTyped] = useState("");
   const [showFilters, setShowFilters] = useState(false);

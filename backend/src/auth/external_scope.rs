@@ -47,6 +47,9 @@ pub const ALLOWED: &[(&str, &str)] = &[
     ("GET", "/external/sessions"),
     ("DELETE", "/external/sessions/{id}"),
     ("POST", "/external/sessions/sign-out-others"),
+    // Their daily mail about new files, on or off.
+    ("GET", "/external/digest"),
+    ("PUT", "/external/digest"),
 ];
 
 /// The public id (`SessionStore::public_id`) of the session of a person
@@ -67,6 +70,9 @@ pub const LISTENER_PUBLIC: &[(&str, &str)] = &[
     ("POST", "/auth/external/login"),
     ("POST", "/auth/external/invitation"),
     ("POST", "/auth/external/onboard"),
+    // The link in the daily mail that turns it off (a page, then its form).
+    ("GET", "/auth/external/digest-off"),
+    ("POST", "/auth/external/digest-off"),
     ("GET", "/health"),
 ];
 

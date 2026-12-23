@@ -99,10 +99,10 @@ they are kept away from everything but the files shared with them:
 - **Default deny**: their sessions are marked as such, and the session check lets them reach
   only a short list of routes: their session, sign-out, *Shared with you* (list, folders,
   downloads, marks, new files, seen, the allowed tags, details, search, previews, thumbnails and
-  zips), their own name and password and their own sessions. Every other API route answers 403
-  before it runs; a test walks the whole route table to keep it so. They have no user database,
-  no IMAP or SMTP connection and no live updates, and Files only ever reads the owner's files
-  inside what was shared.
+  zips), their own name and password, their own sessions and their daily mail's switch. Every
+  other API route answers 403 before it runs; a test walks the whole route table to keep it so.
+  They have no user database, no IMAP or SMTP connection and no live updates, and Files only
+  ever reads the owner's files inside what was shared.
 - **Within the share**: every item a request names (file, folder, the files of a zip) must lie
   under the shared item with nothing on the way in the trash, checked in the owner's database on
   each request; a share taken back or turned off answers 404 for all of it. Search takes words
@@ -145,6 +145,13 @@ they are kept away from everything but the files shared with them:
   are taken only there (and the main address's only on the main address), and its sign-in
   limits are its own. Health there names only their sign-in and which previews the server can
   make (office files, HEIC pictures, video).
+- **The link that turns the daily mail off**: the account id with an HMAC-SHA256 of it under a
+  key of the server (`files_external_digest.key` in the data directory, made at first use),
+  compared in constant time. It needs no sign-in and can do one thing only: turn off that
+  account's daily mail about new files. Opening it shows a page that asks (`no-store`,
+  `no-referrer`, `noindex`); only its form, a POST, turns the mail off, so a mail scanner that
+  follows links changes nothing. It is rate-limited as sign-in is, and a wrong or another
+  account's token gets the same answer.
 - **Short sessions**: 30 minutes idle and 12 hours in all by default (`FILES_EXTERNAL_IDLE_MINUTES`,
   `FILES_EXTERNAL_MAX_HOURS`), also across a restart.
 - **Limits**: a user can share with at most 100 people outside Rave, and send one of them the

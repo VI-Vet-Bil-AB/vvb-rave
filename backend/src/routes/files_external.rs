@@ -98,7 +98,7 @@ async fn server_db<T: Send + 'static>(services: &AppServices, f: impl FnOnce(&ru
 }
 
 /// One line in each of the inviters' sharing logs (`file_share_log`).
-async fn log_to(services: &AppServices, owners: Vec<String>, share_id: Option<String>, event: &'static str, detail: String) {
+pub(crate) async fn log_to(services: &AppServices, owners: Vec<String>, share_id: Option<String>, event: &'static str, detail: String) {
     let now = now();
     let _ = server_db(services, move |c| {
         for o in &owners {
@@ -1000,7 +1000,7 @@ pub async fn change_password(
     Ok(signed_in(&services, browser, &u, on_listener, secure, StatusCode::OK))
 }
 
-async fn live_inviters(services: &AppServices, id: &str) -> Vec<String> {
+pub(crate) async fn live_inviters(services: &AppServices, id: &str) -> Vec<String> {
     let id = id.to_string();
     server_db(services, move |c| ext::inviters(c, &id))
         .await

@@ -7887,6 +7887,9 @@
         "passwordChanged": "Cambió su contraseña",
         "adminDisabled": "Bloqueada por un administrador",
         "adminEnabled": "Desbloqueada por un administrador",
+        "digest": "Correo diario: {count, plural, one {# archivo nuevo} other {# archivos nuevos}}",
+        "digestOff": "Desactivó el correo diario",
+        "digestOn": "Activó el correo diario",
         "preview": "Vio",
         "zip": "Descargó un zip"
       },
@@ -8661,6 +8664,9 @@
     "mailboxTitle": "Has iniciado sesión en el correo",
     "mailboxHint": "Este navegador tiene la sesión iniciada en un buzón. Cierra esa sesión primero, o usa otro navegador, para ver los archivos compartidos contigo.",
     "openMail": "Abrir el correo",
+    "digestTitle": "Correo diario sobre archivos nuevos",
+    "digestHint": "Como mucho un correo por noche cuando se ha compartido algo nuevo contigo, de cada persona que comparte contigo.",
+    "digestFailed": "No se pudo cambiar el ajuste. Inténtalo de nuevo.",
     "view": {
       "open": "Abrir",
       "downloadZip": "Descargar como zip",
