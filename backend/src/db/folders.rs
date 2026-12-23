@@ -402,6 +402,73 @@ pub fn find_folder_by_attribute(conn: &Connection, attribute: &str) -> Result<Op
     .map_err(|e| e.to_string())
 }
 
+/// A folder with a role, as Gmail-style searches name it (`label:sent`,
+/// `in:trash`): whatever the account calls it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SpecialFolder {
+    Inbox,
+    Sent,
+    Drafts,
+    Spam,
+    Trash,
+}
+
+impl SpecialFolder {
+    /// The role a search word names (any case, `draft` or `drafts`, `spam`
+    /// or `junk`), if any.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name.to_lowercase().as_str() {
+            "inbox" => Self::Inbox,
+            "sent" => Self::Sent,
+            "draft" | "drafts" => Self::Drafts,
+            "spam" | "junk" => Self::Spam,
+            "trash" => Self::Trash,
+            _ => return None,
+        })
+    }
+
+    /// The special-use flag (RFC 6154) of the role.
+    fn flag(self) -> &'static str {
+        match self {
+            Self::Inbox => "",
+            Self::Sent => "\\Sent",
+            Self::Drafts => "\\Drafts",
+            Self::Spam => "\\Junk",
+            Self::Trash => "\\Trash",
+        }
+    }
+
+    /// Whole names (lower case) the folder goes by on servers without
+    /// special-use, and the name used when the account has none of them.
+    fn names(self) -> (&'static [&'static str], &'static str) {
+        match self {
+            Self::Inbox => (&["inbox"], "INBOX"),
+            Self::Sent => (&["sent", "sent items", "sent messages", "sent mail", "[gmail]/sent mail", "inbox.sent"], "Sent"),
+            Self::Drafts => (&["drafts", "draft", "[gmail]/drafts", "inbox.drafts"], "Drafts"),
+            Self::Spam => (&["spam", "junk", "[gmail]/spam", "junk e-mail", "inbox.junk", "inbox.spam"], "Spam"),
+            Self::Trash => (&["trash", "[gmail]/trash", "deleted items", "deleted messages", "inbox.trash"], "Trash"),
+        }
+    }
+}
+
+/// The account's folder for a role: the inbox is INBOX; any other the
+/// folder carrying its special-use flag (so it is found in any language),
+/// else one with a common name, else the plain English name (which then
+/// holds nothing). A shared mailbox's folders are never it.
+pub fn special_folder(conn: &Connection, kind: SpecialFolder) -> Result<String, String> {
+    let (names, plain) = kind.names();
+    let folders: Vec<(String, String)> = get_all_folders(conn)?
+        .into_iter()
+        .filter(|f| !crate::shared_mailbox::is_shared(&f.name))
+        .map(|f| (f.name, f.flags))
+        .collect();
+    let flagged = (kind != SpecialFolder::Inbox)
+        .then(|| folders.iter().find(|(_, flags)| flags.split([',', ' ']).any(|f| f.eq_ignore_ascii_case(kind.flag()))))
+        .flatten();
+    let named = || names.iter().find_map(|want| folders.iter().find(|(n, _)| n.to_lowercase() == *want));
+    Ok(flagged.or_else(named).map_or_else(|| plain.to_string(), |(n, _)| n.clone()))
+}
+
 /// Whether mail in this folder was sent by the user, received, or is junk/trash
 /// (special-use flags from the cached folder list, else the folder's name).
 /// A shared mailbox's mail is neither: its correspondents are not the
@@ -501,5 +568,31 @@ mod tests {
         assert!(names.contains(&"INBOX"));
         assert!(names.contains(&"Sent"));
         assert!(!names.contains(&"Trash"));
+    }
+
+    #[test]
+    fn special_folders_by_flag_then_name() {
+        let conn = open_test_db();
+        // Nothing cached yet: the plain names.
+        assert_eq!(special_folder(&conn, SpecialFolder::Sent).unwrap(), "Sent");
+        assert_eq!(special_folder(&conn, SpecialFolder::Inbox).unwrap(), "INBOX");
+        for (name, flags) in [
+            ("INBOX", ""),
+            ("Sent", ""),
+            ("Skickat", "\\Sent"),
+            ("[Gmail]/Drafts", ""),
+            ("Junk E-mail", ""),
+            ("Papperskorg", "\\HasNoChildren,\\Trash"),
+        ] {
+            insert_folder_if_new(&conn, name, Some("/"), flags).unwrap();
+        }
+        // The flag wins over a plain name; names are found in any case.
+        assert_eq!(special_folder(&conn, SpecialFolder::Sent).unwrap(), "Skickat");
+        assert_eq!(special_folder(&conn, SpecialFolder::Drafts).unwrap(), "[Gmail]/Drafts");
+        assert_eq!(special_folder(&conn, SpecialFolder::Spam).unwrap(), "Junk E-mail");
+        assert_eq!(special_folder(&conn, SpecialFolder::Trash).unwrap(), "Papperskorg");
+        assert_eq!(SpecialFolder::from_name("DRAFT"), Some(SpecialFolder::Drafts));
+        assert_eq!(SpecialFolder::from_name("junk"), Some(SpecialFolder::Spam));
+        assert_eq!(SpecialFolder::from_name("archive"), None);
     }
 }
