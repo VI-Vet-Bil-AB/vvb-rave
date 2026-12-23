@@ -16,8 +16,10 @@ vi.mock("@/lib/api", () => ({
   fetchAccounts: api.accounts,
 }));
 
+let client: QueryClient;
+
 function wrap(ui: ReactNode) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return renderWithIntl(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 }
 
@@ -118,8 +120,13 @@ describe("The page of people outside Rave", () => {
     fireEvent.change(within(pw).getByLabelText("Repeat the password"), { target: { value: "new password 22" } });
     fireEvent.click(within(pw).getByRole("button", { name: "Change password" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/external/password", { current_password: "old password 1", new_password: "new password 22" }));
+    expect(client.getQueryCache().getAll().length).toBeGreaterThan(0);
+    api.accounts.mockResolvedValue({ accounts: [] });
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith("/auth/logout", {}));
+    // Nothing of theirs is kept for whoever signs in next in this browser.
+    await screen.findByText("You are signed out.");
+    expect(client.getQueryCache().find({ queryKey: ["files", "shared-with-me"] })).toBeUndefined();
   });
 
   it("sends a browser signed in to a mailbox to the mail app", async () => {

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -37,6 +38,14 @@ export function GuestApp() {
   const t = useTranslations("guest");
   const setAccounts = useAuthStore((s) => s.setAccounts);
   const [view, setView] = useState<View>({ kind: "loading" });
+  const qc = useQueryClient();
+
+  // Signed out (or the session ended): nothing of theirs stays for whoever
+  // signs in next in this browser, and what is new is asked again.
+  const showingFiles = view.kind === "files";
+  useEffect(() => {
+    if (!showingFiles) qc.clear();
+  }, [showingFiles, qc]);
 
   const load = async (notice?: string) => {
     try {
