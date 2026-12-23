@@ -238,8 +238,11 @@ describe("settings registry", () => {
   it("finds the tag settings", () => {
     expect(top("merge tags")).toBe("Tags › Tags");
     expect(top("labels sidebar")).toBe("Tags › Tags in the sidebar");
-    expect(top("folder to tags")).toBe("Tags › Archive a folder as tags");
-    expect(settingsGroups().find((g) => g.id === "mail")?.tabs.map((t) => t.id)).toEqual(["templates", "tags", "filters", "vacation"]);
+    expect(top("folder to tags")).toBe("Tags › Archive a mail folder as tags");
+    expect(top("create tag")).toBe("Tags › New tag");
+    // Mail, Files and Notes share the tags: the tab is under General, not Mail.
+    expect(settingsGroups().find((g) => g.id === "general")?.tabs.map((t) => t.id)).toContain("tags");
+    expect(settingsGroups().find((g) => g.id === "mail")?.tabs.map((t) => t.id)).toEqual(["templates", "filters", "vacation"]);
   });
 
   it("needs every word to match the start of a word", () => {

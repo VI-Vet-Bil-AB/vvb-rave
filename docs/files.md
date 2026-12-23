@@ -227,7 +227,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   administrator with access to the server's disks can still remove files.
 - **Tags**: the same tags as mail, one list for both. The tag menus of Files list the tags on at
   least one file (not counting the trash) and tags not used anywhere yet; type in the menu's field
-  to find any tag, also one used only in mail or notes. *Save to Files* from a mail attachment
+  to find any tag, also one used only in mail or notes, and a name no tag has offers *Create tag
+  "…"*, which makes the tag and puts it on the file (or on every selected file). *Save to Files* from a mail attachment
   (the folder button beside each attachment of a message, in its preview, and in *Mail
   attachments*) copies the message's tags and keeps a link back to the message; the default
   folder is *Saved from mail* (*Saved from chat* for a file from *Chat files*). *Attach from Files* (the folder button in the composer) attaches
@@ -590,6 +591,11 @@ the login address has no *Send through* of its own, from your default sender ide
 its *Send through* server, with its name and Reply-To. When it cannot be sent the share is made
 anyway, and the Share dialog says why (no server to send through, or the mail server's reply);
 use *Send link again* in Settings → Sharing once mail works.
+
+They know you by the name and address that mail came from, and that is what their pages show
+("Alice Example (alice@example.com) shared files with you", *from …* on each share), never your
+Rave login. Rave keeps the name and address of your latest such mail; for shares made before it
+did, and while no mail has gone out, your default sender identity is shown instead.
 
 - **What they see**: on `https://<your Rave>/guest` they sign in with their email address and
   password and see only *Shared with you*: the items shared with them, the folders inside, a

@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { sharedContentUrl, useSharedFolder, useSharedWithMe } from "@/hooks/useFileSharing";
 import { MIN_GUEST_PASSWORD, useGuestMe, useNewInShare, useSetSeen, useShareMarks, useToggleShareTag } from "@/hooks/useExternalPeople";
 import type { ShareMarks } from "@/types/externalPeople";
+import { NewPasswordFields, newPasswordProblems } from "./NewPassword";
 import type { SharedEntry, SharedWithMeEntry } from "@/types/files";
 import { GuestDigestSetting } from "./GuestDigestSetting";
 
@@ -315,20 +316,30 @@ export function GuestSettings({ onClose, onRenewed }: { onClose: () => void; onR
 
 function PasswordChange({ onRenewed }: { onRenewed: () => void }) {
   const t = useTranslations("guest");
+  const tc = useTranslations("common");
   const [current, setCurrent] = useState("");
   const [next, setNext] = useState("");
   const [again, setAgain] = useState("");
+  const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const noCurrent = tried && !current;
   const submit = async (e: FormEvent) => {
     e.preventDefault();
-    setBusy(true);
+    setTried(true);
     setMsg(null);
+    const { short, differ } = newPasswordProblems(next, again, MIN_GUEST_PASSWORD);
+    if (!current || short || differ) {
+      document.getElementById(!current ? "guest-current" : short ? "guest-next" : "guest-next-again")?.focus();
+      return;
+    }
+    setBusy(true);
     try {
       await apiPost("/external/password", { current_password: current, new_password: next });
       setCurrent("");
       setNext("");
       setAgain("");
+      setTried(false);
       setMsg({ ok: true, text: t("passwordChanged") });
       onRenewed();
     } catch (err) {
@@ -338,25 +349,35 @@ function PasswordChange({ onRenewed }: { onRenewed: () => void }) {
     }
   };
   return (
-    <form onSubmit={(e) => void submit(e)} className="max-w-sm space-y-2" data-testid="guest-password">
+    <form onSubmit={(e) => void submit(e)} noValidate className="max-w-sm space-y-2" data-testid="guest-password">
       <h3 className="text-sm font-medium">{t("changePassword")}</h3>
       <p className="text-xs text-muted-foreground">{t("changePasswordHint")}</p>
-      <Label htmlFor="guest-current">{t("currentPassword")}</Label>
-      <Input id="guest-current" type="password" autoComplete="current-password" value={current} onChange={(e) => setCurrent(e.target.value)} />
-      <Label htmlFor="guest-next">{t("newPassword")}</Label>
-      <Input id="guest-next" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} />
-      <Label htmlFor="guest-next-again">{t("repeatPassword")}</Label>
-      <Input id="guest-next-again" type="password" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
-      {next.length > 0 && next.length < MIN_GUEST_PASSWORD && <p className="text-xs text-muted-foreground">{t("passwordTooShort", { min: MIN_GUEST_PASSWORD })}</p>}
-      {again.length > 0 && again !== next && <p className="text-xs text-destructive">{t("passwordsDiffer")}</p>}
+      <div className="space-y-1">
+        <Label htmlFor="guest-current">{t("currentPassword")}</Label>
+        <Input
+          id="guest-current"
+          type="password"
+          autoComplete="current-password"
+          value={current}
+          onChange={(e) => setCurrent(e.target.value)}
+          aria-invalid={noCurrent || undefined}
+          aria-describedby={noCurrent ? "guest-current-error" : undefined}
+        />
+        {noCurrent && (
+          <p id="guest-current-error" className="text-xs text-destructive" role="alert">
+            {t("currentPasswordMissing")}
+          </p>
+        )}
+      </div>
+      <NewPasswordFields id="guest-next" label={t("newPassword")} password={next} again={again} min={MIN_GUEST_PASSWORD} tried={tried} onPassword={setNext} onAgain={setAgain} />
       {msg && (
         <p className={cn("text-sm", msg.ok ? "text-muted-foreground" : "text-destructive")} role={msg.ok ? "status" : "alert"}>
           {msg.text}
         </p>
       )}
-      <Button type="submit" disabled={busy || !current || next.length < MIN_GUEST_PASSWORD || next !== again}>
+      <Button type="submit" disabled={busy} aria-busy={busy || undefined}>
         {busy && <Loader2 className="size-4 animate-spin" />}
-        {t("changePassword")}
+        {busy ? tc("saving") : t("changePassword")}
       </Button>
     </form>
   );

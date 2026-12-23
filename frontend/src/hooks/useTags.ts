@@ -138,7 +138,7 @@ export function useCreateTag() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ name, color }: { name: string; color?: string }) =>
-      apiPost<{ id: string; name: string; color: string }>("/tags", {
+      apiPost<MessageTag>("/tags", {
         name,
         ...(color ? { color } : {}),
       }),

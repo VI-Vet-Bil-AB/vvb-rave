@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { TagsSettings } from "../TagsSettings";
@@ -6,8 +6,9 @@ import { useArchiveTagsStore } from "@/stores/useArchiveTagsStore";
 import { renderWithIntl } from "@/test/intl";
 import { answerConfirm } from "@/test/confirm";
 
-const { update, sidebar, merge, restore, cancel, jobs, demo } = vi.hoisted(() => ({
+const { update, sidebar, merge, restore, cancel, jobs, demo, create } = vi.hoisted(() => ({
   demo: { current: false },
+  create: vi.fn(),
   update: vi.fn(),
   sidebar: vi.fn(),
   merge: vi.fn(),
@@ -31,6 +32,7 @@ const TAGS = [tag("t1", "Car", 3), tag("t2", "Car/Service", 5), tag("t3", "Work"
 
 vi.mock("@/hooks/useTags", () => ({
   useTags: () => ({ data: { tags: TAGS }, isLoading: false }),
+  useCreateTag: () => ({ mutate: create, isPending: false }),
   useUpdateTag: () => ({ mutate: update, isPending: false }),
   useDeleteTag: () => ({ mutate: vi.fn(), isPending: false }),
   useSetTagsInSidebar: () => ({ mutate: sidebar, isPending: false }),
@@ -196,9 +198,49 @@ describe("Settings → Tags", () => {
     expect(within(job).getByRole("button", { name: "Dismiss" })).toBeTruthy();
   });
 
+  it("says the tags are shared by Mail, Files and Notes", () => {
+    render(<TagsSettings />);
+    expect(screen.getByText(/Mail, Files and Notes share these tags/)).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Archive a mail folder as tags" })).toBeTruthy();
+  });
+
+  it("creates a tag with a name and colour, nested names allowed", async () => {
+    const { toast } = await import("sonner");
+    render(<TagsSettings />);
+    fireEvent.click(screen.getByRole("button", { name: "New tag" }));
+    const name = screen.getByRole("textbox", { name: "Name of the new tag" });
+    const submit = screen.getByRole("button", { name: "Create" });
+    expect((submit as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(name, { target: { value: "  Clients/Acme " } });
+    fireEvent.click(within(screen.getByRole("group", { name: "Colour of the new tag" })).getByRole("button", { name: "#22c55e" }));
+    fireEvent.click(submit);
+    expect(create).toHaveBeenCalledWith({ name: "Clients/Acme", color: "#22c55e" }, expect.anything());
+    act(() => create.mock.calls[0][1].onSuccess({ id: "t9", name: "Clients/Acme", color: "#22c55e", keyword: "clients_acme" }));
+    expect(toast.success).toHaveBeenCalledWith("Tag “Clients/Acme” created.");
+    expect(screen.queryByRole("textbox", { name: "Name of the new tag" })).toBeNull();
+  });
+
+  it("refuses a name a tag already has, and shows a server error", async () => {
+    const { toast } = await import("sonner");
+    render(<TagsSettings />);
+    fireEvent.click(screen.getByRole("button", { name: "New tag" }));
+    const name = screen.getByRole("textbox", { name: "Name of the new tag" });
+    fireEvent.change(name, { target: { value: "car/service" } });
+    expect(screen.getByRole("alert").textContent).toBe("There is already a tag “car/service”.");
+    expect((screen.getByRole("button", { name: "Create" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.change(name, { target: { value: "Travel" } });
+    fireEvent.submit(name.closest("form")!);
+    act(() => create.mock.calls[0][1].onError(new Error("Tag already exists")));
+    expect(toast.error).toHaveBeenCalled();
+    // The form stays open to try another name; Escape closes it.
+    fireEvent.keyDown(name, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Name of the new tag" })).toBeNull();
+  });
+
   it("is translated", () => {
     renderWithIntl(<TagsSettings />, { locale: "sv" });
     expect(screen.getByRole("switch", { name: "Visa Work i sidofältet" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Arkivera som taggar…" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Ny tagg" })).toBeTruthy();
   });
 });

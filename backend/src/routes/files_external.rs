@@ -37,7 +37,7 @@ use serde::{Deserialize, Serialize};
 
 use super::AppServices;
 use super::files::parse_id;
-use super::oidc::{session_sender, SenderError};
+use super::oidc::{session_sender, SenderError, SessionSender};
 use crate::auth::external_scope::ExternalListener;
 use crate::auth::session::SessionState;
 use crate::error::{AppError, codes};
@@ -46,7 +46,7 @@ use crate::files::external::{self as ext, ExternalUser, Inviter, Invited, Refusa
 use crate::files::now;
 use crate::files::password_checks::Checks;
 use crate::files::ops::{run, status};
-use crate::files::share_views::{on_owner, server, share_entry, share_root, shared_entry, SharedEntry};
+use crate::files::share_views::{on_owner, owner_as_seen, server, share_entry, share_root, shared_entry, SharedEntry};
 use crate::files::sharing::{self as sh, Created, Share};
 
 fn db_err(e: String) -> AppError {
@@ -156,7 +156,19 @@ async fn send_invitation(services: &AppServices, session: &SessionState, base: &
         name = user.name,
         email = user.email,
     );
-    sender.send(services, &user.email, format!("{from} shared files with you"), text).await
+    sender.send(services, &user.email, format!("{from} shared files with you"), text).await?;
+    remember_sender(services, session, &sender).await;
+    Ok(())
+}
+
+/// Keep who a mail to a person outside Rave went from, in the inviter's
+/// database: that name and address is who they are to the person
+/// (`ext::sharer_label`), not their login.
+async fn remember_sender(services: &AppServices, session: &SessionState, sender: &SessionSender) {
+    let (name, address) = (sender.name.clone(), sender.address.clone());
+    if let Err(e) = crate::db::pool::with_user_db(&services.db_pool_manager, &session.user_hash, move |c| ext::record_sender(c, &name, &address)).await {
+        tracing::warn!(error = %e, "Files: could not keep who a mail to a person outside Rave was from");
+    }
 }
 
 /// A note that something more was shared (the person has a password, or a
@@ -170,7 +182,9 @@ async fn send_notice(services: &AppServices, session: &SessionState, base: &str,
         "Use the link in the invitation email you got to choose your password, then you can see it.".to_string()
     };
     let text = format!("Hello {},\n\n{from} has shared \"{what}\" with you in Rave.\n{how}\n", user.name);
-    sender.send(services, &user.email, format!("{from} shared \"{what}\" with you"), text).await
+    sender.send(services, &user.email, format!("{from} shared \"{what}\" with you"), text).await?;
+    remember_sender(services, session, &sender).await;
+    Ok(())
 }
 
 // ---------------------------------------------------------------------------
@@ -888,9 +902,7 @@ pub async fn remove_tag(
 /// `GET /api/external/me`: who is signed in, and who shares with them.
 pub async fn me(Extension(session): Extension<SessionState>, services: AppServices) -> Result<Response, AppError> {
     let Some(u) = external_user(&services, &session).await? else { return Err(not_found()) };
-    let uid = u.id.clone();
-    let who = server(&services, move |c| ext::inviters(c, &uid)).await?;
-    let shared_by: Vec<String> = who.into_iter().filter(|i| i.disabled_at.is_none()).map(|i| i.inviter_login).collect();
+    let shared_by = live_inviter_labels(&services, &u.id).await;
     Ok(Json(serde_json::json!({
         "email": u.email,
         "name": u.name,
@@ -1276,7 +1288,7 @@ pub async fn invitation(services: AppServices, listener: Option<Extension<Extern
             return Json(serde_json::json!({ "valid": false })).into_response();
         }
     };
-    let by: Vec<String> = live_inviter_logins(&services, &u.id).await;
+    let by: Vec<String> = live_inviter_labels(&services, &u.id).await;
     let mut resp = Json(serde_json::json!({
         "valid": true,
         "email": u.email,
@@ -1290,15 +1302,21 @@ pub async fn invitation(services: AppServices, listener: Option<Extension<Extern
     resp
 }
 
-async fn live_inviter_logins(services: &AppServices, id: &str) -> Vec<String> {
-    let id = id.to_string();
-    server_db(services, move |c| ext::inviters(c, &id))
-        .await
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|i| i.disabled_at.is_none())
-        .map(|i| i.inviter_login)
-        .collect()
+/// Who shares with the person (their inviters who have them on), as the
+/// person knows them: the name and address the mail came from, never the
+/// login (`share_views::owner_as_seen`).
+async fn live_inviter_labels(services: &AppServices, id: &str) -> Vec<String> {
+    let uid = id.to_string();
+    let who = server_db(services, move |c| ext::inviters(c, &uid)).await.unwrap_or_default();
+    let me = ext::hash_of(id);
+    let mut out = Vec::new();
+    for i in who.into_iter().filter(|i| i.disabled_at.is_none()) {
+        let l = owner_as_seen(services, &me, &i.inviter_hash, &i.inviter_login).await;
+        if !out.contains(&l) {
+            out.push(l);
+        }
+    }
+    out
 }
 
 #[derive(Debug, Deserialize)]

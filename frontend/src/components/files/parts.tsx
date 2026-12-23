@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { ContextMenu, DropdownMenu } from "radix-ui";
+import { toast } from "sonner";
 import {
   Check,
   File as FileIcon,
@@ -10,6 +11,7 @@ import {
   FileSpreadsheet,
   FileText,
   Folder,
+  Plus,
   Presentation,
   Tag,
 } from "lucide-react";
@@ -17,9 +19,10 @@ import { Dialog } from "@/components/ui/Dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Chip } from "@/components/ui/Chip";
-import { useTags } from "@/hooks/useTags";
+import { useCreateTag, useTags } from "@/hooks/useTags";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { filterTags, TOUCH_QUERY } from "@/components/mail/TagFilterMenu";
+import { filterTags, offersCreate, TOUCH_QUERY } from "@/components/mail/TagFilterMenu";
+import { errorMessage } from "@/lib/apiErrors";
 import { tagsForArea, type TagArea } from "@/lib/tagScope";
 import { formatFileSize, formatListDate } from "@/lib/i18n/format";
 import { useTranslations } from "@/lib/i18n";
@@ -133,7 +136,9 @@ export function NameDialog({
  * The tag rows of the Files and Notes tag menus, checked when on all the
  * items (`applied`) or some (`partly`). With nothing typed they list the tags
  * used in `area`, tags used nowhere yet and those on the items; typing in the
- * field at the top finds every tag, whichever part of Rave uses it.
+ * field at the top finds every tag, whichever part of Rave uses it; a name no
+ * tag has yet offers "Create tag …", which makes the tag and puts it on the
+ * items (unless `allowCreate` is off).
  */
 export function TagChecklist({
   area,
@@ -142,6 +147,7 @@ export function TagChecklist({
   onToggle,
   menu,
   autoFocus = true,
+  allowCreate = true,
 }: {
   area: TagArea;
   applied: Set<string>;
@@ -151,6 +157,8 @@ export function TagChecklist({
   menu: "dropdown" | "context";
   /** The field takes the focus when the menu opens (not on touch screens). */
   autoFocus?: boolean;
+  /** "Create tag …" for a name no tag has yet. */
+  allowCreate?: boolean;
 }) {
   const tr = useTranslations("tags");
   const { data } = useTags();
@@ -162,8 +170,27 @@ export function TagChecklist({
   const shown = filterTags(tagsForArea(all, area, keep, query), query);
   // Tags used only elsewhere, left out until something is typed.
   const elsewhere = query.trim() ? 0 : all.length - shown.length;
+  const createTag = useCreateTag();
+  const canCreate = allowCreate && !!data && offersCreate(all, query);
   const Item = menu === "dropdown" ? DropdownMenu.CheckboxItem : ContextMenu.CheckboxItem;
+  const PlainItem = menu === "dropdown" ? DropdownMenu.Item : ContextMenu.Item;
   const Indicator = menu === "dropdown" ? DropdownMenu.ItemIndicator : ContextMenu.ItemIndicator;
+
+  /** Makes the tag typed and puts it on the items; the menu stays open. */
+  const create = () => {
+    const name = query.trim();
+    if (!name || createTag.isPending) return;
+    createTag.mutate(
+      { name },
+      {
+        onSuccess: (tag) => {
+          setQuery("");
+          onToggle(tag, true);
+        },
+        onError: (err) => toast.error(errorMessage(err)),
+      },
+    );
+  };
 
   useEffect(() => {
     if (!autoFocus || touch) return;
@@ -174,14 +201,16 @@ export function TagChecklist({
 
   return (
     <>
-      {data && all.length === 0 && <div className="px-2 py-1.5 text-sm text-muted-foreground">{tr("noTagsYet")}</div>}
-      {all.length > 0 && (
+      {data && all.length === 0 && !canCreate && (
+        <div className="px-2 py-1.5 text-sm text-muted-foreground">{tr("noTagsYet")}</div>
+      )}
+      {(all.length > 0 || (data && allowCreate)) && (
         <div className="px-1 pb-1">
           <input
             ref={inputRef}
             type="text"
-            aria-label={tr("findLabel")}
-            placeholder={tr("findPlaceholder")}
+            aria-label={allowCreate ? tr("filterLabel") : tr("findLabel")}
+            placeholder={allowCreate ? tr("filterPlaceholder") : tr("findPlaceholder")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
@@ -189,7 +218,17 @@ export function TagChecklist({
                 // Into the list.
                 e.preventDefault();
                 e.stopPropagation();
-                e.currentTarget.closest("[role=menu]")?.querySelector<HTMLElement>("[role=menuitemcheckbox]")?.focus();
+                e.currentTarget
+                  .closest("[role=menu]")
+                  ?.querySelector<HTMLElement>("[role=menuitemcheckbox],[role=menuitem]")
+                  ?.focus();
+              } else if (e.key === "Enter") {
+                // The first row: the first tag found, or "Create tag …".
+                e.preventDefault();
+                e.stopPropagation();
+                if (!query.trim()) return;
+                if (shown.length > 0) onToggle(shown[0], !applied.has(shown[0].id));
+                else if (canCreate) create();
               } else if (e.key !== "Escape" && e.key !== "Tab") {
                 // Letters are typed here, not the menu's jump-to-item.
                 e.stopPropagation();
@@ -202,7 +241,7 @@ export function TagChecklist({
           />
         </div>
       )}
-      {all.length > 0 && shown.length === 0 && elsewhere === 0 && (
+      {all.length > 0 && shown.length === 0 && elsewhere === 0 && !canCreate && (
         <div className="px-2 py-1.5 text-sm text-muted-foreground">{tr("noMatches")}</div>
       )}
       {shown.map((tag) => {
@@ -225,6 +264,20 @@ export function TagChecklist({
           </Item>
         );
       })}
+      {canCreate && (
+        <PlainItem
+          disabled={createTag.isPending}
+          onSelect={(e) => {
+            e.preventDefault();
+            create();
+          }}
+          className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent"
+          data-testid="tag-menu-create"
+        >
+          <Plus className="size-3.5 shrink-0 text-muted-foreground" aria-hidden />
+          <span className="min-w-0 flex-1 truncate">{tr("createNamed", { name: query.trim() })}</span>
+        </PlainItem>
+      )}
       {elsewhere > 0 && (
         <div className="px-2 py-1.5 text-xs text-muted-foreground" data-testid="tags-elsewhere">
           {tr("moreElsewhere", { count: elsewhere })}

@@ -146,6 +146,8 @@ pub(crate) struct SessionSender {
     pub from: String,
     /// The bare address, for the text of the mail.
     pub address: String,
+    /// The identity's name in From (empty when From is the bare login).
+    pub name: String,
     pub reply_to: String,
 }
 
@@ -216,7 +218,7 @@ struct Login {
 }
 
 async fn sender_for(services: &AppServices, user_hash: &str, email: &str, login: Option<Login>) -> Result<SessionSender, SenderError> {
-    let own = |creds| SessionSender { creds, from: email.to_string(), address: email.to_string(), reply_to: email.to_string() };
+    let own = |creds| SessionSender { creds, from: email.to_string(), address: email.to_string(), name: String::new(), reply_to: email.to_string() };
     let fetch = services.fetch.as_deref();
     let mut problem = None;
     match crate::smtp::identity::credentials(&services.db_pool_manager, user_hash, None, email, &services.config, fetch).await {
@@ -247,7 +249,7 @@ async fn sender_for(services: &AppServices, user_hash: &str, email: &str, login:
                     format!("\"{}\" <{}>", identity.display_name.trim().replace('"', ""), identity.email)
                 };
                 let reply_to = Some(identity.reply_to.trim().to_string()).filter(|r| !r.is_empty()).unwrap_or_else(|| identity.email.clone());
-                return Ok(SessionSender { creds, from, address: identity.email, reply_to });
+                return Ok(SessionSender { creds, from, address: identity.email, name: identity.display_name.trim().replace('"', ""), reply_to });
             }
             Ok(None) => {}
             Err(e) => problem = Some(e.to_string()),
