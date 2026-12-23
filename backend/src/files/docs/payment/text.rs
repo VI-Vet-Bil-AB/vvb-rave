@@ -113,6 +113,17 @@ struct Look {
     /// one (`5050-5056 Example Finans AB` under `Betalningsmottagare`: not
     /// `Finans AB`, though nearer the label's column).
     names: bool,
+    /// Words that, right after the label, say its value is not the one
+    /// looked for (`Totalt exkl. moms`, `Summa moms`): the label is passed
+    /// over, its line below too.
+    not_after: &'static [&'static str],
+}
+
+/// Whether `rest` (lower case, right after a label) starts with one of
+/// `words`, a bracket or separators before it.
+fn starts_with_word(rest: &str, words: &[&str]) -> bool {
+    let rest = rest.trim_start_matches([' ', '\t', ':', '(', '-', '–', '\u{a0}']);
+    words.iter().any(|w| rest.starts_with(w) && rest[w.len()..].chars().next().is_none_or(|c| !c.is_alphanumeric() || w.ends_with('.')))
 }
 
 /// The values after each of `labels` (in text order), parsed by `parse`
@@ -126,6 +137,9 @@ fn after_labels<T>(text: &str, lower: &str, labels: &[&str], parse: &dyn Fn(&str
 fn after_labels_with<T>(text: &str, lower: &str, labels: &[&str], parse: &dyn Fn(&str) -> Option<T>, look: Look) -> Vec<T> {
     let mut out = Vec::new();
     for (start, end) in labels_at(lower, labels) {
+        if starts_with_word(&lower[end..line_end(text, end)], look.not_after) {
+            continue;
+        }
         let from = value_start(text, lower, end);
         let le = line_end(text, end);
         if from < le
@@ -434,11 +448,12 @@ pub fn iban_rf(text: &str) -> Details {
 pub fn labelled(text: &str, today: NaiveDate) -> Details {
     let lower = lower_same(text);
     let due_date = after_labels(text, &lower, vocab::DUE, &|s: &str| due_at_start(s, today)).into_iter().next();
-    let amount = after_labels(text, &lower, vocab::AMOUNT, &amount_at_start)
+    let sums = Look { not_after: vocab::NOT_TO_PAY, ..Look::default() };
+    let amount = after_labels_with(text, &lower, vocab::AMOUNT, &amount_at_start, sums)
         .into_iter()
         .next()
         // A total: the last one (after the lines and the VAT).
-        .or_else(|| after_labels(text, &lower, vocab::AMOUNT_WEAK, &amount_at_start).into_iter().last());
+        .or_else(|| after_labels_with(text, &lower, vocab::AMOUNT_WEAK, &amount_at_start, sums).into_iter().last());
     let reference = after_labels(text, &lower, vocab::OCR, &ocr_at_start)
         .into_iter()
         .next()

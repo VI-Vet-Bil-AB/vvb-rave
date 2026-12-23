@@ -70,6 +70,28 @@ pub const AMOUNT: &[&str] = &[
 /// and only with the amount right after it.
 pub const AMOUNT_WEAK: &[&str] = &["totalt", "summa", "total", "gesamt", "summe", "yhteensä", "i alt", "totaal", "totale", "итого", "всего"];
 
+/// Words right after an amount's label that make it some other sum: one
+/// without VAT, or the VAT itself (`Totalt exkl. moms`, `Total ex. moms`,
+/// `Summa moms`, `Total net`, `Gesamt netto`, `Total HT`).
+pub const NOT_TO_PAY: &[&str] = &[
+    // Swedish
+    "ex", "ex.", "exkl", "exkl.", "exklusive", "utan", "före", "moms", "momsen", "momsbelopp", "netto",
+    // English
+    "excl", "excl.", "exc.", "excluding", "exclusive", "net", "vat", "tax", "taxes",
+    // German
+    "ohne", "mwst", "mwst.", "ust", "ust.",
+    // Finnish
+    "alv", "veroton",
+    // Danish, Norwegian
+    "ekskl", "ekskl.", "eks", "eks.", "mva",
+    // Dutch
+    "btw",
+    // French, Italian, Spanish, Portuguese
+    "hors", "ht", "h.t.", "tva", "sans", "senza", "iva", "imponibile", "sin", "sem",
+    // Russian
+    "без", "ндс",
+];
+
 /// Labels of an OCR number (a Swedish payment reference with a check digit).
 pub const OCR: &[&str] = &["ocr-nummer", "ocr-nr", "ocrnummer", "ocr nummer", "ocr-referens", "ocr"];
 
@@ -98,7 +120,11 @@ pub const BIC: &[&str] = &["bic/swift", "swift/bic", "bic", "swift", "swift-kod"
 
 /// Words between a label and its value that are passed over (`OCR-nummer:`,
 /// `Bankgiro nr`, `Due date (dd.mm.yyyy)` is not, its value is not after it).
-pub const FILLER: &[&str] = &["nr", "nr.", "no", "no.", "number", "nummer", "nro", "n°", "№", "inkl. moms", "incl. vat", "(sek)", "(eur)"];
+pub const FILLER: &[&str] = &[
+    "nr", "nr.", "no", "no.", "number", "nummer", "nro", "n°", "№", "(sek)", "(eur)",
+    // Including VAT, also as OCR reads it (`ink. moms`).
+    "inkl. moms", "inkl moms", "ink. moms", "ink moms", "incl. vat", "incl vat", "including vat", "inkl. mva", "inkl. mwst.", "inkl. mwst",
+];
 
 /// Document type names that make a file an invoice (lower case): its
 /// payment details are read when its text is.
@@ -187,7 +213,7 @@ mod tests {
 
     #[test]
     fn labels_are_lower_case() {
-        for list in [DUE, AMOUNT, AMOUNT_WEAK, OCR, REFERENCE, PAYEE, BANKGIRO, PLUSGIRO, BIC, INVOICE_TYPES] {
+        for list in [DUE, AMOUNT, AMOUNT_WEAK, NOT_TO_PAY, OCR, REFERENCE, PAYEE, BANKGIRO, PLUSGIRO, BIC, INVOICE_TYPES] {
             for w in list {
                 assert_eq!(*w, w.to_lowercase(), "{w}");
             }

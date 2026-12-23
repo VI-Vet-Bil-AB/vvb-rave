@@ -519,3 +519,13 @@ fn a_payee_ends_at_the_next_label_and_skips_hints() {
     // nearer the label's column.
     assert_eq!(p("Till bankgironr Betalningsmottagare\n5050-5056 Example Finans AB\n").as_deref(), Some("Example Finans AB"));
 }
+
+#[test]
+fn a_total_without_vat_or_the_vat_is_not_the_amount() {
+    let a = |t: &str| text::labelled(t, today()).amount.map(|a| a.value);
+    // OCR'd receipt: the ex-VAT total's line below holds the VAT rate.
+    assert_eq!(a("Total ex. moms 1 000,00\nMoms 25,00 % 1 250,00 250,00\nTotal ink. moms 1 250,00"), Some(1250.0));
+    assert_eq!(a("SUMMA EXKL MOMS 1000.00\nMOMS 25.00% PÅ 1000.00 250.00"), None);
+    assert_eq!(a("Totalt 1 250,00\nTotal (exkl. moms)\n1 000,00"), Some(1250.0));
+    assert_eq!(a("Summa moms\n250,00"), None);
+}
