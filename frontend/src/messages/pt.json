@@ -7911,6 +7911,12 @@
       "folder": "As pastas não têm pré-visualização. Abra a pasta para ver os seus ficheiros.",
       "many": "{count} selecionados. Selecione um só ficheiro para o ver aqui."
     },
+    "sort": {
+      "button": "Ordenar: {by}",
+      "date": "Data do documento",
+      "asc": "Ascendente",
+      "desc": "Descendente"
+    },
     "moreTags": "Mais {count} etiquetas: {tags}"
   },
   "imageMenu": {

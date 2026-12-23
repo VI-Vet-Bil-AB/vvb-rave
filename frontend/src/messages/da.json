@@ -7911,6 +7911,12 @@
       "folder": "Mapper har intet eksempel. Åbn mappen for at se dens filer.",
       "many": "{count} valgt. Vælg én fil for at se den her."
     },
+    "sort": {
+      "button": "Sortér: {by}",
+      "date": "Dokumentdato",
+      "asc": "Stigende",
+      "desc": "Faldende"
+    },
     "moreTags": "{count} mærker mere: {tags}"
   },
   "imageMenu": {

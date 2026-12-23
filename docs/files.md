@@ -40,7 +40,8 @@ at the bottom on phones (Settings → Mobile). Its sidebar has *My files* (a tre
   folder was deleted shows as broken in Settings and is left out of the dialog and the app until
   you give it another folder. Signing out of the app or *Change server* removes its shortcuts.
 - **The list**: folders first, sorted by name, change date, size, type or [document
-  date](#document-fields); a click on a name
+  date](#document-fields), set with *Sort* (⇅) in the header or by clicking a column's heading
+  (the grid follows the same order; the browser remembers it on this device); a click on a name
   opens a folder or previews a file (images, PDFs with text you can select and copy, text; office
   files when the server converts
   them, `OFFICE_CONVERTER_URL` or `OFFICE_CLI_URL`); other files download. Select rows with their box, Ctrl/⌘ or

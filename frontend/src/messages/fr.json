@@ -7911,6 +7911,12 @@
       "folder": "Les dossiers n'ont pas d'aperçu. Ouvrez le dossier pour voir ses fichiers.",
       "many": "{count} sélectionné(s). Sélectionnez un seul fichier pour le voir ici."
     },
+    "sort": {
+      "button": "Trier : {by}",
+      "date": "Date du document",
+      "asc": "Croissant",
+      "desc": "Décroissant"
+    },
     "moreTags": "{count} étiquettes de plus : {tags}"
   },
   "imageMenu": {

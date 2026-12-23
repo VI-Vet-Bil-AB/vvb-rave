@@ -40,7 +40,7 @@ describe("previous and next in a file's details", () => {
   beforeEach(() => {
     fakeViewport(1280, 800);
     useAuthStore.setState({ accounts: [{ id: "a1", email: "alex@example.com", imapHost: "imap", smtpHost: "smtp" }], activeAccountId: "a1" });
-    act(() => useUiStore.setState({ viewMode: "files", filesPlace: null, filesShowDetails: false, shortcutPreset: "gmail" }));
+    act(() => useUiStore.setState({ viewMode: "files", filesPlace: null, filesShowDetails: false, shortcutPreset: "gmail", filesSort: "name", filesOrder: "asc" }));
     Object.values(toasts).forEach((f) => f.mockClear());
   });
   afterEach(() => {

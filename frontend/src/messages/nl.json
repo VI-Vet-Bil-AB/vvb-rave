@@ -7911,6 +7911,12 @@
       "folder": "Mappen hebben geen voorbeeld. Open de map om de bestanden te zien.",
       "many": "{count} geselecteerd. Selecteer één bestand om het hier te zien."
     },
+    "sort": {
+      "button": "Sorteren: {by}",
+      "date": "Documentdatum",
+      "asc": "Oplopend",
+      "desc": "Aflopend"
+    },
     "moreTags": "Nog {count} labels: {tags}"
   },
   "imageMenu": {

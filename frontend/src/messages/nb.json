@@ -7911,6 +7911,12 @@
       "folder": "Mapper har ingen forhåndsvisning. Åpne mappen for å se filene i den.",
       "many": "{count} valgt. Velg én fil for å se den her."
     },
+    "sort": {
+      "button": "Sorter: {by}",
+      "date": "Dokumentdato",
+      "asc": "Stigende",
+      "desc": "Synkende"
+    },
     "moreTags": "{count} etiketter til: {tags}"
   },
   "imageMenu": {

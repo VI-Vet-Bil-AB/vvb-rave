@@ -9,6 +9,7 @@ import { QUICK_FILTERS, type QuickFilter } from "@/lib/quickFilters";
 import { DEFAULT_LONG_PRESS, type LongPressAction } from "@/lib/rowMenu";
 import { DEFAULT_SHORTCUT_PRESET, type ShortcutOverridesBySet, type ShortcutPresetId } from "@/lib/shortcuts/presets";
 import type { SharedContacts } from "@/lib/vcardShare";
+import type { FileSort } from "@/types/files";
 
 const STORAGE_KEY = "rav-ui-settings";
 
@@ -49,6 +50,9 @@ interface PersistedSettings {
   /** Files: the preview pane between the list and the details (wide windows), and the list's width beside it. */
   filesPreviewPane: boolean;
   filesPaneListWidth: number;
+  /** Files: the order of a folder (the Sort menu and the list's headers), the same in the grid. */
+  filesSort: FileSort;
+  filesOrder: "asc" | "desc";
   /** Notes view: width of the tree and of the details panel (wider layouts). */
   notesSidebarWidth: number;
   notesInfoWidth: number;
@@ -83,6 +87,8 @@ const DEFAULT_SETTINGS: PersistedSettings = {
   filesShowDetails: false,
   filesPreviewPane: false,
   filesPaneListWidth: 360,
+  filesSort: "name",
+  filesOrder: "asc",
   notesSidebarWidth: 256,
   notesInfoWidth: 288,
   notesSidePanel: true,
@@ -116,6 +122,8 @@ function loadSettings(): PersistedSettings {
         filesShowDetails: typeof parsed.filesShowDetails === "boolean" ? parsed.filesShowDetails : DEFAULT_SETTINGS.filesShowDetails,
         filesPreviewPane: parsed.filesPreviewPane === true,
         filesPaneListWidth: typeof parsed.filesPaneListWidth === "number" ? parsed.filesPaneListWidth : DEFAULT_SETTINGS.filesPaneListWidth,
+        filesSort: (["name", "modified", "size", "type", "date"] as const).includes(parsed.filesSort) ? parsed.filesSort : DEFAULT_SETTINGS.filesSort,
+        filesOrder: parsed.filesOrder === "desc" ? "desc" : "asc",
         notesSidebarWidth: typeof parsed.notesSidebarWidth === "number" ? parsed.notesSidebarWidth : DEFAULT_SETTINGS.notesSidebarWidth,
         notesInfoWidth: typeof parsed.notesInfoWidth === "number" ? parsed.notesInfoWidth : DEFAULT_SETTINGS.notesInfoWidth,
         notesSidePanel: parsed.notesSidePanel !== false,
@@ -201,6 +209,8 @@ export interface UiState {
   filesShowDetails: boolean;
   filesPreviewPane: boolean;
   filesPaneListWidth: number;
+  filesSort: FileSort;
+  filesOrder: "asc" | "desc";
   notesSidebarWidth: number;
   notesInfoWidth: number;
   notesSidePanel: boolean;
@@ -352,6 +362,7 @@ export interface UiState {
   setFilesShowDetails: (show: boolean) => void;
   setFilesPreviewPane: (on: boolean) => void;
   setFilesPaneListWidth: (width: number) => void;
+  setFilesSort: (sort: FileSort, order: "asc" | "desc") => void;
   setNotesSidebarWidth: (width: number) => void;
   setNotesInfoWidth: (width: number) => void;
   setNotesSidePanel: (open: boolean) => void;
@@ -470,6 +481,8 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   filesShowDetails: initial.filesShowDetails,
   filesPreviewPane: initial.filesPreviewPane,
   filesPaneListWidth: initial.filesPaneListWidth,
+  filesSort: initial.filesSort,
+  filesOrder: initial.filesOrder,
   notesSidebarWidth: initial.notesSidebarWidth,
   notesInfoWidth: initial.notesInfoWidth,
   notesSidePanel: initial.notesSidePanel,
@@ -588,6 +601,10 @@ export const useUiStore: UseBoundStore<StoreApi<UiState>> = create<UiState>((set
   setFilesPaneListWidth: (width) => {
     saveSettings({ filesPaneListWidth: width });
     set({ filesPaneListWidth: width });
+  },
+  setFilesSort: (sort, order) => {
+    saveSettings({ filesSort: sort, filesOrder: order });
+    set({ filesSort: sort, filesOrder: order });
   },
   setNotesSidebarWidth: (width) => {
     saveSettings({ notesSidebarWidth: width });

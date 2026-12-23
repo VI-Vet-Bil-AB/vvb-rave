@@ -7911,6 +7911,12 @@
       "folder": "Ordner haben keine Vorschau. Öffnen Sie den Ordner, um seine Dateien zu sehen.",
       "many": "{count} ausgewählt. Wählen Sie eine einzelne Datei aus, um sie hier zu sehen."
     },
+    "sort": {
+      "button": "Sortieren: {by}",
+      "date": "Dokumentdatum",
+      "asc": "Aufsteigend",
+      "desc": "Absteigend"
+    },
     "moreTags": "{count} weitere Tags: {tags}"
   },
   "imageMenu": {

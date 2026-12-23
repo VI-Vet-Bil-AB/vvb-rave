@@ -7911,6 +7911,12 @@
       "folder": "Las carpetas no tienen vista previa. Abre la carpeta para ver sus archivos.",
       "many": "{count} seleccionados. Selecciona un solo archivo para verlo aquí."
     },
+    "sort": {
+      "button": "Ordenar: {by}",
+      "date": "Fecha del documento",
+      "asc": "Ascendente",
+      "desc": "Descendente"
+    },
     "moreTags": "{count} etiquetas más: {tags}"
   },
   "imageMenu": {

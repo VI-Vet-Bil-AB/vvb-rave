@@ -67,7 +67,7 @@ import { cn } from "@/lib/utils";
 import { setConflictAsk, setUploadsLocked, useUploadStore } from "@/stores/useUploadStore";
 import { DemoLocked, LOCKED_CLASS, useDemo } from "@/components/shared/DemoLocked";
 import { useUiStore } from "@/stores/useUiStore";
-import type { FileEntry, FileSort, UploadConflict } from "@/types/files";
+import type { FileEntry, UploadConflict } from "@/types/files";
 import { FileDetails } from "./FileDetails";
 import { useFileNav } from "./DetailsNav";
 import { DocumentBulkDialog } from "./DocumentBulkDialog";
@@ -75,6 +75,7 @@ import { FileGrid, FilesViewToggle } from "./FileGrid";
 import { announceDriveConnectReturn, driveConnectReturn, FilesImportDialog } from "./FilesImport";
 import { FilePreview } from "./FilePreview";
 import { FilePreviewPane } from "./FilePreviewPane";
+import { SortMenu } from "./SortMenu";
 import { focusNameField } from "./NameField";
 import { FilesSearchBar } from "./FilesSearchBar";
 import { FilesSidebar } from "./FilesSidebar";
@@ -178,8 +179,10 @@ export function FilesPanel() {
   const demo = useDemo();
   useEffect(() => setUploadsLocked(demo), [demo]);
 
-  const [sort, setSort] = useState<FileSort>("name");
-  const [order, setOrder] = useState<"asc" | "desc">("asc");
+  // A folder's order, kept on this device (the Sort menu, the list's headers; the grid follows).
+  const sort = useUiStore((s) => s.filesSort);
+  const order = useUiStore((s) => s.filesOrder);
+  const setSortOrder = useUiStore((s) => s.setFilesSort);
   const [selected, setSelected] = useState<Set<number>>(new Set());
   const [selecting, setSelecting] = useState(false);
   // The details pane, on or off, kept across reloads.
@@ -697,10 +700,7 @@ export function FilesPanel() {
         order={order}
         onSort={
           place.kind === "folder"
-            ? (s, o) => {
-                setSort(s);
-                setOrder(o);
-              }
+            ? setSortOrder
             : undefined
         }
         label={title}
@@ -847,6 +847,7 @@ export function FilesPanel() {
               {t("emptyTrash")}
             </Button>
           )}
+          {place.kind === "folder" && <SortMenu sort={sort} order={order} onSort={setSortOrder} />}
           {place.kind !== "immich" && <FilesViewToggle place={place.kind === "mail" || place.kind === "chat" ? place.kind : undefined} />}
           {wide && !isMobile && !virtual && (
             <Button

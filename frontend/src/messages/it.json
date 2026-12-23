@@ -7911,6 +7911,12 @@
       "folder": "Le cartelle non hanno anteprima. Apri la cartella per vederne i file.",
       "many": "{count} selezionati. Seleziona un solo file per vederlo qui."
     },
+    "sort": {
+      "button": "Ordina: {by}",
+      "date": "Data del documento",
+      "asc": "Crescente",
+      "desc": "Decrescente"
+    },
     "moreTags": "Altre {count} etichette: {tags}"
   },
   "imageMenu": {

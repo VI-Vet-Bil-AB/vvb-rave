@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useAuthStore } from "@/stores/useAuthStore";
 import { useUiStore } from "@/stores/useUiStore";
-import { TAGS, entry, stubFilesServer } from "@/test/filesServer";
+import { TAGS, entry, requests, stubFilesServer } from "@/test/filesServer";
 import { fakeViewport, resetViewport } from "@/test/viewport";
 import { FilesPanel } from "../FilesPanel";
 import { CHIP_MAX, DOTS_BELOW, chipWidth, fitTags } from "../RowTags";
@@ -26,6 +26,7 @@ function renderPanel() {
   );
 }
 const names = () => screen.getAllByTestId("file-name").map((b) => b.textContent);
+const saved = () => JSON.parse(localStorage.getItem("rav-ui-settings") ?? "{}");
 
 describe("fitting a row's tags", () => {
   it("shows the chips that fit with +N, and dots when there is little room", () => {
@@ -46,7 +47,7 @@ describe("the Files list's dates and order", () => {
     fakeViewport(1280, 800);
     localStorage.removeItem("rav-ui-settings");
     useAuthStore.setState({ accounts: [{ id: "a1", email: "alex@example.com", imapHost: "imap", smtpHost: "smtp" }], activeAccountId: "a1" });
-    act(() => useUiStore.setState({ viewMode: "files", filesPlace: null, filesShowDetails: false, filesView: "list" }));
+    act(() => useUiStore.setState({ viewMode: "files", filesPlace: null, filesShowDetails: false, filesView: "list", filesSort: "name", filesOrder: "asc" }));
   });
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -61,11 +62,9 @@ describe("the Files list's dates and order", () => {
 
   it("sorted by the document date, the date column shows that date under Date, the order matching it", async () => {
     stubFilesServer({ items: ITEMS });
+    act(() => useUiStore.setState({ filesSort: "date", filesOrder: "desc" }));
     renderPanel();
     await waitFor(() => expect(names()).toHaveLength(3));
-    fireEvent.click(screen.getByRole("button", { name: "Date" }));
-    fireEvent.click(screen.getByRole("button", { name: "Date" }));
-    await waitFor(() => expect(screen.getByRole("columnheader", { name: /^Date/ }).getAttribute("aria-sort")).toBe("descending"));
     const head = screen.getByRole("columnheader", { name: /^Date/ });
     expect(head.getAttribute("aria-sort")).toBe("descending");
     expect(screen.queryByRole("columnheader", { name: /^Modified/ })).toBeNull();
@@ -73,6 +72,26 @@ describe("the Files list's dates and order", () => {
     expect(dates[names().indexOf("c.pdf")]).toBe(docDateText("2025-12-01"));
     // Without a document date the sort uses when it last changed: shown so, marked.
     expect(within(screen.getAllByTestId("file-date")[names().indexOf("b.pdf")]).getByTitle("Modified")).toBeTruthy();
+  });
+
+  it("the Sort menu sets the order for the list and the grid, kept on this device, and the headers stay in step", async () => {
+    const { fetchMock } = stubFilesServer({ items: ITEMS });
+    renderPanel();
+    await waitFor(() => expect(names()).toEqual(["a.pdf", "b.pdf", "c.pdf"]));
+    const trigger = screen.getByRole("button", { name: "Sort: Name" });
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Size" }));
+    await waitFor(() => expect(names()).toEqual(["b.pdf", "c.pdf", "a.pdf"]));
+    expect(saved()).toMatchObject({ filesSort: "size", filesOrder: "asc" });
+    expect(screen.getByRole("columnheader", { name: /^Size/ }).getAttribute("aria-sort")).toBe("ascending");
+    fireEvent.pointerDown(screen.getByRole("button", { name: "Sort: Size" }), { button: 0, pointerType: "mouse" });
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: "Descending" }));
+    await waitFor(() => expect(names()).toEqual(["a.pdf", "c.pdf", "b.pdf"]));
+    expect(requests(fetchMock, "GET", "/files").some((r) => r.url.includes("sort=size") && r.url.includes("order=desc"))).toBe(true);
+    // The grid has the same order.
+    fireEvent.click(screen.getByTestId("files-view-grid"));
+    await waitFor(() => expect(screen.getAllByTestId("file-tile-name").map((n) => n.textContent)).toEqual(["a.pdf", "c.pdf", "b.pdf"]));
+    expect(screen.getByRole("button", { name: "Sort: Size" })).toBeTruthy();
   });
 
   it("a row's tags are chips with their whole name as the title", async () => {

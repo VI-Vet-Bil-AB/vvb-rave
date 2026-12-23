@@ -7911,6 +7911,12 @@
       "folder": "Folders have no preview. Open the folder to see its files.",
       "many": "{count} selected. Select one file to see it here."
     },
+    "sort": {
+      "button": "Sort: {by}",
+      "date": "Document date",
+      "asc": "Ascending",
+      "desc": "Descending"
+    },
     "moreTags": "{count} more tags: {tags}"
   },
   "imageMenu": {

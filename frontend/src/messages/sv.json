@@ -7911,6 +7911,12 @@
       "folder": "Mappar har ingen förhandsgranskning. Öppna mappen för att se dess filer.",
       "many": "{count} markerade. Markera en fil för att se den här."
     },
+    "sort": {
+      "button": "Sortera: {by}",
+      "date": "Dokumentdatum",
+      "asc": "Stigande",
+      "desc": "Fallande"
+    },
     "moreTags": "{count} taggar till: {tags}"
   },
   "imageMenu": {

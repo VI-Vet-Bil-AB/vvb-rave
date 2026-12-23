@@ -7911,6 +7911,12 @@
       "folder": "Kansioilla ei ole esikatselua. Avaa kansio nähdäksesi sen tiedostot.",
       "many": "{count} valittu. Valitse yksi tiedosto nähdäksesi sen tässä."
     },
+    "sort": {
+      "button": "Lajittele: {by}",
+      "date": "Asiakirjan päivämäärä",
+      "asc": "Nouseva",
+      "desc": "Laskeva"
+    },
     "moreTags": "{count} tunnistetta lisää: {tags}"
   },
   "imageMenu": {
