@@ -571,9 +571,11 @@ async fn connect(user: &str, job: &db::Job) -> Result<(&'static api::Paperless, 
 
 pub async fn run(env: &Env, user: &str, job: &db::Job, rs: &mut RunState, stop: &AtomicBool) -> Result<Outcome, Fail> {
     let r = run_connected(env, user, job, rs, stop).await;
-    // Refused while it ran (the token deleted in Paperless): forgotten too.
+    // Refused, also while it ran (the token deleted in Paperless), or no
+    // longer to be opened (the key file replaced): forgotten, so that the
+    // import asks for it rather than offering Resume.
     if let Err(f) = &r
-        && f.code == pcodes::BAD_TOKEN
+        && (f.code == pcodes::BAD_TOKEN || f.code == pcodes::TOKEN_NEEDED)
     {
         let id = job.id;
         dbq(env, user, move |c| db::clear_token(c, id)).await?;

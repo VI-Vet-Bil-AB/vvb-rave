@@ -701,6 +701,18 @@ async fn a_token_refused_while_the_import_runs_is_forgotten_too() {
 }
 
 #[tokio::test]
+async fn a_token_that_cannot_be_opened_any_more_is_asked_for_again() {
+    let fx = fixture(paperless()).await;
+    let id = fx.start().await;
+    // Sealed with another key (the key file replaced).
+    fx.q(move |c| c.execute("UPDATE files_import_jobs SET token_enc = ?2 WHERE id = ?1", rusqlite::params![id, vec![2u8; 60]]).map_err(|e| e.to_string())).await;
+    assert!(matches!(fx.run(id).await, Outcome::Failed(_)));
+    let v = fx.view(id).await;
+    assert_eq!(v.error_code.as_deref(), Some(pa::codes::TOKEN_NEEDED));
+    assert!(v.needs_token, "Resume would only fail again");
+}
+
+#[tokio::test]
 async fn lists_the_token_may_not_read_are_reported() {
     let mut m = paperless();
     m.forbidden.push("saved_views");
