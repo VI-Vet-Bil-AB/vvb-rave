@@ -318,6 +318,13 @@ describe("SearchBar", () => {
       expect(mockUiState.setSearchQuery).not.toHaveBeenCalled();
       fireEvent.focus(input);
       expect(screen.getByRole("listbox", { name: "Tags" })).toBeTruthy();
+      // The tags, then Gmail's system labels label: also takes.
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual([
+        "Work", "Later", "inbox", "unread", "starred", "sent", "drafts", "spam", "trash",
+      ]);
+      fireEvent.change(input, { target: { value: "label:s" } });
+      expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["starred", "sent", "spam"]);
+      fireEvent.change(input, { target: { value: "tag:" } });
       expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Work", "Later"]);
       fireEvent.change(input, { target: { value: "tag:wo" } });
       fireEvent.keyDown(input, { key: "ArrowDown" });

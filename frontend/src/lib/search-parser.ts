@@ -157,11 +157,50 @@ export function removeFilterFromQuery(
 }
 
 /**
+ * Gmail's system labels Rave has, as the operator they stand for: the server
+ * takes `label:unread` as `is:unread` and `label:sent` as the Sent folder
+ * (whatever the account calls it), unless a tag has that name. Gmail's
+ * categories (`label:social`, ...) stay tags.
+ */
+const SYSTEM_LABELS: ReadonlyMap<string, { operator: "is" | "in"; value: string }> = new Map<string, { operator: "is" | "in"; value: string }>([
+  ["inbox", { operator: "in", value: "inbox" }],
+  ["unread", { operator: "is", value: "unread" }],
+  ["read", { operator: "is", value: "read" }],
+  ["starred", { operator: "is", value: "starred" }],
+  ["flagged", { operator: "is", value: "flagged" }],
+  ["sent", { operator: "in", value: "sent" }],
+  ["draft", { operator: "in", value: "drafts" }],
+  ["drafts", { operator: "in", value: "drafts" }],
+  ["spam", { operator: "in", value: "spam" }],
+  ["junk", { operator: "in", value: "spam" }],
+  ["trash", { operator: "in", value: "trash" }],
+]);
+
+/** The system labels offered after `label:` (besides the tags), as Gmail spells them. */
+export const SUGGESTED_SYSTEM_LABELS: readonly string[] = ["inbox", "unread", "starred", "sent", "drafts", "spam", "trash"];
+
+/**
+ * The operator a `label:` filter stands for when it names a system label no
+ * tag of `tagNames` (lower case) has; null for any other filter.
+ */
+export function systemLabelFilter(filter: ParsedFilter, tagNames: ReadonlySet<string>): ParsedFilter | null {
+  if (filter.operator !== "label") return null;
+  const lower = filter.value.toLowerCase();
+  const target = SYSTEM_LABELS.get(lower);
+  if (!target || tagNames.has(lower)) return null;
+  return { ...filter, ...target };
+}
+
+/**
  * Get a human-readable label for a filter, in the language shown. The
  * operator names stay as typed (they are syntax); "not" and the is: states
- * are translated.
+ * are translated. With the user's tag names (lower case), a `label:` that
+ * names a system label shows as what it stands for (`label:unread` as
+ * unread); without, as a tag.
  */
-export function getFilterLabel(filter: ParsedFilter): string {
+export function getFilterLabel(filter: ParsedFilter, tagNames?: ReadonlySet<string>): string {
+  const system = tagNames ? systemLabelFilter(filter, tagNames) : null;
+  if (system) return getFilterLabel(system);
   const t = translate("search");
   const label = filter.operator === "is" ? t("isValue", { value: filter.value }) : plainFilterLabel(filter);
   return filter.negated && filter.operator !== "date" && filter.operator !== "after" && filter.operator !== "before"

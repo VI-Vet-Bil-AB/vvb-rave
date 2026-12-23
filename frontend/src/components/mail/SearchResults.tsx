@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { LIST_CURSOR } from "@/lib/selectionTint";
 import { useUiStore } from "@/stores/useUiStore";
 import { useSearch } from "@/hooks/useSearch";
+import { useTags } from "@/hooks/useTags";
 import { useMessage, useUpdateFlags } from "@/hooks/useMessages";
 import { useIsMobile } from "@/hooks/useIsMobile";
 import { messageSelectionKey, type MessageSelectionKey } from "@/lib/messageSelection";
@@ -364,6 +365,9 @@ export function SearchResults() {
 
   // Parse filters for display in the results header
   const parsed = parseSearchQuery(normalizedSearchQuery);
+  // A label: that names a tag is that tag; else a system label (label:unread).
+  const { data: tagData } = useTags();
+  const tagNames = useMemo(() => new Set((tagData?.tags ?? []).map((tag) => tag.name.toLowerCase())), [tagData]);
   // A view (g s Starred, g a All mail, a tag): the message list's rows, as in a
   // folder; a search for words keeps the hits' rows with their matches marked.
   const listRows = isViewQuery(normalizedSearchQuery);
@@ -712,7 +716,7 @@ export function SearchResults() {
                       onRemove={() => handleRemoveFilter(filter.raw)}
                       removeLabel={t("removeFilter", { operator: filter.operator })}
                     >
-                      {getFilterLabel(filter)}
+                      {getFilterLabel(filter, tagNames)}
                     </Chip>
                   ))}
                 </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeSearchQuery, isValidCommittedSearch, parseSearchQuery, getFilterLabel } from "../search-parser";
+import { normalizeSearchQuery, isValidCommittedSearch, parseSearchQuery, getFilterLabel, systemLabelFilter } from "../search-parser";
 
 describe("search-parser utilities", () => {
   describe("normalizeSearchQuery", () => {
@@ -68,5 +68,22 @@ describe("parseSearchQuery", () => {
       { operator: "tag", value: "to do", raw: '-tag:"to do"', negated: true },
     ]);
     expect(getFilterLabel(parsed.filters[1])).toBe("not tag: to do");
+  });
+
+  it("shows Gmail's system labels as what they stand for, unless a tag has the name", () => {
+    const [unread, sent, notDraft, social] = parseSearchQuery("label:unread label:Sent -label:draft label:social").filters;
+    const none = new Set<string>();
+    expect(systemLabelFilter(unread, none)).toMatchObject({ operator: "is", value: "unread" });
+    expect(systemLabelFilter(sent, none)).toMatchObject({ operator: "in", value: "sent" });
+    expect(systemLabelFilter(social, none)).toBeNull();
+    expect(getFilterLabel(unread, none)).toBe("unread");
+    expect(getFilterLabel(sent, none)).toBe("folder: sent");
+    expect(getFilterLabel(notDraft, none)).toBe("not folder: drafts");
+    expect(getFilterLabel(social, none)).toBe("tag: social");
+    // A tag of that name is what the server finds.
+    expect(systemLabelFilter(unread, new Set(["unread"]))).toBeNull();
+    expect(getFilterLabel(unread, new Set(["unread"]))).toBe("tag: unread");
+    // Without the tags (Files' search) a label is a tag.
+    expect(getFilterLabel(unread)).toBe("tag: unread");
   });
 });

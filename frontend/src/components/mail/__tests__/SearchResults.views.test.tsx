@@ -44,6 +44,7 @@ const { data, updateFlags } = vi.hoisted(() => ({
   updateFlags: vi.fn(),
 }));
 
+vi.mock("@/hooks/useTags", () => ({ useTags: () => ({ data: { tags: [] } }) }));
 vi.mock("@/hooks/useSearch", () => ({
   useSearch: () => ({
     isLoading: false,

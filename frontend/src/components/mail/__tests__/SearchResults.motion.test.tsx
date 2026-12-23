@@ -78,6 +78,7 @@ vi.mock("@/hooks/useShownQuickFilters", () => ({
   useShownQuickFilters: () => ["unread", "flagged", "attachments"],
 }));
 
+vi.mock("@/hooks/useTags", () => ({ useTags: () => ({ data: { tags: [] } }) }));
 vi.mock("@/hooks/useSearch", () => ({
   useSearch: mockUseSearch,
 }))

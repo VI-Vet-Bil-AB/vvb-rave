@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 import { Bookmark, BookmarkCheck, Clock, HelpCircle, ListFilter, Search, X } from "lucide-react";
 import { Chip } from "@/components/ui/Chip";
 import { useUiStore } from "@/stores/useUiStore";
@@ -22,6 +22,7 @@ import {
   normalizeSearchQuery,
   parseSearchQuery,
   removeFilterFromQuery,
+  SUGGESTED_SYSTEM_LABELS,
 } from "@/lib/search-parser";
 import { translate, useTranslations } from "@/lib/i18n";
 
@@ -129,8 +130,9 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
     .slice(0, 10);
 
   // Typing a value for from:/to:/cc: suggests people (who you write to first),
-  // for in:/folder: your folders and for tag:/label: your tags. The suggestion
-  // replaces the word being typed.
+  // for in:/folder: your folders and for tag:/label: your tags (label: also
+  // Gmail's system labels, inbox, unread, ...). The suggestion replaces the
+  // word being typed.
   const opMatch = /(^|\s)(-?)(from|to|cc|in|folder|tag|label|after|before|date):("?)([^\s"]*)$/i.exec(inputValue);
   const op = opMatch ? opMatch[3].toLowerCase() : null;
   const opValue = opMatch ? opMatch[5] : "";
@@ -148,6 +150,7 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
   });
   const { data: folderData } = useFolders();
   const { data: tagData } = useTags();
+  const tagNames = useMemo(() => new Set((tagData?.tags ?? []).map((tag) => tag.name.toLowerCase())), [tagData]);
   const opItems: { key: string; label: string; sub?: string; insert: string }[] | null = (() => {
     if (!op || !focused || showTips) return null;
     if (isPersonOp) {
@@ -171,10 +174,20 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
     }
     const lower = opValue.toLowerCase();
     if (isTagOp) {
-      return (tagData?.tags ?? [])
+      const tags = (tagData?.tags ?? [])
         .filter((tag) => tag.name.toLowerCase().includes(lower))
         .slice(0, 10)
         .map((tag) => ({ key: tag.id, label: tag.name, insert: tag.name }));
+      // A tag of the same name is what label: finds, so it is not offered twice.
+      const system =
+        op === "label"
+          ? SUGGESTED_SYSTEM_LABELS.filter((name) => name.startsWith(lower) && !tagNames.has(name)).map((name) => ({
+              key: `system:${name}`,
+              label: name,
+              insert: name,
+            }))
+          : [];
+      return [...tags, ...system];
     }
     return (folderData?.folders ?? [])
       .filter((f) => f.name.toLowerCase().includes(lower) || decodeImapUtf7(f.name).toLowerCase().includes(lower))
@@ -671,7 +684,7 @@ export function SearchBar({ embedded = false, autoFocus = false }: { embedded?: 
               onRemove={() => handleRemoveFilter(filter.raw)}
               removeLabel={t("removeFilter", { operator: filter.operator })}
             >
-              {getFilterLabel(filter)}
+              {getFilterLabel(filter, tagNames)}
             </Chip>
           ))}
         </div>
