@@ -596,13 +596,15 @@ fn with_listener(c: &mut AppConfig) {
     c.files_external_url = Some(format!("{EXT_URL}/"));
 }
 
-/// The cookies the listener set, by the names the browser keeps.
+/// The cookies the listener set, by the names the browser keeps (`__Host-`
+/// in front when Secure, which these tests' https origin makes them).
 fn ext_auth_from(h: &axum::http::HeaderMap, body: &serde_json::Value) -> Auth {
     let (mut browser, mut token) = (String::new(), String::new());
     let account = body["account"]["id"].as_str().unwrap().to_string();
     for c in h.get_all("set-cookie") {
-        let first = c.to_str().unwrap().split(';').next().unwrap().to_string();
-        assert!(first.starts_with("ext_"), "{first}");
+        let c = c.to_str().unwrap();
+        assert!(c.starts_with("__Host-ext_") && c.contains("; Secure") && c.contains("Path=/"), "{c}");
+        let first = c.split(';').next().unwrap().trim_start_matches("__Host-").to_string();
         if let Some(v) = first.strip_prefix("ext_rav_browser=") {
             browser = v.to_string();
         } else if let Some(v) = first.strip_prefix(&format!("ext_rav_session_{account}=")) {
@@ -613,7 +615,7 @@ fn ext_auth_from(h: &axum::http::HeaderMap, body: &serde_json::Value) -> Auth {
 }
 
 fn ext_headers(a: &Auth) -> Vec<(&'static str, String)> {
-    vec![("cookie", format!("ext_rav_browser={}; ext_rav_session_{}={}", a.0, a.1, a.2)), ("x-active-account", a.1.clone())]
+    vec![("cookie", format!("__Host-ext_rav_browser={}; __Host-ext_rav_session_{}={}", a.0, a.1, a.2)), ("x-active-account", a.1.clone())]
 }
 
 impl Env {
@@ -769,6 +771,36 @@ fn only_a_range_from_past_the_first_byte_continues_a_download() {
         assert!(!continues_download(Some(&h(no))), "{no}");
     }
     assert!(!continues_download(None));
+}
+
+#[tokio::test]
+async fn the_listeners_cookies_are_host_only_when_secure() {
+    // https (the tests' origin): `__Host-ext_…`, as checked by ext_onboard.
+    let e = env(with_listener).await;
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+    let id = e.invite(file).await;
+    let guest = e.ext_onboard(&id).await;
+    assert_eq!(e.ext(ext_headers(&guest), "GET", "/api/files/shared-with-me", None).await.0, StatusCode::OK);
+    // The cookie without `__Host-` (as a browser that kept an older one has
+    // it) still reads.
+    let plain = vec![("cookie", format!("ext_rav_browser={}; ext_rav_session_{}={}", guest.0, guest.1, guest.2)), ("x-active-account", guest.1.clone())];
+    assert_eq!(e.ext(plain, "GET", "/api/files/shared-with-me", None).await.0, StatusCode::OK);
+
+    // Plain http (COOKIE_SECURE=false): no Secure, so no `__Host-`.
+    let e = env(|c| {
+        with_listener(c);
+        c.cookie_secure = "false".into();
+        c.webauthn_rp_origin = Some("http://mail.example.com".into());
+    })
+    .await;
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+    let id = e.invite(file).await;
+    let token = e.link_for(&id).await;
+    let (s, v, h) = e.ext(vec![], "POST", "/api/auth/external/onboard", Some(json!({ "token": token, "password": PASSWORD }))).await;
+    assert_eq!(s, StatusCode::CREATED, "{v}");
+    let account = v["account"]["id"].as_str().unwrap().to_string();
+    let names: Vec<String> = h.get_all("set-cookie").iter().map(|c| c.to_str().unwrap().split('=').next().unwrap().to_string()).collect();
+    assert_eq!(names, vec!["ext_rav_browser".to_string(), format!("ext_rav_session_{account}")]);
 }
 
 #[tokio::test]

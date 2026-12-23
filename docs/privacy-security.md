@@ -129,7 +129,8 @@ they are kept away from everything but the files shared with them:
 - **Their own listener** (`FILES_EXTERNAL_BIND`): the same application behind a gate that answers
   404 for every route not on their list, before the route's own code or middleware runs, and for
   every page but theirs; it is built from the same list the session check uses, and a test walks
-  the route table against it. Cookies there have names of their own, sessions signed in there
+  the route table against it. Cookies there have names of their own (`ext_…`, and
+  `__Host-ext_…` when they are Secure, so no other site of the domain can set them), sessions signed in there
   are taken only there (and the main address's only on the main address), and its sign-in
   limits are its own. Health there names only their sign-in.
 - **Short sessions**: 30 minutes idle and 12 hours in all by default (`FILES_EXTERNAL_IDLE_MINUTES`,

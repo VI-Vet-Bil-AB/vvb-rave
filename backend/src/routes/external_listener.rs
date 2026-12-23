@@ -5,9 +5,11 @@
 //! page (`/guest`) and the web app's build files. So only that port need be
 //! reachable from outside while the rest of Rave stays internal.
 //!
-//! Its cookies have names of their own (`ext_` in front, after a `__Host-`
-//! or `__Secure-` prefix), and it reads no others, so a browser that reaches
-//! both listeners on one host name keeps the two sets apart. Its sessions
+//! Its cookies have names of their own (`ext_` in front, and `__Host-` in
+//! front of that when the cookie is Secure, host-only and for `/`, so no
+//! other site of the same domain can plant one), and it reads no others, so
+//! a browser that reaches both listeners on one host name keeps the two
+//! sets apart. Its sessions
 //! are [`AuthMethod::ExternalListener`](crate::auth::session::AuthMethod)
 //! and the session check takes them only here (and the main listener's only
 //! there). Rate limits are its own (the routes' limiters are built again).
@@ -51,23 +53,24 @@ pub async fn gate(base: String, req: Request, next: Next) -> Response {
 }
 
 /// The listener's own cookie names in and out: only its cookies are read
-/// (without the prefix, as the routes know them), and each one set gets it.
+/// (by the names the routes know, those with `__Host-` first), and each one
+/// set gets the listener's name.
 pub async fn cookies(mut req: Request, next: Next) -> Response {
-    let mine: Vec<String> = req
-        .headers()
-        .get_all(header::COOKIE)
-        .iter()
-        .filter_map(|v| v.to_str().ok())
-        .flat_map(|v| v.split(';'))
-        .filter_map(|c| {
-            let c = c.trim();
-            let (name, value) = c.split_once('=')?;
-            inner_name(name).map(|n| format!("{n}={value}"))
-        })
-        .collect();
+    let mut host = Vec::new();
+    let mut plain = Vec::new();
+    for v in req.headers().get_all(header::COOKIE).iter().filter_map(|v| v.to_str().ok()) {
+        for c in v.split(';') {
+            let Some((name, value)) = c.trim().split_once('=') else { continue };
+            let (secure, names) = inner_names(name);
+            for n in names {
+                (if secure { &mut host } else { &mut plain }).push(format!("{n}={value}"));
+            }
+        }
+    }
     req.headers_mut().remove(header::COOKIE);
-    if !mine.is_empty()
-        && let Ok(v) = HeaderValue::from_str(&mine.join("; "))
+    host.append(&mut plain);
+    if !host.is_empty()
+        && let Ok(v) = HeaderValue::from_str(&host.join("; "))
     {
         req.headers_mut().insert(header::COOKIE, v);
     }
@@ -82,25 +85,46 @@ pub async fn cookies(mut req: Request, next: Next) -> Response {
     resp
 }
 
-/// A cookie name as the browser has it → as the routes know it; `None` for
-/// a cookie that is not the listener's.
-fn inner_name(name: &str) -> Option<String> {
-    for p in NAME_PREFIXES {
-        if let Some(rest) = name.strip_prefix(p) {
-            return rest.strip_prefix(COOKIE_PREFIX).map(|n| format!("{p}{n}"));
-        }
+/// A cookie name as the browser has it → the names the routes may know it
+/// by (whether it came with `__Host-`); none for a cookie that is not the
+/// listener's. `__Host-ext_n` is `n` (a Secure cookie the listener named
+/// so) or `__Host-n` (a route's own `__Host-` cookie); `__Secure-ext_n` is
+/// `__Secure-n`; `ext_n` is `n`.
+fn inner_names(name: &str) -> (bool, Vec<String>) {
+    if let Some(n) = name.strip_prefix("__Host-").and_then(|r| r.strip_prefix(COOKIE_PREFIX)) {
+        return (true, vec![n.to_string(), format!("__Host-{n}")]);
     }
-    name.strip_prefix(COOKIE_PREFIX).map(str::to_string)
+    if let Some(n) = name.strip_prefix("__Secure-").and_then(|r| r.strip_prefix(COOKIE_PREFIX)) {
+        return (true, vec![format!("__Secure-{n}")]);
+    }
+    if NAME_PREFIXES.iter().any(|p| name.starts_with(p)) {
+        return (false, vec![]);
+    }
+    (false, name.strip_prefix(COOKIE_PREFIX).map(str::to_string).into_iter().collect())
 }
 
-/// A `Set-Cookie` value with the listener's prefix in its name.
+/// Whether a `Set-Cookie` value may carry `__Host-`: Secure, `Path=/`, no
+/// `Domain`.
+fn host_only(c: &str) -> bool {
+    let attrs: Vec<String> = c.split(';').skip(1).map(|a| a.trim().to_ascii_lowercase()).collect();
+    attrs.iter().any(|a| a == "secure") && attrs.iter().any(|a| a == "path=/") && !attrs.iter().any(|a| a.starts_with("domain="))
+}
+
+/// A `Set-Cookie` value with the listener's name: `ext_` in front of the
+/// name, and `__Host-` in front of that when the cookie may have it (a
+/// route's own `__Host-` or `__Secure-` prefix stays in front).
 fn outer_cookie(c: &str) -> String {
+    let c = c.trim_start();
     for p in NAME_PREFIXES {
         if let Some(rest) = c.strip_prefix(p) {
             return format!("{p}{COOKIE_PREFIX}{rest}");
         }
     }
-    format!("{COOKIE_PREFIX}{}", c.trim_start())
+    if host_only(c) {
+        format!("__Host-{COOKIE_PREFIX}{c}")
+    } else {
+        format!("{COOKIE_PREFIX}{c}")
+    }
 }
 
 #[cfg(test)]
@@ -109,12 +133,22 @@ mod tests {
 
     #[test]
     fn cookie_names_go_in_and_out_with_the_prefix() {
-        assert_eq!(outer_cookie("rav_browser=abc; Path=/; HttpOnly"), "ext_rav_browser=abc; Path=/; HttpOnly");
-        assert_eq!(outer_cookie("__Host-rav_x=1; Secure"), "__Host-ext_rav_x=1; Secure");
-        assert_eq!(inner_name("ext_rav_browser").as_deref(), Some("rav_browser"));
-        assert_eq!(inner_name("__Host-ext_rav_x").as_deref(), Some("__Host-rav_x"));
-        assert_eq!(inner_name("rav_browser"), None, "the main listener's cookies are not read");
-        assert_eq!(inner_name("__Host-rav_x"), None);
+        // Not Secure (plain http): `ext_` only.
+        assert_eq!(outer_cookie("rav_browser=abc; HttpOnly; SameSite=Strict; Path=/; Max-Age=60"), "ext_rav_browser=abc; HttpOnly; SameSite=Strict; Path=/; Max-Age=60");
+        // Secure, host-only, for `/`: `__Host-` too.
+        assert_eq!(
+            outer_cookie("rav_browser=abc; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=60"),
+            "__Host-ext_rav_browser=abc; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=60"
+        );
+        assert_eq!(outer_cookie("rav_x=1; Secure; Path=/api"), "ext_rav_x=1; Secure; Path=/api", "__Host- needs Path=/");
+        assert_eq!(outer_cookie("rav_x=1; Secure; Path=/; Domain=example.com"), "ext_rav_x=1; Secure; Path=/; Domain=example.com");
+        assert_eq!(outer_cookie("__Host-rav_x=1; Secure; Path=/"), "__Host-ext_rav_x=1; Secure; Path=/");
+        // In: both spellings back to the routes' names, `__Host-` ones first.
+        assert_eq!(inner_names("ext_rav_browser"), (false, vec!["rav_browser".to_string()]));
+        assert_eq!(inner_names("__Host-ext_rav_browser"), (true, vec!["rav_browser".to_string(), "__Host-rav_browser".to_string()]));
+        assert_eq!(inner_names("__Secure-ext_rav_x"), (true, vec!["__Secure-rav_x".to_string()]));
+        assert_eq!(inner_names("rav_browser"), (false, vec![]), "the main listener's cookies are not read");
+        assert_eq!(inner_names("__Host-rav_x"), (false, vec![]));
     }
 
     #[test]
