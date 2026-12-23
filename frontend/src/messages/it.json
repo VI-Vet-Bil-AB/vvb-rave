@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Ancora nessun corrispondente. Vengono aggiunti anche quando ne scrivi uno nuovo su un file.",
         "noFields": "Ancora nessun campo personalizzato.",
         "noRules": "Ancora nessuna regola.",
+        "review": "Esaminare i nuovi file",
+        "reviewTag": "Etichetta da esaminare",
+        "reviewTagHint": "Un file con questa etichetta ha Fatto nei suoi dettagli, che rimuove l’etichetta e mostra il file successivo. Aggiungi l’etichetta ai nuovi file con una regola dei documenti e salva una ricerca come vista per esaminarli.",
+        "reviewTagNone": "Nessuna",
         "newType": "Nuovo tipo di documento",
         "newCorrespondent": "Nuovo corrispondente",
         "newField": "Nuovo campo",
@@ -7375,7 +7379,10 @@
       "pick": "Seleziona un file o una cartella per vederne i dettagli.",
       "prev": "File precedente",
       "next": "File successivo",
-      "position": "File {index} di {total} nell’elenco"
+      "position": "File {index} di {total} nell’elenco",
+      "done": "Fatto",
+      "doneHint": "Rimuovi l’etichetta {tag} e passa al file successivo",
+      "doneToast": "{name} è fatto"
     },
     "upload": {
       "progress": "{percent} % di {size}",

@@ -83,6 +83,8 @@ export interface DisplayPreferences {
   long_press?: LongPressAction;
   /** The phone hint "Tap the circle to select" was dismissed (issue #166). */
   hint_select_seen?: boolean;
+  /** Settings → Files → Document fields → Review tag: a tag's id, "" for none (the default). */
+  files_review_tag?: string;
   /** Text on the reading pane's buttons: the three reply buttons (auto, default), all, or none. */
   reading_pane_buttons?: ReadingPaneButtons;
   /** Chat message layout: per network (auto, default), bubbles or compact. */
@@ -182,6 +184,8 @@ interface UpdateDisplayPreferences {
   long_press?: LongPressAction;
   /** The phone hint "Tap the circle to select" was dismissed (issue #166). */
   hint_select_seen?: boolean;
+  /** A tag's id, or "" for none. */
+  files_review_tag?: string;
   reading_pane_buttons?: ReadingPaneButtons;
   chat_layout?: ChatLayoutPref;
   chat_media_retention?: ChatMediaRetention;

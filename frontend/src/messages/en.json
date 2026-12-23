@@ -3653,6 +3653,10 @@
         "noCorrespondents": "No correspondents yet. They are also added when you type a new one on a file.",
         "noFields": "No custom fields yet.",
         "noRules": "No rules yet.",
+        "review": "Going through new files",
+        "reviewTag": "Review tag",
+        "reviewTagHint": "A file with this tag gets Done in its details, which removes the tag and shows the next file. Add the tag to new files with a document rule and save a search for it as a view to go through them.",
+        "reviewTagNone": "None",
         "newType": "New document type",
         "newCorrespondent": "New correspondent",
         "newField": "New field",
@@ -7375,7 +7379,10 @@
       "pick": "Select a file or folder to see its details.",
       "prev": "Previous file",
       "next": "Next file",
-      "position": "File {index} of {total} in the list"
+      "position": "File {index} of {total} in the list",
+      "done": "Done",
+      "doneHint": "Remove the tag {tag} and go to the next file",
+      "doneToast": "{name} is done"
     },
     "upload": {
       "progress": "{percent} % of {size}",

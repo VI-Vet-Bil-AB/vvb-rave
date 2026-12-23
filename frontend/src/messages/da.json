@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Ingen korrespondenter endnu. De tilføjes også, når du skriver en ny på en fil.",
         "noFields": "Ingen egne felter endnu.",
         "noRules": "Ingen regler endnu.",
+        "review": "Gennemgå nye filer",
+        "reviewTag": "Tag til gennemgang",
+        "reviewTagHint": "En fil med dette tag får Færdig i sine detaljer, som fjerner tagget og viser næste fil. Sæt tagget på nye filer med en dokumentregel, og gem en søgning efter det som visning for at gennemgå dem.",
+        "reviewTagNone": "Intet",
         "newType": "Ny dokumenttype",
         "newCorrespondent": "Ny korrespondent",
         "newField": "Nyt felt",
@@ -7375,7 +7379,10 @@
       "pick": "Vælg en fil eller mappe for at se detaljer.",
       "prev": "Forrige fil",
       "next": "Næste fil",
-      "position": "Fil {index} af {total} på listen"
+      "position": "Fil {index} af {total} på listen",
+      "done": "Færdig",
+      "doneHint": "Fjern tagget {tag} og gå til næste fil",
+      "doneToast": "{name} er færdig"
     },
     "upload": {
       "progress": "{percent} % af {size}",

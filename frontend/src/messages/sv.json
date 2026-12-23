@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Inga korrespondenter än. De läggs också till när du skriver en ny på en fil.",
         "noFields": "Inga egna fält än.",
         "noRules": "Inga regler än.",
+        "review": "Gå igenom nya filer",
+        "reviewTag": "Tagg för genomgång",
+        "reviewTagHint": "En fil med den här taggen får Klar i sina detaljer, som tar bort taggen och visar nästa fil. Sätt taggen på nya filer med en dokumentregel och spara en sökning på den som vy för att gå igenom dem.",
+        "reviewTagNone": "Ingen",
         "newType": "Ny dokumenttyp",
         "newCorrespondent": "Ny korrespondent",
         "newField": "Nytt fält",
@@ -7375,7 +7379,10 @@
       "pick": "Markera en fil eller mapp för att se detaljer.",
       "prev": "Föregående fil",
       "next": "Nästa fil",
-      "position": "Fil {index} av {total} i listan"
+      "position": "Fil {index} av {total} i listan",
+      "done": "Klar",
+      "doneHint": "Ta bort taggen {tag} och gå till nästa fil",
+      "doneToast": "{name} är klar"
     },
     "upload": {
       "progress": "{percent} % av {size}",

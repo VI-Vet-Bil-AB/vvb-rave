@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Aucun correspondant pour l’instant. Ils sont aussi ajoutés quand vous en tapez un nouveau sur un fichier.",
         "noFields": "Aucun champ personnalisé pour l’instant.",
         "noRules": "Aucune règle pour l’instant.",
+        "review": "Passer en revue les nouveaux fichiers",
+        "reviewTag": "Étiquette à revoir",
+        "reviewTagHint": "Un fichier avec cette étiquette a Terminé dans ses détails, qui retire l’étiquette et affiche le fichier suivant. Ajoutez l’étiquette aux nouveaux fichiers par une règle de document et enregistrez une recherche de celle-ci comme vue pour les passer en revue.",
+        "reviewTagNone": "Aucune",
         "newType": "Nouveau type de document",
         "newCorrespondent": "Nouveau correspondant",
         "newField": "Nouveau champ",
@@ -7375,7 +7379,10 @@
       "pick": "Sélectionnez un fichier ou un dossier pour voir ses détails.",
       "prev": "Fichier précédent",
       "next": "Fichier suivant",
-      "position": "Fichier {index} sur {total} de la liste"
+      "position": "Fichier {index} sur {total} de la liste",
+      "done": "Terminé",
+      "doneHint": "Retirer l’étiquette {tag} et passer au fichier suivant",
+      "doneToast": "{name} est terminé"
     },
     "upload": {
       "progress": "{percent} % de {size}",

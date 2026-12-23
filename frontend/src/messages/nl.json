@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Nog geen correspondenten. Ze worden ook toegevoegd als je bij een bestand een nieuwe typt.",
         "noFields": "Nog geen eigen velden.",
         "noRules": "Nog geen regels.",
+        "review": "Nieuwe bestanden doorlopen",
+        "reviewTag": "Tag om na te kijken",
+        "reviewTagHint": "Een bestand met deze tag krijgt Klaar in zijn details, dat de tag verwijdert en het volgende bestand toont. Zet de tag op nieuwe bestanden met een documentregel en bewaar een zoekopdracht ernaar als weergave om ze te doorlopen.",
+        "reviewTagNone": "Geen",
         "newType": "Nieuw documenttype",
         "newCorrespondent": "Nieuwe correspondent",
         "newField": "Nieuw veld",
@@ -7375,7 +7379,10 @@
       "pick": "Selecteer een bestand of map om de details te zien.",
       "prev": "Vorig bestand",
       "next": "Volgend bestand",
-      "position": "Bestand {index} van {total} in de lijst"
+      "position": "Bestand {index} van {total} in de lijst",
+      "done": "Klaar",
+      "doneHint": "Tag {tag} verwijderen en naar het volgende bestand gaan",
+      "doneToast": "{name} is klaar"
     },
     "upload": {
       "progress": "{percent} % van {size}",

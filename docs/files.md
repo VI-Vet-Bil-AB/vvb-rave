@@ -434,6 +434,21 @@ their name and text. All of it is per user and optional.
   skipped and the rest goes on; Settings → Server → Activity lists it under *Document rules*
   with the file and the rule. A rule that names something deleted is marked in Settings and can
   still be switched off, renamed or deleted; choose something else in it to make it whole again.
+- **Going through new files**: as Paperless-ngx's inbox tag, with an ordinary tag. Choose it
+  in Settings → Files → *Document fields* → *Review tag* (none by default; it is per user and
+  kept with your settings, on every device). A file with that tag has **Done** beside ‹ and ›
+  at the top of its details: it takes the tag off and shows the next file of the list, with
+  *Undo* in the toast (the tag back on, the file shown again). To set it up:
+  1. Make a tag, *To review* say.
+  2. Add a [document rule](#document-fields) with the condition *Added to folder* (your scan
+     or inbox folder) and the action *Add tag* → *To review*, so each new file there gets it.
+  3. Search `tag:"To review"` and keep it as a [saved view](#working-with-files) with the bookmark (add
+     `sort:oldest` to go through them in the order they came).
+
+  Open the view, select the first file and open *Details* (the ⓘ): set its date,
+  correspondent, type and fields, press *Done*, and the next one is there. Done files leave the
+  view; `j` and `k` step without marking anything done. A tag deleted later leaves no review tag
+  set.
 - **AI agents**: `get_document_fields` (with `files.read`) and `set_document_fields` (with
   `files.write`), see [AI agents](mcp.md#files).
 - **Export**: the user export's files manifest has each file's document fields and notes, and

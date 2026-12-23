@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Ainda não há correspondentes. Eles também são adicionados quando você digita um novo em um arquivo.",
         "noFields": "Ainda não há campos próprios.",
         "noRules": "Ainda não há regras.",
+        "review": "Revisar arquivos novos",
+        "reviewTag": "Etiqueta de revisão",
+        "reviewTagHint": "Um arquivo com esta etiqueta tem Concluído nos detalhes, que remove a etiqueta e mostra o próximo arquivo. Adicione a etiqueta a arquivos novos com uma regra de documentos e salve uma busca por ela como visualização para revisá-los.",
+        "reviewTagNone": "Nenhuma",
         "newType": "Novo tipo de documento",
         "newCorrespondent": "Novo correspondente",
         "newField": "Novo campo",
@@ -7375,7 +7379,10 @@
       "pick": "Selecione um arquivo ou uma pasta para ver os detalhes.",
       "prev": "Arquivo anterior",
       "next": "Próximo arquivo",
-      "position": "Arquivo {index} de {total} da lista"
+      "position": "Arquivo {index} de {total} da lista",
+      "done": "Concluído",
+      "doneHint": "Remover a etiqueta {tag} e ir para o próximo arquivo",
+      "doneToast": "{name} está concluído"
     },
     "upload": {
       "progress": "{percent} % de {size}",

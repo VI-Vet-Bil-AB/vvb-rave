@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Aún no hay corresponsales. También se añaden al escribir uno nuevo en un archivo.",
         "noFields": "Aún no hay campos propios.",
         "noRules": "Aún no hay reglas.",
+        "review": "Revisar archivos nuevos",
+        "reviewTag": "Etiqueta de revisión",
+        "reviewTagHint": "Un archivo con esta etiqueta tiene Hecho en sus detalles, que quita la etiqueta y muestra el archivo siguiente. Pon la etiqueta a los archivos nuevos con una regla de documentos y guarda una búsqueda de ella como vista para revisarlos.",
+        "reviewTagNone": "Ninguna",
         "newType": "Nuevo tipo de documento",
         "newCorrespondent": "Nuevo corresponsal",
         "newField": "Nuevo campo",
@@ -7375,7 +7379,10 @@
       "pick": "Selecciona un archivo o una carpeta para ver sus detalles.",
       "prev": "Archivo anterior",
       "next": "Archivo siguiente",
-      "position": "Archivo {index} de {total} de la lista"
+      "position": "Archivo {index} de {total} de la lista",
+      "done": "Hecho",
+      "doneHint": "Quitar la etiqueta {tag} e ir al archivo siguiente",
+      "doneToast": "{name} está hecho"
     },
     "upload": {
       "progress": "{percent} % de {size}",

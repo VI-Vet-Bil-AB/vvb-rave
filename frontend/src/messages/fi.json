@@ -3653,6 +3653,10 @@
         "noCorrespondents": "Ei vielä kirjeenvaihtajia. Ne lisätään myös, kun kirjoitat uuden tiedostoon.",
         "noFields": "Ei vielä omia kenttiä.",
         "noRules": "Ei vielä sääntöjä.",
+        "review": "Uusien tiedostojen läpikäynti",
+        "reviewTag": "Läpikäynnin tunniste",
+        "reviewTagHint": "Tiedosto, jolla on tämä tunniste, saa tietoihinsa Valmis-painikkeen, joka poistaa tunnisteen ja näyttää seuraavan tiedoston. Lisää tunniste uusiin tiedostoihin asiakirjasäännöllä ja tallenna sen haku näkymäksi käydäksesi ne läpi.",
+        "reviewTagNone": "Ei mitään",
         "newType": "Uusi asiakirjatyyppi",
         "newCorrespondent": "Uusi kirjeenvaihtaja",
         "newField": "Uusi kenttä",
@@ -7375,7 +7379,10 @@
       "pick": "Valitse tiedosto tai kansio nähdäksesi sen tiedot.",
       "prev": "Edellinen tiedosto",
       "next": "Seuraava tiedosto",
-      "position": "Tiedosto {index}/{total} luettelossa"
+      "position": "Tiedosto {index}/{total} luettelossa",
+      "done": "Valmis",
+      "doneHint": "Poista tunniste {tag} ja siirry seuraavaan tiedostoon",
+      "doneToast": "{name} on valmis"
     },
     "upload": {
       "progress": "{percent} % / {size}",
