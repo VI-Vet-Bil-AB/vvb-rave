@@ -34,6 +34,23 @@ pub(crate) async fn on_owner<T: Send + 'static>(
         .map_err(files_error)
 }
 
+/// Who shared, as `recipient` sees it: a person outside Rave sees the name
+/// and address the sharer's mail to them came from
+/// (`files::external::sharer_label`), never the sharer's login; users of
+/// this server see the login, as everywhere else.
+pub(crate) async fn owner_as_seen(services: &AppServices, recipient: &str, owner_hash: &str, owner_login: &str) -> String {
+    if !crate::files::external::is_external_hash(recipient) || services.db_pool_manager.gate().is_deleted(owner_hash) {
+        return owner_login.to_string();
+    }
+    let login = owner_login.to_string();
+    crate::db::pool::with_user_db(&services.db_pool_manager, owner_hash, move |c| crate::files::external::sharer_label(c, &login))
+        .await
+        .unwrap_or_else(|e| {
+            tracing::warn!(error = %e, "Files: could not read who a share is from");
+            owner_login.to_string()
+        })
+}
+
 /// An item as the people it is shared with see it: no tags, no source, no
 /// place in the owner's tree.
 #[derive(Debug, Clone, Serialize)]
@@ -176,9 +193,19 @@ pub(crate) async fn shared_with_me(services: &AppServices, user_hash: &str) -> R
     let me = user_hash.to_string();
     let shares = server(services, move |c| sh::shares_for(c, &me)).await?;
     let mut items = Vec::new();
+    // Who each owner is to the recipient, once per owner.
+    let mut seen: std::collections::HashMap<String, String> = std::collections::HashMap::new();
     for s in shares {
         if let Some(f) = share_root(services, &s).await {
-            items.push(SharedWithMeEntry { id: s.id, owner: s.owner_login, created_at: s.created_at, item: shared_entry(&f) });
+            let owner = match seen.get(&s.owner_hash) {
+                Some(o) => o.clone(),
+                None => {
+                    let o = owner_as_seen(services, user_hash, &s.owner_hash, &s.owner_login).await;
+                    seen.insert(s.owner_hash.clone(), o.clone());
+                    o
+                }
+            };
+            items.push(SharedWithMeEntry { id: s.id, owner, created_at: s.created_at, item: shared_entry(&f) });
         }
     }
     Ok(items)

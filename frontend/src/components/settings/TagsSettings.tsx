@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useMemo, useRef, useState } from "react";
-import { ArrowDownWideNarrow, ChevronRight, FolderInput, Loader2, MoreHorizontal } from "lucide-react";
+import { ArrowDownWideNarrow, ChevronRight, FolderInput, Loader2, MoreHorizontal, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { DemoLocked, DemoLockedMenuItem, LOCKED_CLASS } from "@/components/shared/DemoLocked";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
 import { ArchiveAsTagsDialog } from "@/components/mail/ArchiveAsTagsDialog";
-import { useTags, useUpdateTag, useDeleteTag, useSetTagsInSidebar } from "@/hooks/useTags";
+import { useTags, useCreateTag, useUpdateTag, useDeleteTag, useSetTagsInSidebar } from "@/hooks/useTags";
+import { errorMessage } from "@/lib/apiErrors";
 import {
   useCancelTagJob,
   useDismissTagJob,
@@ -51,8 +52,9 @@ const STATE_KEYS: Record<string, "stateRunning" | "stateDone" | "stateFailed" | 
 type RowAction = { kind: "rename" | "color" | "merge"; id: string } | null;
 
 /**
- * Settings → Tags: every tag with its colour, message count and whether the
- * sidebar lists it, as a tree for names with "/"; rename (only the name
+ * Settings → Tags (under General: Mail, Files and Notes share the tags):
+ * every tag with its colour, message count and whether the sidebar lists it,
+ * as a tree for names with "/"; a new tag (name and colour); rename (only the name
  * shown: the keyword on the server stays), recolour, merge, restore as a
  * folder, delete; archive a folder as tags; and the background jobs. The
  * public demo (capability `demo`) refuses the jobs over many messages (merge,
@@ -66,6 +68,7 @@ export function TagsSettings() {
   const [sort, setSort] = useState<TagSort>("name");
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [action, setAction] = useState<RowAction>(null);
+  const [creating, setCreating] = useState(false);
   const tags = useMemo(() => data?.tags ?? [], [data]);
   const rows = useMemo(() => flattenTagTree(buildTagTree(tags, sort), collapsed), [tags, sort, collapsed]);
   // The bulk actions of "Select all N matching" show by the message list (BulkJobProgress).
@@ -95,18 +98,25 @@ export function TagsSettings() {
         id="setting-tags"
         title={t("listTitle", { count: tags.length })}
         actions={
-          <SegmentedControl<TagSort>
-            ariaLabel={t("sortBy")}
-            value={sort}
-            onChange={setSort}
-            options={[
-              { value: "name", label: t("sortName") },
-              { value: "count", label: t("sortCount"), icon: <ArrowDownWideNarrow className="size-3.5" /> },
-            ]}
-          />
+          <>
+            <SegmentedControl<TagSort>
+              ariaLabel={t("sortBy")}
+              value={sort}
+              onChange={setSort}
+              options={[
+                { value: "name", label: t("sortName") },
+                { value: "count", label: t("sortCount"), icon: <ArrowDownWideNarrow className="size-3.5" /> },
+              ]}
+            />
+            <Button size="sm" variant="outline" onClick={() => setCreating(true)} disabled={creating} data-testid="new-tag">
+              <Plus className="size-3.5" />
+              {t("newTag")}
+            </Button>
+          </>
         }
         card={false}
       >
+        {creating && <NewTagForm tags={tags} onDone={() => setCreating(false)} />}
         {isLoading ? (
           <SettingsLoading label={t("loading")} />
         ) : tags.length === 0 ? (
@@ -387,6 +397,86 @@ function RenameForm({ tag, tags, onDone }: { tag: Tag; tags: Tag[]; onDone: () =
       </Button>
       <p className="w-full text-xs text-muted-foreground">{t("renameHint")}</p>
     </form>
+  );
+}
+
+/**
+ * A new tag: its name (with "/" it goes under another tag) and colour. A name
+ * a tag already has (any case) is refused here; the server checks it too.
+ */
+function NewTagForm({ tags, onDone }: { tags: Tag[]; onDone: () => void }) {
+  const t = useTranslations("settings.tags");
+  const tc = useTranslations("common");
+  const create = useCreateTag();
+  const [name, setName] = useState("");
+  const [color, setColor] = useState<string>(TAG_COLORS[5]);
+  const trimmed = name.trim();
+  const taken = trimmed !== "" && tags.some((tag) => tag.name.toLowerCase() === trimmed.toLowerCase());
+  const save = () => {
+    if (!trimmed || taken || create.isPending) return;
+    create.mutate(
+      { name: trimmed, color },
+      {
+        onSuccess: () => {
+          toast.success(t("newTagCreated", { name: trimmed }));
+          onDone();
+        },
+        onError: (e) => toast.error(errorMessage(e)),
+      },
+    );
+  };
+  return (
+    <SettingsCard>
+      <form
+        className="space-y-2 px-4 py-3"
+        aria-label={t("newTag")}
+        onSubmit={(e) => {
+          e.preventDefault();
+          save();
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            autoFocus
+            aria-label={t("newTagName")}
+            placeholder={t("newTagName")}
+            value={name}
+            maxLength={255}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && onDone()}
+            aria-invalid={taken || undefined}
+            className="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1 text-sm outline-none focus:ring-1 focus:ring-ring/50"
+          />
+          <Button type="submit" size="sm" disabled={!trimmed || taken || create.isPending}>
+            {create.isPending && <Loader2 className="size-3.5 animate-spin" />}
+            {tc("create")}
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={onDone}>
+            {tc("cancel")}
+          </Button>
+        </div>
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("newTagColor")}>
+          {TAG_COLORS.map((c) => (
+            <button
+              key={c}
+              type="button"
+              aria-label={c}
+              aria-pressed={color === c}
+              onClick={() => setColor(c)}
+              className={cn("size-5 rounded-full border-2 transition-transform", color === c ? "scale-110 border-foreground" : "border-transparent hover:scale-110")}
+              style={{ backgroundColor: c }}
+            />
+          ))}
+        </div>
+        {taken ? (
+          <p className="text-xs text-destructive" role="alert">
+            {t("newTagExists", { name: trimmed })}
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">{t("newTagHint")}</p>
+        )}
+      </form>
+    </SettingsCard>
   );
 }
 

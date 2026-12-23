@@ -642,6 +642,73 @@ pub fn reset_failures(conn: &Connection, id: &str, source: &str) -> Result<(), S
     conn.execute("DELETE FROM external_user_lockouts WHERE user_id = ?1 AND source = ?2", params![id, source]).map(|_| ()).map_err(sql)
 }
 
+// ---------------------------------------------------------------------------
+// Who shared, as the person outside Rave knows them
+// ---------------------------------------------------------------------------
+//
+// A person outside Rave never sees an inviter's login (an internal detail,
+// often an address nobody outside can write to): they see the name and
+// address the inviter's mail to them came from. These work on the
+// *inviter's* user database; what was sent from is kept in its `user_meta`
+// (no migration), per inviter.
+
+/// `user_meta` key: the name and address (JSON) the inviter's last mail to a
+/// person outside Rave went from (`routes::oidc::session_sender`).
+pub const SENDER_META_KEY: &str = "files_external_sender";
+
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+struct SentFrom {
+    name: String,
+    address: String,
+}
+
+/// Keep the name and address a mail to a person outside Rave went from.
+pub fn record_sender(conn: &Connection, name: &str, address: &str) -> Result<(), String> {
+    let v = serde_json::to_string(&SentFrom { name: name.trim().to_string(), address: address.trim().to_string() }).map_err(|e| e.to_string())?;
+    conn.execute("INSERT OR REPLACE INTO user_meta (key, value) VALUES (?1, ?2)", params![SENDER_META_KEY, v]).map(|_| ()).map_err(sql)
+}
+
+/// "Name (address)", or the address alone when there is no other name.
+pub fn label(name: &str, address: &str) -> String {
+    let (name, address) = (name.trim(), address.trim());
+    if name.is_empty() || name.eq_ignore_ascii_case(address) {
+        address.to_string()
+    } else {
+        format!("{name} ({address})")
+    }
+}
+
+/// An identity's name for `address` (never a shared mailbox's), if any.
+fn identity_name(conn: &Connection, address: &str) -> Result<Option<String>, String> {
+    let name: Option<String> = conn
+        .query_row(
+            "SELECT display_name FROM identities WHERE shared_mailbox_id IS NULL AND lower(email) = lower(?1)
+             ORDER BY is_default DESC, id LIMIT 1",
+            [address.trim()],
+            |r| r.get(0),
+        )
+        .optional()
+        .map_err(sql)?;
+    Ok(name.filter(|n| !n.trim().is_empty()))
+}
+
+/// Who the inviter (`login`, `conn` their database) is to a person outside
+/// Rave: the name and address their mail to them went from; for shares made
+/// before that was kept, the default identity (Compose's From, as that mail
+/// would have used); the login only when there is neither.
+pub fn sharer_label(conn: &Connection, login: &str) -> Result<String, String> {
+    let kept: Option<String> = conn.query_row("SELECT value FROM user_meta WHERE key = ?1", [SENDER_META_KEY], |r| r.get(0)).optional().map_err(sql)?;
+    if let Some(s) = kept.and_then(|v| serde_json::from_str::<SentFrom>(&v).ok()).filter(|s| !s.address.is_empty()) {
+        let name = if s.name.is_empty() { identity_name(conn, &s.address)?.unwrap_or_default() } else { s.name };
+        return Ok(label(&name, &s.address));
+    }
+    let default = crate::db::identities::get_default_identity(conn)?.filter(|i| i.shared_mailbox_id.is_none() && !i.email.trim().is_empty());
+    if let Some(i) = default {
+        return Ok(label(&i.display_name, &i.email));
+    }
+    Ok(label(&identity_name(conn, login)?.unwrap_or_default(), login))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -799,5 +866,28 @@ mod tests {
         record_failure(&c, "u", "1.2.3.4", 20 + LOCKOUT_SECS).unwrap();
         assert!(!locked(&c, "u", "1.2.3.4", 21 + LOCKOUT_SECS).unwrap(), "counting starts over after a lock");
         reset_failures(&c, "u", "1.2.3.4").unwrap();
+    }
+
+    #[test]
+    fn the_sharer_is_who_the_mail_came_from_never_the_login() {
+        use crate::db::identities::{create_identity, CreateIdentity};
+        let c = crate::db::pool::open_test_db();
+        let login = "alice@mail.internal";
+        // Nothing known: the login is all there is.
+        assert_eq!(sharer_label(&c, login).unwrap(), login);
+        // An identity for the login address gives it a name.
+        create_identity(&c, &CreateIdentity { display_name: "Alice".into(), email: login.into(), signature_html: String::new(), is_default: false }).unwrap();
+        assert_eq!(sharer_label(&c, login).unwrap(), "Alice (alice@mail.internal)");
+        // Shares from before the sender was kept: the default identity.
+        create_identity(&c, &CreateIdentity { display_name: "Alice Example".into(), email: "alice@example.com".into(), signature_html: String::new(), is_default: true }).unwrap();
+        assert_eq!(sharer_label(&c, login).unwrap(), "Alice Example (alice@example.com)");
+        // What the mail went from wins; a sender without a name takes its identity's.
+        record_sender(&c, "Alice Sales", "alice@sales.example.com").unwrap();
+        assert_eq!(sharer_label(&c, login).unwrap(), "Alice Sales (alice@sales.example.com)");
+        record_sender(&c, "", "Alice@Example.com").unwrap();
+        assert_eq!(sharer_label(&c, login).unwrap(), "Alice Example (Alice@Example.com)");
+        record_sender(&c, "", "nobody@example.org").unwrap();
+        assert_eq!(sharer_label(&c, login).unwrap(), "nobody@example.org");
+        assert_eq!(label(" alice@example.com ", "alice@example.com"), "alice@example.com");
     }
 }

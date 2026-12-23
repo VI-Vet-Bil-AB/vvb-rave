@@ -146,6 +146,8 @@ pub(crate) struct SessionSender {
     pub from: String,
     /// The bare address, for the text of the mail.
     pub address: String,
+    /// The identity's name in From (empty when From is the bare login).
+    pub name: String,
     pub reply_to: String,
 }
 
@@ -185,7 +187,7 @@ impl std::fmt::Display for SenderError {
 /// Nothing here touches the links in the mail (those never use the request
 /// Origin; see `files_external::public_base`).
 pub(crate) async fn session_sender(services: &AppServices, session: &SessionState) -> Result<SessionSender, SenderError> {
-    let own = |creds| SessionSender { creds, from: session.email.clone(), address: session.email.clone(), reply_to: session.email.clone() };
+    let own = |creds| SessionSender { creds, from: session.email.clone(), address: session.email.clone(), name: String::new(), reply_to: session.email.clone() };
     let fetch = services.fetch.as_deref();
     let mut problem = None;
     match crate::smtp::identity::credentials(&services.db_pool_manager, &session.user_hash, None, &session.email, &services.config, fetch).await {
@@ -218,7 +220,7 @@ pub(crate) async fn session_sender(services: &AppServices, session: &SessionStat
                     format!("\"{}\" <{}>", identity.display_name.trim().replace('"', ""), identity.email)
                 };
                 let reply_to = Some(identity.reply_to.trim().to_string()).filter(|r| !r.is_empty()).unwrap_or_else(|| identity.email.clone());
-                return Ok(SessionSender { creds, from, address: identity.email, reply_to });
+                return Ok(SessionSender { creds, from, address: identity.email, name: identity.display_name.trim().replace('"', ""), reply_to });
             }
             Ok(None) => {}
             Err(e) => problem = Some(e.to_string()),

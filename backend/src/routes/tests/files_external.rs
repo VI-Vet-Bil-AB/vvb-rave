@@ -1272,3 +1272,79 @@ async fn mails_use_the_configured_server_when_there_is_one() {
     assert_eq!((s, code(&v)), (StatusCode::BAD_GATEWAY, codes::EXTERNAL_MAIL_FAILED));
     assert!(v["error"]["detail"].as_str().unwrap().contains("550 relay denied"), "{v}");
 }
+
+/// A person outside Rave sees who shared as the mail to them came from (the
+/// identity's name and address), never the inviter's login: on the
+/// onboarding page, in their account and on every share. Shares from before
+/// that was kept show the default identity; with nothing at all, the login.
+#[tokio::test]
+async fn the_person_sees_the_sharer_as_the_mail_came_from() {
+    let smtp = Arc::new(MockSmtpClient::new());
+    let e = env_smtp(
+        |c| {
+            c.smtp_host = None;
+            c.identity_smtp_enabled = true;
+            c.fetch_allow_private_hosts = true;
+        },
+        smtp.clone(),
+    )
+    .await;
+    let file = e.upload(None, "a.pdf", b"%PDF").await;
+    let id = e.invite(file).await;
+
+    // Nothing sent, no identity: the login is all there is.
+    assert_eq!(invited_by(&e, e.link_for(&id).await).await, json!([ALICE]));
+
+    // A default identity: a share from before the sender was kept shows it.
+    {
+        let conn = test_open_db(&e.t.data, &e.alice_hash);
+        crate::db::identities::create_identity(
+            &conn,
+            &crate::db::identities::CreateIdentity { display_name: "Alice Example".into(), email: "alice@example.org".into(), signature_html: String::new(), is_default: true },
+        )
+        .unwrap();
+    }
+    assert_eq!(invited_by(&e, e.link_for(&id).await).await, json!(["Alice Example (alice@example.org)"]));
+
+    // The mail goes out from an identity with a route of its own: that name
+    // and address is who Alice is to the person from now on, even after
+    // another identity becomes the default.
+    seed_relay_identity(&e.t.data, &e.alice_hash, "alice@sales.example.com", "Alice Sales");
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/external-people/{id}/resend"), None).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    assert_eq!(smtp.last_sent().unwrap().from, "\"Alice Sales\" <alice@sales.example.com>");
+    {
+        let conn = test_open_db(&e.t.data, &e.alice_hash);
+        crate::db::identities::create_identity(
+            &conn,
+            &crate::db::identities::CreateIdentity { display_name: "Alice Home".into(), email: "alice@home.example.org".into(), signature_html: String::new(), is_default: true },
+        )
+        .unwrap();
+    }
+    const WHO: &str = "Alice Sales (alice@sales.example.com)";
+    assert_eq!(invited_by(&e, e.link_for(&id).await).await, json!([WHO]));
+    let guest = e.onboard(&id).await;
+    let (_, me) = e.json(Some(&guest), "GET", "/api/external/me", None).await;
+    assert_eq!(me["shared_by"], json!([WHO]));
+    let (_, list) = e.json(Some(&guest), "GET", "/api/files/shared-with-me", None).await;
+    assert_eq!(list["items"][0]["owner"], WHO);
+    let share = list["items"][0]["id"].as_str().unwrap().to_string();
+    let (_, one) = e.json(Some(&guest), "GET", &format!("/api/files/shared-with-me/{share}"), None).await;
+    assert_eq!(one["owner"], WHO);
+    for v in [&me, &list, &one] {
+        assert!(!v.to_string().contains(ALICE), "the login never shows: {v}");
+    }
+
+    // Users of this server still see the login.
+    let (s, v) = e.json(Some(&e.alice), "POST", &format!("/api/files/{file}/shares"), Some(json!({ "login": BOB }))).await;
+    assert!(s.is_success(), "{v}");
+    let (_, v) = e.json(Some(&e.bob), "GET", "/api/files/shared-with-me", None).await;
+    assert_eq!(v["items"][0]["owner"], ALICE);
+}
+
+/// Who the onboarding page says invited the person with `token`.
+async fn invited_by(e: &Env, token: String) -> serde_json::Value {
+    let (s, v) = e.json(None, "POST", "/api/auth/external/invitation", Some(json!({ "token": token }))).await;
+    assert_eq!(s, StatusCode::OK, "{v}");
+    v["invited_by"].clone()
+}

@@ -424,7 +424,8 @@ pub async fn shared_folder(
     };
     let sid = share.id.clone();
     let _ = server(&services, move |c| sh::touch_share(c, &sid, now())).await;
-    Ok(Json(SharedFolderResponse { owner: share.owner_login, item: shared_entry(&root), path, items, total }).into_response())
+    let owner = views::owner_as_seen(&services, &session.user_hash, &share.owner_hash, &share.owner_login).await;
+    Ok(Json(SharedFolderResponse { owner, item: shared_entry(&root), path, items, total }).into_response())
 }
 
 /// Whether a `Range` header only goes on with a download begun before: one
