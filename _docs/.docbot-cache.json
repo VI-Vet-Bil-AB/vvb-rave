@@ -1,0 +1,1838 @@
+{
+  "entries": {
+    "backend/src/contacts/chat_suggest.rs": {
+      "description": {
+        "classes": [],
+        "extraction_quality": "regex_fallback",
+        "file_path": "backend/src/contacts/chat_suggest.rs",
+        "functions": [
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 82,
+            "line_start": 80,
+            "name": "of",
+            "qualified_name": "of",
+            "response": {
+              "parameters_summary": "c is the input context or data from which the chat suggestion is derived; it likely represents a configuration, request context, or candidate data structure that the function consumes to produce the suggestion.",
+              "purpose": "Create or produce a chat suggestion value derived from the provided input. The function uses the single input to build or retrieve the appropriate chat suggestion representation used by the contacts/chat_suggest module.\n",
+              "returns_summary": "Returns the chat suggestion result computed from the provided input c, typically an object or value representing the suggested chat entry."
+            },
+            "signature": "def of(c):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 107,
+            "line_start": 100,
+            "name": "carried_number",
+            "qualified_name": "carried_number",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Determine or produce the carried number associated with a given identifier on a specified network. The function maps the provided id and network to the corresponding carried number used for that network.\n",
+              "returns_summary": "Returns the carried number corresponding to the given id and network (typically as a phone-number string or equivalent), or an empty/None-like value if no carried number is available."
+            },
+            "signature": "def carried_number(id, network):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 213,
+            "line_start": 112,
+            "name": "suggest",
+            "qualified_name": "suggest",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Provides suggested chat contacts or conversation recommendations for the contacts/chat subsystem. The function likely computes or retrieves a list of suggested chats or contacts to present to the user based on available contact/chat data.\n",
+              "returns_summary": null
+            },
+            "signature": "def suggest():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 217,
+            "line_start": 215,
+            "name": "sql",
+            "qualified_name": "sql",
+            "response": {
+              "parameters_summary": "e is the sole input used to influence the generated SQL; its exact expected shape is not specified here but it is the value from which the SQL is derived.",
+              "purpose": "Constructs or provides an SQL fragment or query based on the provided argument. The function is named sql and lives in a chat_suggest-related module, so it is intended to produce SQL used by that feature.\n",
+              "returns_summary": "Returns the constructed SQL (likely as a string or query fragment) to be used by the caller."
+            },
+            "signature": "def sql(e):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 227,
+            "line_start": 224,
+            "name": "dismissed",
+            "qualified_name": "dismissed",
+            "response": {
+              "parameters_summary": "conn is the connection object used to query or modify the underlying data store (e.g., a database connection); its exact type is not specified here.",
+              "purpose": "Likely checks or retrieves dismissed chat suggestion state for the contacts/chat_suggest subsystem using the provided connection. The function name and location suggest it determines whether a suggestion has been dismissed or fetches dismissed suggestion entries.\n",
+              "returns_summary": "Returns the result of the check or query indicating dismissed status or dismissed records (the precise return type is not specified)."
+            },
+            "signature": "def dismissed(conn):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 241,
+            "line_start": 230,
+            "name": "set_dismissed",
+            "qualified_name": "set_dismissed",
+            "response": {
+              "parameters_summary": "on is a boolean indicating whether to mark the suggestion dismissed (true) or undismissed (false); now is a timestamp used to record when the change occurred. The other parameters are the database connection (conn), the owning user's id (user_id), the contact's id (contact_id), and the suggestion name (name).",
+              "purpose": "Set or clear the \"dismissed\" state for a chat suggestion entry relating to a specific contact for a given user. It records whether the suggestion identified by contact_id and name is marked dismissed (on) and stamps that change with the provided timestamp (now), using the provided database connection (conn).\n",
+              "returns_summary": null
+            },
+            "signature": "def set_dismissed(conn, user_id, contact_id, name, on, now):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 267,
+            "line_start": 256,
+            "name": "dismissed_list",
+            "qualified_name": "dismissed_list",
+            "response": {
+              "parameters_summary": "conn is the database or storage connection used by the function to perform the query that retrieves dismissed items.",
+              "purpose": "Fetches the collection of dismissed chat suggestions or entries using the provided connection. The function likely queries persistent storage to build and return that list for further processing.\n",
+              "returns_summary": "Returns a list/collection of dismissed chat suggestion records retrieved from storage."
+            },
+            "signature": "def dismissed_list(conn):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 311,
+            "line_start": 288,
+            "name": "link",
+            "qualified_name": "link",
+            "response": {
+              "parameters_summary": "conn is the database connection used to perform the operation; user_id and contact_id identify the user and the contact being linked; name is the label or alias for the link. batch is an indicator or identifier for grouping multiple operations together, and now is a timestamp used to record when the link was created or updated.",
+              "purpose": "Create or update a link between a user and a contact in the chat suggestion subsystem using the provided database connection. The function records or modifies the association identified by contact_id and name, optionally as part of a batch operation, and uses the supplied timestamp.\n",
+              "returns_summary": "Returns the outcome of the database operation, typically indicating success or failure and, on success, the created or updated link record or its identifier."
+            },
+            "signature": "def link(conn, user_id, contact_id, name, batch, now):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 349,
+            "line_start": 327,
+            "name": "undo",
+            "qualified_name": "undo",
+            "response": {
+              "parameters_summary": "conn is the database connection or transaction handle used to apply the undo; id is the identifier of the suggestion or record to be undone; now is the current timestamp used for any time-based updates or auditing.",
+              "purpose": "Reverts or rolls back a previously applied suggestion or change identified by id, using the provided database connection and current timestamp. It performs whatever cleanup or state update is necessary to undo that suggestion in the chat_suggest context.\n",
+              "returns_summary": null
+            },
+            "signature": "def undo(conn, id, now):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 390,
+            "line_start": 367,
+            "name": "recent",
+            "qualified_name": "recent",
+            "response": {
+              "parameters_summary": "conn is the database connection or context used to query stored chat data; now is the current time value used to determine which items are considered recent.",
+              "purpose": "Retrieve recent chat-related data or suggestions using the provided database connection and the current time. The function gathers recent items relevant to chat suggestion logic based on the moment represented by now.\n",
+              "returns_summary": "Returns the collection of recent chat entries or suggestions determined from the database for the given time."
+            },
+            "signature": "def recent(conn, now):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 396,
+            "line_start": 393,
+            "name": "linked",
+            "qualified_name": "linked",
+            "response": {
+              "parameters_summary": "conn is a database or service connection object used by the function to run queries or access persisted data needed to determine linked chat/contact suggestions.",
+              "purpose": "Performs the operation to produce or fetch \"linked\" chat-related data using the provided connection. Given the module path, it likely generates or queries linked contact/chat suggestions for use in the chat suggestion subsystem.\n",
+              "returns_summary": "Returns the result of the lookup or computation (e.g., a collection of linked contacts or suggestion records) appropriate for the chat suggestion feature."
+            },
+            "signature": "def linked(conn):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 419,
+            "line_start": 409,
+            "name": "view",
+            "qualified_name": "view",
+            "response": {
+              "parameters_summary": "conn is the database connection or context used to fetch or reference persistent data; people is a list or iterable of person records to be considered for suggestions; now is the current timestamp used for any time-based filtering or display logic.",
+              "purpose": "Render or produce a view of suggested chat contacts using the given database connection, a collection of people, and the current time. It assembles the information needed to present chat suggestions in the contacts/chat_suggest context.\n",
+              "returns_summary": null
+            },
+            "signature": "def view(conn, people, now):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 430,
+            "line_start": 422,
+            "name": "count",
+            "qualified_name": "count",
+            "response": {
+              "parameters_summary": "conn is the connection or handle used to perform the query or operation; people is the collection or identifier(s) of person records to be counted.",
+              "purpose": "Count records related to the provided people using the given connection. The function performs a counting operation based on the supplied connection and people arguments.\n",
+              "returns_summary": "Returns the numeric count of matching records (an integer)."
+            },
+            "signature": "def count(conn, people):"
+          }
+        ],
+        "language": "Rust",
+        "overview": {
+          "key_responsibilities": [
+            "Produce contact link suggestions using suggest, of, and sql functions, guided by duplicate-detection inputs.",
+            "Determine and normalize carried phone numbers via carried_number to support matching logic.",
+            "Manage user actions on suggestions: mark suggestions dismissed (set_dismissed, dismissed), list dismissed entries (dismissed_list), and undo links (undo).",
+            "Create and record confirmed links between contacts with link, and query recent or existing links with recent and linked.",
+            "Provide presentation and introspection APIs: render suggestion views (view) and count available suggestions (count)."
+          ],
+          "notable_patterns": [
+            "Uses rusqlite for direct SQL interactions and OptionalExtension for optional query results.",
+            "Integrates a duplicates analysis submodule (duplicates) to drive matching and scoring logic.",
+            "Exports multiple small functions focused on database-backed operations and serialization (serde::Serialize).",
+            "Defines module-level constants to control thresholds, limits, and time-based retention for suggestions."
+          ],
+          "summary": "This module implements logic for generating, presenting, and managing contact linking suggestions based on phone-number analysis and duplicate-detection heuristics. It defines configuration constants that control suggestion limits, time windows, and scoring thresholds, and exposes functions to build SQL queries, calculate carried numbers, and produce suggestion lists. The module also integrates with a duplicates helper (imported symbols include Phone, Prepared, Reason, and likelihood constants) and serializes suggestion views for consumption elsewhere in the backend.\n\nIn addition to suggestion generation, the file provides persistent operations for dismissed suggestions and established links: listing and setting dismissed items, creating and undoing links, and querying recent or linked contacts. Database access is performed via rusqlite and project-level DB helpers, and several utility functions support view rendering and counting of suggestion candidates according to the configured limits and criteria.\n"
+        },
+        "schema_version": "2.0.0",
+        "tokens_input": 3028,
+        "tokens_output": 3896
+      },
+      "extraction_quality": "regex_fallback",
+      "generated_at": "2026-12-28T02:45:43Z",
+      "model": "gpt-5-mini",
+      "source_sha": "ae67ebf1f2268df6ca478e1455ea1aae4380270a"
+    },
+    "backend/src/video_transcode.rs": {
+      "description": {
+        "classes": [],
+        "extraction_quality": "regex_fallback",
+        "file_path": "backend/src/video_transcode.rs",
+        "functions": [
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 166,
+            "line_start": 149,
+            "name": "check",
+            "qualified_name": "check",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Performs a validation of the ffmpeg and ffprobe tools used by the video transcoding subsystem, ensuring they are available and suitable for use. It acts as a readiness check for the external binaries before performing transcode operations.\n",
+              "returns_summary": null
+            },
+            "signature": "def check(ffmpeg, ffprobe):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 177,
+            "line_start": 175,
+            "name": "available",
+            "qualified_name": "available",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Checks whether the video transcode functionality is available in the backend. It determines if the environment and dependencies required for video transcoding are present and ready to use.\n",
+              "returns_summary": "Returns a boolean indicating whether video transcoding is available."
+            },
+            "signature": "def available():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 215,
+            "line_start": 213,
+            "name": "hdr",
+            "qualified_name": "hdr",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Method named hdr on the video transcode backend; it implements HDR-related behavior or processing associated with this instance in the backend's video transcoding logic.\n",
+              "returns_summary": null
+            },
+            "signature": "def hdr(&self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 220,
+            "line_start": 218,
+            "name": "eight_bit_420",
+            "qualified_name": "eight_bit_420",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Likely performs or configures operations related to 8-bit 4:2:0 chroma-subsampled video processing within the video transcoding backend. The method name suggests it handles tasks specific to the 8-bit 4:2:0 pixel format (such as setup, conversion, or decoding) for the instance it is called on.\n",
+              "returns_summary": null
+            },
+            "signature": "def eight_bit_420(&self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 225,
+            "line_start": 223,
+            "name": "within_cap",
+            "qualified_name": "within_cap",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Checks whether the current instance satisfies or falls within some defined capacity or limit. The method evaluates state stored on self to determine if that capacity constraint is met.\n",
+              "returns_summary": null
+            },
+            "signature": "def within_cap(&self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 232,
+            "line_start": 230,
+            "name": "browsers_play",
+            "qualified_name": "browsers_play",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Likely triggers or coordinates a \"play\" action for browser clients in the context of video transcoding; the function name suggests it causes browsers to begin playback or to be notified to play a transcoded video.\n",
+              "returns_summary": null
+            },
+            "signature": "def browsers_play(&self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 265,
+            "line_start": 236,
+            "name": "parse_probe",
+            "qualified_name": "parse_probe",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Parses probe information provided as JSON and converts it into the internal structured representation used by the video transcoding backend. This function extracts and interprets relevant probe fields from the JSON input to be consumed by downstream transcoding logic.\n",
+              "returns_summary": null
+            },
+            "signature": "def parse_probe(json):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 312,
+            "line_start": 308,
+            "name": "scale_filter",
+            "qualified_name": "scale_filter",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Creates and configures a video scaling filter used during transcoding operations in the backend. It encapsulates the logic for resizing video frames to target dimensions or aspect ratios as part of the video_transcode pipeline.\n",
+              "returns_summary": null
+            },
+            "signature": "def scale_filter():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 317,
+            "line_start": 315,
+            "name": "zscale_value",
+            "qualified_name": "zscale_value",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Selects an appropriate value for zscale-related configuration by comparing an input value against a sentinel known value and falling back to a provided default when appropriate. Essentially it chooses between the given value and the default based on the known marker.\n",
+              "returns_summary": "Returns the effective value to use for zscale: either the provided value when it is not the sentinel 'known' marker, or the supplied default otherwise."
+            },
+            "signature": "def zscale_value(value, known, default):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 332,
+            "line_start": 320,
+            "name": "encode_filter",
+            "qualified_name": "encode_filter",
+            "response": {
+              "parameters_summary": "v is the input filter value to be encoded (its exact type is not specified here); the function uses this value as the source for producing the encoded filter.",
+              "purpose": "Encode a filter representation provided as the argument into the form expected by the video transcoding pipeline. The function transforms the input filter value into an encoded/normalized representation for use in downstream processing.\n",
+              "returns_summary": "Returns the encoded form of the provided filter value for use by the rest of the transcoding code."
+            },
+            "signature": "def encode_filter(v):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 351,
+            "line_start": 335,
+            "name": "plan",
+            "qualified_name": "plan",
+            "response": {
+              "parameters_summary": "p is the primary input used to generate the plan; it likely encapsulates configuration, options, or state required to determine the sequence of actions for the plan.",
+              "purpose": "Constructs or computes a processing plan using the provided input. The function organizes necessary steps or configuration required for video transcoding or similar downstream operations.\n",
+              "returns_summary": "Returns the generated plan (or a structure representing the sequence of steps/configuration) that the caller can use to perform the planned operations."
+            },
+            "signature": "def plan(p):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 356,
+            "line_start": 354,
+            "name": "threads",
+            "qualified_name": "threads",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "This is a function named threads declared in backend/src/video_transcode.rs. No implementation details or docstring were provided, so its specific behavior cannot be determined from the extracted data alone.\n",
+              "returns_summary": null
+            },
+            "signature": "def threads():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 411,
+            "line_start": 359,
+            "name": "ffmpeg_args",
+            "qualified_name": "ffmpeg_args",
+            "response": {
+              "parameters_summary": "input is the source input (e.g., a file path or input descriptor), plan describes the desired transcode/settings (codec, bitrate, container, filters, etc.), and threads is the number of worker threads/FFmpeg thread count to use when building the argument list.",
+              "purpose": "Constructs the ffmpeg command-line arguments needed to transcode or process a given input according to the provided plan and threading configuration. It assembles options for codecs, containers, filters and other ffmpeg switches based on the plan and requested parallelism.\n",
+              "returns_summary": "Returns the assembled ffmpeg argument list (command-line arguments) ready to be passed to an ffmpeg process."
+            },
+            "signature": "def ffmpeg_args(input, plan, threads):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 442,
+            "line_start": 439,
+            "name": "progress_time",
+            "qualified_name": "progress_time",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Parses a single output line (typically from a transcoding or processing tool) to detect and extract progress timing information. It interprets the line content and converts any found time/progress indicator into a standardized value or structure for further use.\n",
+              "returns_summary": "Returns the extracted progress time (for example as a numeric value or time structure) or a null/None value when the input line does not contain progress timing information."
+            },
+            "signature": "def progress_time(line):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 447,
+            "line_start": 445,
+            "name": "is_progress_line",
+            "qualified_name": "is_progress_line",
+            "response": {
+              "parameters_summary": "line is the text of one output line (a string) that should be examined to determine if it encodes progress information.",
+              "purpose": "Checks whether a single line of text represents a progress update produced during video transcoding. It is used to detect lines that report progress information (for example from ffmpeg or similar tools) so they can be handled specially.\n",
+              "returns_summary": "Returns a boolean indicating true if the given line is recognized as a progress line, and false otherwise."
+            },
+            "signature": "def is_progress_line(line):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 504,
+            "line_start": 497,
+            "name": "why",
+            "qualified_name": "why",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "An instance method named `why` that operates on the caller's instance (self). It takes no additional arguments and performs some internal query or computation using the instance's state.\n",
+              "returns_summary": null
+            },
+            "signature": "def why(self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 522,
+            "line_start": 520,
+            "name": "new",
+            "qualified_name": "new",
+            "response": {
+              "parameters_summary": "now is the current timestamp used to initialize time-related fields of the new transcode instance.",
+              "purpose": "Constructs and returns a new instance of the video transcode object, initializing its fields using the provided timestamp. It acts as a constructor to set up initial state for a video transcode operation.\n",
+              "returns_summary": "Returns a newly created instance of the video transcode struct initialized with the given timestamp."
+            },
+            "signature": "def new(now):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 547,
+            "line_start": 526,
+            "name": "check",
+            "qualified_name": "check",
+            "response": {
+              "parameters_summary": "w is a writer or worker context used for output or coordination; now is the current timestamp used for timing/timeout logic; readers represents reader-side state or handles; written is the count/amount already written to the output; media carries media-specific metadata needed for decisions during the check.",
+              "purpose": "Performs a check of the transcode-related state on the mutable receiver using the supplied context values: a writer/worker handle (w), the current time (now), reader-related state (readers), the amount already written (written), and metadata about the media (media). It verifies or updates internal bookkeeping for an ongoing video transcode operation based on those inputs.\n",
+              "returns_summary": null
+            },
+            "signature": "def check(&mut self, w, now, readers, written, media):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 582,
+            "line_start": 567,
+            "name": "pop_next",
+            "qualified_name": "pop_next",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Mutably advances the object's internal queue or iterator by removing (popping) the next item and updating the object's internal state accordingly. This method performs an in-place modification and does not produce a separate return value.\n",
+              "returns_summary": null
+            },
+            "signature": "def pop_next(&mut self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 592,
+            "line_start": 584,
+            "name": "remove",
+            "qualified_name": "remove",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Removes a resource identified by id from the receiver (mutating self) on behalf of the provided user. This performs the deletion or cleanup of the item associated with the given identifier.\n",
+              "returns_summary": "The signature does not specify a return type; it likely returns either unit () or a Result indicating success or failure of the removal."
+            },
+            "signature": "def remove(&mut self, user, id):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 610,
+            "line_start": 606,
+            "name": "drop",
+            "qualified_name": "drop",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "This is the type's drop method, invoked to perform cleanup when the value goes out of scope or is otherwise dropped. It will run any required teardown logic on the instance (releasing resources, stopping background work, etc.).\n",
+              "returns_summary": null
+            },
+            "signature": "def drop(&mut self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 628,
+            "line_start": 626,
+            "name": "lock",
+            "qualified_name": "lock",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Acquire a synchronization lock associated with this video transcode object to ensure exclusive or coordinated access to its internal state during operations.\n",
+              "returns_summary": null
+            },
+            "signature": "def lock(&self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 633,
+            "line_start": 631,
+            "name": "queued",
+            "qualified_name": "queued",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Returns or retrieves the set of transcode jobs that are currently queued for the given user within the video transcoding subsystem. The function is used to inspect which video transcode tasks are pending for that user.\n",
+              "returns_summary": "Returns the collection or representation of queued transcode jobs for the provided user (e.g., a list or iterator of queued job records)."
+            },
+            "signature": "def queued(&self, user):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 653,
+            "line_start": 636,
+            "name": "enqueue",
+            "qualified_name": "enqueue",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Enqueues a transcode-related operation associated with the given user. It schedules or records a work item so that the backend will perform video transcoding for that user's content.\n",
+              "returns_summary": null
+            },
+            "signature": "def enqueue(&self, user):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 676,
+            "line_start": 656,
+            "name": "release",
+            "qualified_name": "release",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Releases or frees any resources or handles held by this video transcode instance. It performs cleanup associated with the object's lifetime so the transcoder no longer holds system resources or locks.\n",
+              "returns_summary": null
+            },
+            "signature": "def release(&self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 698,
+            "line_start": 694,
+            "name": "drop",
+            "qualified_name": "drop",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Runs when the instance is dropped to perform any necessary cleanup for the object. It implements the destructor behavior for the type, releasing or finalizing internal resources when the value goes out of scope.\n",
+              "returns_summary": null
+            },
+            "signature": "def drop(&mut self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 772,
+            "line_start": 763,
+            "name": "of",
+            "qualified_name": "of",
+            "response": {
+              "parameters_summary": "kind selects the variant or type to produce, and parts supplies the constituent elements or data used to build that variant.",
+              "purpose": "Creates or returns a value constructed from the provided kind and parts. This function acts as a factory or constructor that assembles an object/enum variant using the given kind and associated parts.\n",
+              "returns_summary": "Returns the constructed value corresponding to the specified kind and assembled from the provided parts."
+            },
+            "signature": "def of(kind, parts):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 779,
+            "line_start": 777,
+            "name": "chat",
+            "qualified_name": "chat",
+            "response": {
+              "parameters_summary": "room identifies the chat room/context, event_id is the identifier of the specific chat event to act on, and mxc is an MXC (Matrix Content) URI or reference to media associated with the event.",
+              "purpose": "Handle a chat-related operation in the video transcode subsystem using the provided room context, the event identifier, and an MXC media reference. Likely coordinates processing or reference resolution for a message or media item associated with a given event in a chat room.\n",
+              "returns_summary": null
+            },
+            "signature": "def chat(room, event_id, mxc):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 785,
+            "line_start": 783,
+            "name": "mail",
+            "qualified_name": "mail",
+            "response": {
+              "parameters_summary": "folder is the mailbox name; uid_validity is the mailbox UID validity value used to ensure the UID refers to the correct mailbox state; uid is the message's unique identifier within that mailbox; part specifies which MIME part or sub-part of the message is targeted.",
+              "purpose": "Locate and operate on a specific message part identified by mailbox and unique identifiers. The function uses the mailbox name (folder), the mailbox UID validity value, the message UID, and a part selector to identify the exact message part to retrieve or process.\n",
+              "returns_summary": "Returns the located message part or a representation of its contents (e.g., the part data or an object describing the part) corresponding to the given identifiers."
+            },
+            "signature": "def mail(folder, uid_validity, uid, part):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 789,
+            "line_start": 787,
+            "name": "file",
+            "qualified_name": "file",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Method named `file` on the implementing type that performs an operation related to a file within the provided directory. It is part of the video transcode backend and is intended to work with the given `dir` value to carry out file-related behavior.\n",
+              "returns_summary": null
+            },
+            "signature": "def file(&self, dir):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 819,
+            "line_start": 817,
+            "name": "init",
+            "qualified_name": "init",
+            "response": {
+              "parameters_summary": "config: a configuration object passed to the initializer that supplies settings required for configuring the transcoder (e.g., codec options, resource limits, and paths); exact fields are determined by the caller's configuration structure.",
+              "purpose": "Initializes the video transcoding subsystem using the provided configuration. It sets up any necessary state, resources, and configuration needed to perform video transcoding operations.\n",
+              "returns_summary": null
+            },
+            "signature": "def init(config):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 824,
+            "line_start": 822,
+            "name": "global",
+            "qualified_name": "global",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Likely provides or initializes global configuration or state used by the video transcoding subsystem in backend/src/video_transcode.rs. The function is parameterless and appears intended to expose or set up module-level/global settings for video transcode operations.\n",
+              "returns_summary": null
+            },
+            "signature": "def global():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 830,
+            "line_start": 828,
+            "name": "content_key",
+            "qualified_name": "content_key",
+            "response": {
+              "parameters_summary": "data: the input used to produce the content key (for example a byte buffer, string, or other content-specific identifier).",
+              "purpose": "Generate or derive a content key from the provided input data. The function computes a key used to identify or protect video content based on the given data.\n",
+              "returns_summary": "Returns the derived content key (typically as a byte array or string) corresponding to the provided input."
+            },
+            "signature": "def content_key(data):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 835,
+            "line_start": 833,
+            "name": "valid_key",
+            "qualified_name": "valid_key",
+            "response": {
+              "parameters_summary": "key is the value to be validated (the specific format or constraints are determined by the function's internal logic).",
+              "purpose": "Checks whether the provided key is valid for use by the caller. The function evaluates the given key and determines if it meets the requirements for a valid key.\n",
+              "returns_summary": "Returns a boolean indicating whether the provided key is considered valid."
+            },
+            "signature": "def valid_key(key):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 842,
+            "line_start": 838,
+            "name": "touch",
+            "qualified_name": "touch",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Ensure a filesystem entry at the given path exists and update its timestamps (i.e., create an empty file if missing or update the file's modification/access time).\n",
+              "returns_summary": null
+            },
+            "signature": "def touch(path):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 852,
+            "line_start": 847,
+            "name": "estimate",
+            "qualified_name": "estimate",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Compute an estimate for a transcoding operation described by the given plan applied to a source of the specified length. The function uses the provided plan details and the source length to predict resulting metrics (such as output size or processing cost).\n",
+              "returns_summary": "Returns an estimate derived from the plan and source length (for example an expected output size or processing time) as a numeric or structured value."
+            },
+            "signature": "def estimate(plan, source_len):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 867,
+            "line_start": 858,
+            "name": "room",
+            "qualified_name": "room",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "In the video_transcode module, room computes/assesses available space or 'room' for video processing using the provided cache and disk space values. It uses the cache_bytes and free_disk inputs to determine how much capacity is available for transcoding-related storage or operations.\n",
+              "returns_summary": null
+            },
+            "signature": "def room(cache_bytes, free_disk):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 872,
+            "line_start": 870,
+            "name": "new",
+            "qualified_name": "new",
+            "response": {
+              "parameters_summary": "tools is a collection of helper utilities or services the transcoder will use (e.g., encoders, decoders, muxers, or external command runners). cache_bytes is the size of the on-disk or in-memory cache to allocate for intermediate or cached transcode data, expressed in bytes.",
+              "purpose": "Creates and initializes a new video transcode component using the provided helper tools and a specified cache size. It sets up whatever internal state and resources are required for performing video transcoding operations.\n",
+              "returns_summary": "Returns a newly constructed video transcode instance ready for use."
+            },
+            "signature": "def new(tools, cache_bytes):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 884,
+            "line_start": 874,
+            "name": "with_watch",
+            "qualified_name": "with_watch",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Provides a wrapper or configuration helper that runs or configures a video transcode operation with a watch mode. It combines provided toolset, a cache size in bytes, and a watch flag to produce a configured transcode operation or context that monitors files or progress while transcoding.\n",
+              "returns_summary": null
+            },
+            "signature": "def with_watch(tools, cache_bytes, watch):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 888,
+            "line_start": 886,
+            "name": "lock_jobs",
+            "qualified_name": "lock_jobs",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Locks jobs for processing on the instance referenced by self, preventing other actors from concurrently claiming or modifying those jobs. This method is responsible for initiating whatever internal or external locking mechanism the backend uses to mark jobs as taken.\n",
+              "returns_summary": null
+            },
+            "signature": "def lock_jobs(&self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 901,
+            "line_start": 891,
+            "name": "recall",
+            "qualified_name": "recall",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "A method named recall that operates on a video transcription/transcoding backend using the provided data directory, a user identifier hash, and a source identifier. It likely performs a retrieval or lookup related to video transcode data tied to the given user and source within the specified data directory.\n",
+              "returns_summary": null
+            },
+            "signature": "def recall(&self, data_dir, user_hash, source):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 911,
+            "line_start": 904,
+            "name": "remember",
+            "qualified_name": "remember",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Associate or record an entry linking a directory, a source, a key, and a name. In other words, remember the relationship between the provided dir, source, key, and name values so they can be retrieved or referenced later.\n",
+              "returns_summary": null
+            },
+            "signature": "def remember(dir, source, key, name):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 925,
+            "line_start": 916,
+            "name": "ready",
+            "qualified_name": "ready",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Performs the ready operation for a video transcode using the provided data directory, user identifier, and key. It acts on the instance (self) to either prepare or verify readiness related to transcoding tasks associated with the given user and key.\n",
+              "returns_summary": null
+            },
+            "signature": "def ready(&self, data_dir, user_hash, key):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 933,
+            "line_start": 928,
+            "name": "finished",
+            "qualified_name": "finished",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Likely invoked when a video transcode operation has completed. It uses the provided data directory, user identifier, and a key to perform any finalization tasks such as updating metadata, moving or cleaning up files, or notifying other parts of the system that the transcode is finished.\n",
+              "returns_summary": null
+            },
+            "signature": "def finished(&self, data_dir, user_hash, key):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 946,
+            "line_start": 936,
+            "name": "failure",
+            "qualified_name": "failure",
+            "response": {
+              "parameters_summary": "done is a flag (likely a boolean) that indicates whether the failure should be treated as concluding the operation (true) or as a non-terminal/error condition to be handled without finalizing (false).",
+              "purpose": "Handles a failure condition for the video transcode context represented by self, updating internal state or performing necessary cleanup. The method uses the provided done flag to distinguish whether the failure also marks the operation as finished.\n",
+              "returns_summary": null
+            },
+            "signature": "def failure(&self, done):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 960,
+            "line_start": 949,
+            "name": "fail",
+            "qualified_name": "fail",
+            "response": {
+              "parameters_summary": "done is a completion indicator or callback used to mark the operation as finished; e is the error value or error object describing why the operation failed.",
+              "purpose": "Handles a failure that occurred during video transcoding by performing whatever cleanup or state updates are needed when an operation fails. It records or communicates the error and marks the associated work as finished/failed.\n",
+              "returns_summary": null
+            },
+            "signature": "def fail(&self, done, e):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1044,
+            "line_start": 1027,
+            "name": "start",
+            "qualified_name": "start",
+            "response": {
+              "parameters_summary": "done is a completion callback or notifier invoked when the transcoding finishes; user_hash identifies the requesting user; source is the input media to transcode; plan describes the transcoding settings or target formats; limit constrains the job (for example resource, time, or count limits).",
+              "purpose": "Starts a video transcoding operation on the receiver, initiating work using the provided input source and transcode plan, and wiring completion handling through the done callback. It uses the user_hash to associate the job with a user and enforces any provided limit on the operation.\n",
+              "returns_summary": "No return value (performs the operation and signals completion via the done callback)."
+            },
+            "signature": "def start(&'static self, done, user_hash, source, plan, limit):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1058,
+            "line_start": 1047,
+            "name": "existing",
+            "qualified_name": "existing",
+            "response": {
+              "parameters_summary": "done is likely a boolean or flag that changes the check to consider only completed/finished items (e.g., only count or return true for resources that are marked as done).",
+              "purpose": "Checks whether an existing resource or record is present. The function likely queries or inspects state to determine if something already exists, using the provided context from self and the done flag.\n",
+              "returns_summary": null
+            },
+            "signature": "def existing(&self, done):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1114,
+            "line_start": 1064,
+            "name": "trim",
+            "qualified_name": "trim",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Performs a trimming operation related to video transcoding for the given directory. It processes the directory specified by dir and ensures only a specified number of items (keep) are retained, removing or discarding the rest.\n",
+              "returns_summary": null
+            },
+            "signature": "def trim(&self, dir, keep):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1125,
+            "line_start": 1119,
+            "name": "user_dir",
+            "qualified_name": "user_dir",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Builds and returns the filesystem path to a specific user's directory by combining a base data directory with the user's hash identifier.\n",
+              "returns_summary": "Returns the path (as a string or path-like value) that points to the user's directory under the given data directory."
+            },
+            "signature": "def user_dir(data_dir, user_hash):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1131,
+            "line_start": 1128,
+            "name": "attach",
+            "qualified_name": "attach",
+            "response": {
+              "parameters_summary": "job: the job object to which runtime resources, handlers, or context will be attached.",
+              "purpose": "Associates or registers necessary resources/handlers with a given video transcode job so it can proceed through the backend processing pipeline. In short, it attaches the required runtime context to the provided job object.\n",
+              "returns_summary": null
+            },
+            "signature": "def attach(job):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1177,
+            "line_start": 1134,
+            "name": "follow",
+            "qualified_name": "follow",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Monitors or tracks the transcoding progress for a given video file. It likely attaches to the specified file and updates or reports progress information as the transcode proceeds.\n",
+              "returns_summary": null
+            },
+            "signature": "def follow(file, progress):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1190,
+            "line_start": 1186,
+            "name": "drop",
+            "qualified_name": "drop",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "This is the type's destructor invoked when the instance is being dropped. It performs any necessary cleanup or resource release associated with the video transcode object when it goes out of scope.\n",
+              "returns_summary": null
+            },
+            "signature": "def drop(&mut self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1230,
+            "line_start": 1214,
+            "name": "drop",
+            "qualified_name": "drop",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "This is the destructor method invoked when the instance is being dropped; it performs any necessary cleanup and resource release for the object before it is deallocated. It runs with a mutable reference to the instance so it can modify internal state as it tears down resources.\n",
+              "returns_summary": null
+            },
+            "signature": "def drop(&mut self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1237,
+            "line_start": 1235,
+            "name": "readers",
+            "qualified_name": "readers",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Returns the collection of reader handles or reader objects associated with this transcode instance. The method provides access to whatever internal reader resources the video transcoder is managing, such as input streams or reader wrappers.\n",
+              "returns_summary": null
+            },
+            "signature": "def readers(&self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1250,
+            "line_start": 1241,
+            "name": "give_up_if_unwatched",
+            "qualified_name": "give_up_if_unwatched",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Checks the current object's watched status and abandons further processing if it is determined to be unwatched. The method's name implies it will cause the caller to give up on some ongoing work (for example, a transcode) when the item has not been watched.\n",
+              "returns_summary": null
+            },
+            "signature": "def give_up_if_unwatched(&self):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1441,
+            "line_start": 1439,
+            "name": "stream",
+            "qualified_name": "stream",
+            "response": {
+              "parameters_summary": "codec specifies the encoder/decoder to use (name or codec object), pix is the pixel format for frames, w and h are the frame width and height in pixels, and trc denotes the transfer characteristic or timing/transfer-related configuration for the stream.",
+              "purpose": "Configure and start a video stream/transcoding pipeline using the provided codec, pixel format, dimensions and transfer characteristic. It prepares or returns a stream object or context configured for the given codec, pixel format, width and height and the specified transfer characteristic.\n",
+              "returns_summary": "Returns a configured stream or stream context/handle ready for encoding/transcoding with the given settings."
+            },
+            "signature": "def stream(codec, pix, w, h, trc):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1445,
+            "line_start": 1443,
+            "name": "probe_of",
+            "qualified_name": "probe_of",
+            "response": {
+              "parameters_summary": "v represents the video input or video descriptor to be probed; audio is a flag or descriptor indicating whether audio is present or should be included; duration is the media duration (likely a numeric or time value) used to inform the probe or limit probing range.",
+              "purpose": "Constructs or produces a probe for a media item based on the provided video, audio flag, and duration. It prepares whatever metadata or inspection object is needed to represent the media stream characteristics for later transcoding steps.\n",
+              "returns_summary": "Returns a probe object or metadata structure describing the media (video and optionally audio) suitable for downstream transcoding logic."
+            },
+            "signature": "def probe_of(v, audio, duration):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1451,
+            "line_start": 1448,
+            "name": "ffmpeg_stays_within_the_worker_memory_on_two_threads",
+            "qualified_name": "ffmpeg_stays_within_the_worker_memory_on_two_threads",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Verifies that running ffmpeg with two threads does not exceed the worker's allotted memory. It exercises the transcoding path using two threads and checks memory usage remains within the configured worker limits to ensure memory accounting and limits are honored.\n",
+              "returns_summary": null
+            },
+            "signature": "def ffmpeg_stays_within_the_worker_memory_on_two_threads():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1467,
+            "line_start": 1454,
+            "name": "ffprobe_json_is_read",
+            "qualified_name": "ffprobe_json_is_read",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Checks whether ffprobe JSON output has been read/consumed for a video being processed. It determines if the ffprobe metadata JSON has already been parsed or recorded within the transcode backend.\n",
+              "returns_summary": null
+            },
+            "signature": "def ffprobe_json_is_read():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1495,
+            "line_start": 1470,
+            "name": "what_browsers_play_is_copied_and_the_rest_encoded",
+            "qualified_name": "what_browsers_play_is_copied_and_the_rest_encoded",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Determines, for a given video transcode decision, which media variants that browsers can play should be passed through unchanged (copied) and which remaining variants must be re-encoded. It encapsulates the logic used by the backend video transcode pipeline to separate browser-playable streams from those requiring encoding work.\n",
+              "returns_summary": null
+            },
+            "signature": "def what_browsers_play_is_copied_and_the_rest_encoded():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1502,
+            "line_start": 1498,
+            "name": "no_picture_and_too_long_are_refused",
+            "qualified_name": "no_picture_and_too_long_are_refused",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "This test verifies that input videos which lack a picture stream and input videos that exceed the allowed duration are rejected by the transcoding logic. It ensures the backend refuses files with no video track and files that are too long according to configured limits.\n",
+              "returns_summary": null
+            },
+            "signature": "def no_picture_and_too_long_are_refused():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1512,
+            "line_start": 1505,
+            "name": "ffmpeg_reads_only_the_file_and_writes_a_fragmented_mp4_to_stdout",
+            "qualified_name": "ffmpeg_reads_only_the_file_and_writes_a_fragmented_mp4_to_stdout",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Reads an input media file and transcodes or packages it as a fragmented MP4 stream, writing the resulting fragmented MP4 data to standard output. The function performs this operation using only the file as input (no additional inputs) and emits the fragmented MP4 to stdout for piping or further processing.\n",
+              "returns_summary": null
+            },
+            "signature": "def ffmpeg_reads_only_the_file_and_writes_a_fragmented_mp4_to_stdout():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1519,
+            "line_start": 1515,
+            "name": "keys_are_hex_digests",
+            "qualified_name": "keys_are_hex_digests",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Checks whether the stored keys are valid hexadecimal digests. It verifies that each key conforms to the expected hex digest format (i.e., contains only hexadecimal characters and correct length).\n",
+              "returns_summary": "Returns a boolean indicating whether all inspected keys are valid hex digests (true if they all are, false otherwise)."
+            },
+            "signature": "def keys_are_hex_digests():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1530,
+            "line_start": 1522,
+            "name": "local_tools",
+            "qualified_name": "local_tools",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Gathers and exposes information about the local command-line tools available for video transcoding used by the backend. It likely detects or assembles configuration details (paths, versions, and capabilities) of the tools so the rest of the video transcode subsystem can invoke them.\n",
+              "returns_summary": null
+            },
+            "signature": "def local_tools():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1551,
+            "line_start": 1534,
+            "name": "hdr_clip",
+            "qualified_name": "hdr_clip",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Creates or extracts a high dynamic range (HDR) video clip from media located in the given directory, using the provided duration in seconds. The function likely processes files in the specified dir and limits the output clip to the specified number of seconds.\n",
+              "returns_summary": null
+            },
+            "signature": "def hdr_clip(dir, seconds):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1560,
+            "line_start": 1558,
+            "name": "leak",
+            "qualified_name": "leak",
+            "response": {
+              "parameters_summary": "t is the single input to the function; its name and type are not provided in the extracted signature, so its role must be inferred from context (likely the value or handle that will be leaked or retained).",
+              "purpose": "A function named leak that performs an operation related to leaking or intentionally retaining the input value/resource represented by the parameter t. The exact behavior is not specified by the extracted signature, but the name suggests it prevents normal cleanup or transfers ownership in a way that causes the value to remain allocated.\n",
+              "returns_summary": "Return value is not specified in the extracted signature; the function may return nothing (unit) or some indicator of the leaked resource, but the exact return type is unknown from the provided data."
+            },
+            "signature": "def leak(t):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1680,
+            "line_start": 1658,
+            "name": "the_cache_keeps_to_its_limit_and_removes_leftovers",
+            "qualified_name": "the_cache_keeps_to_its_limit_and_removes_leftovers",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "This function tests that the video transcode cache adheres to its configured maximum size and cleans up any leftover files when limits are exceeded. It verifies that older or excess cache entries are removed so the cache stays within its limit.\n",
+              "returns_summary": null
+            },
+            "signature": "def the_cache_keeps_to_its_limit_and_removes_leftovers():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1684,
+            "line_start": 1682,
+            "name": "fake_tools",
+            "qualified_name": "fake_tools",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Sets up fake or placeholder external tools used by the video transcoding code, typically for testing or development so the system can exercise tool-dependent logic without invoking real binaries. It prepares the environment or internal structures so other parts of the transcoding pipeline can operate against these fakes.\n",
+              "returns_summary": null
+            },
+            "signature": "def fake_tools():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1693,
+            "line_start": 1687,
+            "name": "user_data",
+            "qualified_name": "user_data",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Collects or constructs the user-specific data used by the video transcode logic. Given a user input, this function prepares the data structure or payload associated with that user for use elsewhere in the video transcoding pipeline.\n",
+              "returns_summary": "Returns a value representing the prepared user data (a structured payload or object) that the transcoding code will consume."
+            },
+            "signature": "def user_data(user):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1697,
+            "line_start": 1695,
+            "name": "copy_plan",
+            "qualified_name": "copy_plan",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Defines or constructs the copy_plan function in the video_transcode backend. The function name implies it prepares or represents a plan related to copying (likely for video transcode operations), but no further details are available from the provided extraction.\n",
+              "returns_summary": null
+            },
+            "signature": "def copy_plan():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1703,
+            "line_start": 1699,
+            "name": "files_in",
+            "qualified_name": "files_in",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Collects and returns the files contained in the given directory. It enumerates entries under the provided directory path so callers can iterate over or process the files found there.\n",
+              "returns_summary": "Returns a collection (e.g., iterator or list) of the file entries or paths found inside the specified directory."
+            },
+            "signature": "def files_in(dir):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1712,
+            "line_start": 1706,
+            "name": "progress_lines_are_told_from_errors",
+            "qualified_name": "progress_lines_are_told_from_errors",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Checks whether progress information lines are being reported by parsing error output. It determines if progress lines should be read or interpreted from the process's error stream.\n",
+              "returns_summary": null
+            },
+            "signature": "def progress_lines_are_told_from_errors():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1741,
+            "line_start": 1715,
+            "name": "a_conversion_is_judged_by_what_it_does",
+            "qualified_name": "a_conversion_is_judged_by_what_it_does",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Likely a test function that verifies a conversion is evaluated based on what it actually does (its behavior or output) rather than on other attributes such as metadata or declared intent. It ensures that the outcome of a conversion is the primary criterion for judgment.\n",
+              "returns_summary": null
+            },
+            "signature": "def a_conversion_is_judged_by_what_it_does():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1777,
+            "line_start": 1744,
+            "name": "the_queue_takes_users_in_turn_and_caps_each",
+            "qualified_name": "the_queue_takes_users_in_turn_and_caps_each",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "This function tests that a queue processes users in a round-robin or turn-taking order and enforces a per-user cap on whatever resource or operation is being queued. It verifies that users are taken in turn and that each user is limited (capped) as expected.\n",
+              "returns_summary": null
+            },
+            "signature": "def the_queue_takes_users_in_turn_and_caps_each():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1827,
+            "line_start": 1813,
+            "name": "what_cannot_fit_is_refused_before_it_is_converted",
+            "qualified_name": "what_cannot_fit_is_refused_before_it_is_converted",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Determines or performs the logic that rejects items which cannot be accommodated before attempting any conversion. The function enforces a pre-conversion check so that inputs that won't fit required constraints are refused up front.\n",
+              "returns_summary": null
+            },
+            "signature": "def what_cannot_fit_is_refused_before_it_is_converted():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1859,
+            "line_start": 1830,
+            "name": "a_source_finds_its_video_without_the_video",
+            "qualified_name": "a_source_finds_its_video_without_the_video",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "This function is a test that verifies a source can locate or resolve its associated video when the actual video file is not present. It exercises the code path that handles discovery or lookup of a video's metadata or reference in the absence of the video asset itself.\n",
+              "returns_summary": null
+            },
+            "signature": "def a_source_finds_its_video_without_the_video():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1880,
+            "line_start": 1862,
+            "name": "maintenance_leaves_the_files_of_waiting_conversions",
+            "qualified_name": "maintenance_leaves_the_files_of_waiting_conversions",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Performs a maintenance action that preserves or leaves the files belonging to video conversions that are still in a waiting state. In other words, it ensures that any files associated with conversions that have not yet started are left intact (not removed or cleaned up) during maintenance processing.\n",
+              "returns_summary": null
+            },
+            "signature": "def maintenance_leaves_the_files_of_waiting_conversions():"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1891,
+            "line_start": 1884,
+            "name": "silent_fifo",
+            "qualified_name": "silent_fifo",
+            "response": {
+              "parameters_summary": "dir is the filesystem directory (path) where the silent FIFO should be created or accessed.",
+              "purpose": "Create or access a silent FIFO (named pipe) located in the provided directory; the function is responsible for preparing a FIFO resource used for silent audio/video streaming or processing within that directory.\n",
+              "returns_summary": null
+            },
+            "signature": "def silent_fifo(dir):"
+          },
+          {
+            "class_name": null,
+            "is_abstract": false,
+            "is_async": false,
+            "is_classmethod": false,
+            "is_method": false,
+            "is_property": false,
+            "is_staticmethod": false,
+            "line_end": 1895,
+            "line_start": 1893,
+            "name": "quick_watch",
+            "qualified_name": "quick_watch",
+            "response": {
+              "parameters_summary": null,
+              "purpose": "Performs a fast or lightweight video transcode operation intended to produce an immediate watchable preview or streaming-friendly output. It is used to quickly generate a lower-quality or low-latency version of a video for immediate viewing or quick verification in the transcoding pipeline.\n",
+              "returns_summary": null
+            },
+            "signature": "def quick_watch():"
+          }
+        ],
+        "language": "Rust",
+        "overview": {
+          "key_responsibilities": [
+            "Define transcoding-related constants and resource limits used across the backend (resolution, duration, output size, bandwidth, disk usage, queue sizes, threads, chunk size, HDR transfers and copied audio formats).",
+            "Decide whether a file should be transcoded and produce ffmpeg arguments and filter chains via functions like ffmpeg_args, scale_filter, encode_filter, and zscale_value.",
+            "Inspect media via probe parsing and helper checks (parse_probe, hdr, eight_bit_420, is_progress_line) and compute progress and time estimates (progress_time, within_cap).",
+            "Manage a queue of transcode jobs with per-user limits and lifecycle functions (enqueue, pop_next, queued, remove, release) and track failed or stale jobs.",
+            "Coordinate asynchronous I/O and tooling initialization using Tokio primitives and lazy/one-time initialization (TOOLS LazyLock, CACHE_BYTES OnceLock, tokio::io, oneshot/watch channels)."
+          ],
+          "notable_patterns": [
+            "Extensive use of asynchronous I/O primitives from Tokio (AsyncRead/Write, AsyncBufReadExt) and async coordination via oneshot and watch channels.",
+            "Lazy and one-time initialization for shared resources using LazyLock and OnceLock.",
+            "Separation of concerns between media analysis (parse_probe, hdr checks) and command-building for ffmpeg (ffmpeg_args, encode_filter, scale_filter).",
+            "Use of atomic and synchronized data structures (AtomicU64, Mutex) to manage shared state such as queueing, counters, and cache sizes."
+          ],
+          "summary": "This module implements the video transcoding infrastructure for the backend. It defines configuration constants and limits (resolution, duration, output size, bandwidth, disk share, queue limits, thread counts, chunk sizes, HDR transfer identifiers and audio passthrough formats) and exposes a large set of functions for deciding when and how to transcode, building ffmpeg arguments, parsing probe output, generating scaling and encoding filters, and tracking progress. It also manages a task queue and per-user constraints, enqueuing and dequeuing jobs, enforcing maximum queued jobs per user, and tracking failed or stale transcodes.\n\nThe implementation uses asynchronous I/O and synchronization primitives (tokio async IO, oneshot and watch channels, Atomic/Mutex/OnceLock/LazyLock) and integrates with higher-level application configuration and file/mail gating. It includes utilities to compute resource usage and time estimates (progress_time, within_cap), to inspect media properties (parse_probe, is_progress_line, hdr, eight_bit_420), and to assemble ffmpeg-related parameters (ffmpeg_args, scale_filter, encode_filter, zscale_value). A lazily-initialized Tools container and a cache size OnceLock are provided for tooling and cached-state management.\n"
+        },
+        "schema_version": "2.0.0",
+        "tokens_input": 15554,
+        "tokens_output": 16710
+      },
+      "extraction_quality": "regex_fallback",
+      "generated_at": "2026-12-28T02:47:49Z",
+      "model": "gpt-5-mini",
+      "source_sha": "7f3b38fb0084197086fabe6724edbd62856f1add"
+    }
+  },
+  "schema_version": "1.0.0"
+}
