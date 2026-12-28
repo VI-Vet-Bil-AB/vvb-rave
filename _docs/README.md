@@ -1,129 +1,68 @@
-[Documentation Home](README.md)
+# 📚 vvb-rave Documentation
 
----
+Welcome to the complete documentation for this repository. This documentation is automatically generated and maintained by Woden Docbot.
 
-# 📁 _docs
+![Files Documented: 2](https://img.shields.io/badge/Files_Documented-2-blue) ![Coverage: 0%](https://img.shields.io/badge/Coverage-0%-orange) ![Last Updated: 2026-12-28](https://img.shields.io/badge/Last_Updated-2026--12--28-gray)
 
-> **Purpose:** Top-level repository root that organizes project-wide configuration, documentation, and language-specific service directories for the overall system.
-> 
+## 🔗 Quick Links
 
-![Organization: Hierarchical](https://img.shields.io/badge/Organization-Hierarchical-blue)
+[📂 backend](./backend/README.md)
+[📋 Dependencies](./DEPENDENCIES.md)
 
-## 📑 Table of Contents
-
-
-- [Overview](#overview)
-- [Subdirectories](#subdirectories)
-- [Architecture Notes](#architecture-notes)
 
 ---
 
 ## Overview
 
-This repository root contains project-level artifacts and organizes the codebase into language- and concern-specific subdirectories. At the root there are configuration and documentation files (for example .dockerignore, .env.example, .gitignore, AGENTS.md, CHANGELOG.md, CLAUDE.md, Dockerfile, LICENSE, NOTICE, README.md, ROADMAP.md, SECURITY.md, docker-compose.yml) which provide containerization, environment examples, licensing, and high level project documentation. These root files act as entry points for developers and operators to understand, build, and deploy the project.
+VVB-Anpassad "Rave" fork. Under uppbyggnad och bevakning.
 
-Beneath the root there are multiple subdirectories that separate responsibilities. The backend/ subdirectory holds the backend service implementation and supporting Rust project configuration (Rust project files such as Cargo.toml, Cargo.lock, build.rs, rust-toolchain.toml) and the primary source directory src/. Other subdirectories present (for example frontend, docs, deploy, scripts, android, contrib and several tooling/github/devcontainer folders) group platform-specific code, documentation, deployment tooling, and editor/CI configuration. Together, the root-level files and subdirectories provide a structured workspace where documentation and configuration at the root steer how each language-specific or role-specific subproject (like the Rust backend) is built, run, and maintained.
+**Languages and tools:** Android, Batch, CSS, Cargo, Docker, Docker Compose, Gradle, HTML, JSX, JavaScript, Kotlin, Node.js, Python, React, Rust, SQL, Shell, TypeScript, npm
+
+## 📑 Documentation Sections
+
+### [backend](./backend/README.md)
+Holds the backend service implementation and supporting Rust project configuration for the server runtime and feature modules.
 
 
-### File Organization
-
-The repository is organized into a top-level directory that holds project-wide configuration and documentation, with distinct subdirectories for major components (backend, frontend, docs, deploy, etc.). Backend-specific source and project files are grouped under backend/, while tooling, CI, and platform-specific code live in their own folders to keep concerns separated and make it easier to locate language- or role-specific items.
-
-## 📂 Subdirectories
-
-This directory contains the following subdirectories:
-
-### [📁 backend/](./backend//README.md)
-
-**Purpose:** Holds the backend service implementation and supporting Rust project configuration for the server runtime and feature modules.
-
-![Files: 0](https://img.shields.io/badge/Files-0-blue)
+This directory contains the backend service source and project configuration.
 
 ---
 
-### [📁 .devcontainer](./.devcontainer/README.md)
+## 📊 Documentation Statistics
 
-**Purpose:** 
-
-![Files: 0](https://img.shields.io/badge/Files-0-blue)
-
----
-
-### [📁 .github](./.github/README.md)
-
-**Purpose:** 
-
-![Files: 0](https://img.shields.io/badge/Files-0-blue)
+- **Files Documented**: 2
+- **Directories**: 4
+- **Coverage**: 0%
+- **Eligible Source Files**: 2597
+- **Last Updated**: 2026-12-28
 
 ---
 
-### [📁 .vscode](./.vscode/README.md)
+## 🧭 How to Navigate
 
-**Purpose:** 
+> ℹ️ **INFO**
+> Each directory has its own README.md with detailed information about that section. Use the breadcrumb navigation at the top of each page to navigate back to parent directories.
 
-![Files: 0](https://img.shields.io/badge/Files-0-blue)
+### Navigation Features
 
----
-
-### [📁 android](./android/README.md)
-
-**Purpose:** 
-
-![Files: 0](https://img.shields.io/badge/Files-0-blue)
+- **Breadcrumbs** - At the top of each page, showing your current location
+- **Directory READMEs** - Each folder has a comprehensive overview
+- **File Documentation** - Click through to individual file documentation
+- **Search** - Use GitHub's search or your IDE's search functionality
 
 ---
 
-### [📁 contrib](./contrib/README.md)
+## 🤖 About Woden DocBot
 
-**Purpose:** 
+This documentation is automatically generated and kept up-to-date by Woden DocBot, an AI-powered documentation assistant. DocBot analyzes code on every pull request and updates documentation to reflect changes.
 
-![Files: 0](https://img.shields.io/badge/Files-0-blue)
+### Features
 
----
-
-### [📁 deploy](./deploy/README.md)
-
-**Purpose:** 
-
-![Files: 0](https://img.shields.io/badge/Files-0-blue)
+- **Automatic Updates** - Documentation updates on every PR
+- **Comprehensive Coverage** - Files, functions, classes, and directories
+- **Smart Navigation** - Breadcrumbs, related files, and parent links
+- **AI-Powered** - Uses Azure GPT models for intelligent documentation generation
 
 ---
 
-### [📁 docs](./docs/README.md)
-
-**Purpose:** 
-
-![Files: 0](https://img.shields.io/badge/Files-0-blue)
-
----
-
-### [📁 frontend](./frontend/README.md)
-
-**Purpose:** 
-
-![Files: 0](https://img.shields.io/badge/Files-0-blue)
-
----
-
-### [📁 scripts](./scripts/README.md)
-
-**Purpose:** 
-
-![Files: 0](https://img.shields.io/badge/Files-0-blue)
-
----
-## Architecture Notes
-
-- The repository separates concerns by placing language/runtime-specific code (e.g., Rust backend) into dedicated subdirectories, while keeping project-wide configuration and documentation at the root.
-- Root-level container and environment files suggest the project supports containerized development and deployment workflows coordinated from the repository root.
-
----
-
-## Navigation
-
-**↑ Parent Directory:** [Go up](../README.md)
-**🔗 Related:** [backend/](./backend//README.md) • [.devcontainer](./.devcontainer/README.md) • [.github](./.github/README.md) • [.vscode](./.vscode/README.md) • [android](./android/README.md)
-
----
-
-*Generated by Woden Docbot*
+*Generated by Woden DocBot for vvb-rave*
